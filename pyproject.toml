@@ -17,6 +17,7 @@ pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "integration: starts real processes (slower; e.g. tools/mock_server.py)",
+    "browser: drives the installed Microsoft Edge against a real panel process (tests/browser)",
 ]
 xfail_strict = true
 # Warnings are errors. Third-party warnings that cannot be fixed here are ignored one by one

@@ -13,3 +13,5 @@ pytest-cov==7.1.0
 httpx2==2.16.2
 pip-audit==2.10.1
 uv==0.13.10
+# Browser tests (tests/browser) drive the installed Microsoft Edge; no browser is downloaded.
+playwright==1.65.2

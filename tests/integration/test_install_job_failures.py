@@ -71,7 +71,7 @@ def test_retries_are_exhausted_after_three_attempts(setup):
     setup.scenario([WARMUP_OK, NO_RESULT] * 3)
     job = setup.run(setup.request())
     assert job["status"] == "failed" and job["result"]["key"] == "job.failed.no_result"
-    assert job["result"]["params"]["attempts"] == 3
+    assert job["result"]["params"]["count"] == 3   # attempts (a plural text)
     assert "3 time" in messages.render(job["result"])
     assert len(_download_calls(setup.calls())) == 3
 

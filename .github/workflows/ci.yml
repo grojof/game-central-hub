@@ -45,7 +45,7 @@ jobs:
       - name: No known vulnerabilities in either lock
         run: python -m pip_audit -r requirements.txt -r requirements-dev.txt --require-hashes --disable-pip --progress-spinner off
 
-      - name: Tests (unit, API, CLI and integration) with the coverage minimum
+      - name: Tests (unit, API, CLI, integration and browser with the preinstalled Edge) with the coverage minimum
         run: python -m pytest --cov
 
   powershell:

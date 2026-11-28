@@ -298,7 +298,7 @@ def _job_html(instance_id: int, job: dict | None) -> str:
         phase_key = f"job.phase.{job.get('phase') or 'starting'}"
         phase = messages.render(messages.message(phase_key)) if phase_key in messages.CATALOG else job.get("phase")
         progress = f" {job['progress']:.0f}%" if job.get("progress") is not None else ""
-        cancel = escape(messages.render(messages.message("job.cancel")))
+        cancel = escape(messages.render(messages.message("job.cancel.action")))
         return (
             '<div class="text-xs text-slate-300 flex items-center gap-2" data-job-status="running">'
             '<span class="w-3 h-3 rounded-full border-2 border-sky-400 border-t-transparent animate-spin inline-block"></span>'

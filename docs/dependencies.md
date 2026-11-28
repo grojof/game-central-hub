@@ -76,5 +76,11 @@ service running ([setup-production.md](setup-production.md)).
 | itsdangerous | 2.2.0 | Signed session cookie |
 | psutil | 7.2.2 | Process monitoring |
 | pyyaml | 6.0.3 | `config.yaml` |
+| babel | 2.18.0 | Language negotiation, plural rules, date and number formatting of the UI |
+
+Development only (`requirements-dev.txt`): `playwright` 1.65.2 drives the installed Microsoft Edge
+for the browser tests; it downloads no browser and is never installed on the server.
+
+New dependencies are pinned to the newest release that has been public for at least 14 days.
 
 `winloop` is optional and not in the lock: `run.py` uses it automatically if it is installed.

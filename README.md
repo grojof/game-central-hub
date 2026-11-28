@@ -125,6 +125,7 @@ means adding one file under `drivers/`: [docs/adding-drivers.md](docs/adding-dri
 | [docs/setup-dev-windows.md](docs/setup-dev-windows.md) | Development environment on Windows 11 |
 | [docs/architecture.md](docs/architecture.md) | How it works inside |
 | [docs/adding-drivers.md](docs/adding-drivers.md) | Writing a driver for a new game |
+| [docs/translating.md](docs/translating.md) | Fixing a translation or adding a UI language |
 | [docs/dependencies.md](docs/dependencies.md) | Pinned versions and compatibility notes |
 
 AI assistants: [AGENTS.md](AGENTS.md) and the skills under `.claude/skills/`.
@@ -140,4 +141,4 @@ listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Stack
 
-Python · FastAPI · Jinja2 · HTMX · SQLite (SQLAlchemy Core + Alembic) · Tailwind CSS · WinSW
+Python · FastAPI · Jinja2 · HTMX · SQLite (SQLAlchemy Core + Alembic) · Babel · Tailwind CSS · WinSW

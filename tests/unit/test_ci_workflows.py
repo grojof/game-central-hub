@@ -56,3 +56,15 @@ def test_ci_has_the_required_jobs():
     assert {"python", "powershell", "specs"} <= set(jobs)
     for name in ("python", "powershell", "specs"):
         assert jobs[name].get("name") == name, "the job name is the required status check name"
+
+
+def test_ci_runs_the_browser_tests():
+    # The browser tests (tests/browser, marker "browser") drive the Edge preinstalled on
+    # windows-latest; the python job must not deselect them.
+    steps = _load(WORKFLOWS[0].parent / "ci.yml")["jobs"]["python"]["steps"]
+    commands = [step.get("run", "") for step in steps]
+    pytest_runs = [c for c in commands if "-m pytest" in c]
+    assert pytest_runs, "the python job runs pytest"
+    for command in pytest_runs:
+        assert " -m " not in command.split("-m pytest", 1)[1], f"pytest deselects markers: {command}"
+        assert "tests/" not in command and "tests\\" not in command, f"pytest runs a subset: {command}"

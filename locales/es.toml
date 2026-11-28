@@ -1,0 +1,104 @@
+# Español: traducción del catálogo inglés (locales/en.toml), que es el original.
+# Mismas claves y mismos {parámetros}; tests/unit/test_i18n_catalogs.py falla si falta o sobra
+# algo. Cómo traducir: docs/translating.md.
+
+[_meta]
+name = "Español"
+
+[message]
+unknown = "Este mensaje viene de otra versión del panel ({key}). Detalles: {details}"
+
+[state]
+not_installed = "No instalado"
+installing = "Instalando"
+stopped = "Detenido"
+starting = "Arrancando"
+running = "En marcha"
+stopping = "Deteniéndose"
+crashed = "Caído"
+
+[exit]
+access_violation = "El juego se cerró por una violación de acceso (0xC0000005). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+dll_not_found = "El juego no pudo arrancar porque falta una DLL que necesita (0xC0000135). Instala Microsoft Visual C++ Redistributable (x64) y, en Server Core, la característica App Compatibility; después arráncalo de nuevo."
+dll_init_failed = "Una DLL que necesita el juego no se pudo inicializar (0xC0000142). Reinicia la máquina y arranca el juego de nuevo; si vuelve a pasar, reinstala Visual C++ Redistributable (x64)."
+bad_image = "El juego o una de sus DLL está dañado o compilado para otra arquitectura (0xC000007B). Repara los archivos del juego."
+stack_buffer_overrun = "El juego se detuvo solo al detectar memoria corrupta (0xC0000409). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+stack_overflow = "El juego se cerró por un desbordamiento de pila (0xC00000FD). Revisa sus últimas líneas, más abajo, y su configuración."
+console_closed = "El juego se cerró desde su consola (Ctrl+C o se cerró la ventana) (0xC000013A)."
+game_error = "El juego se detuvo con un error propio (código de salida -1). Revisa su configuración (puertos, dirección IP, nombre del servidor) y sus últimas líneas, más abajo."
+generic_error = "El juego se detuvo con un error (código de salida 1). Revisa sus últimas líneas, más abajo."
+unknown = "El juego se detuvo con el código de salida {code} ({hex}). Revisa sus últimas líneas, más abajo."
+ended_while_panel_down = "El juego terminó mientras el panel no estaba en marcha, así que no se sabe su código de salida. Revisa sus últimas líneas, más abajo."
+launch_failed = "No se pudo lanzar el juego: {detail}"
+
+[ui.crash]
+title = "Por qué se detuvo el servidor"
+last_lines = "Últimas líneas que escribió"
+
+[ui]
+run_log = "Ver el log de la ejecución"
+job_log = "Ver el log del trabajo"
+
+[ui.install]
+confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
+
+[server.start]
+not_installed = "El juego aún no está instalado. Instálalo primero."
+already_running = "El servidor ya está arrancando o en marcha."
+
+[server.restart]
+not_stopped = "El servidor no se detuvo en un minuto, así que no se volvió a arrancar."
+
+[server.install]
+not_supported = "Este juego no tiene instalación automática."
+bad_kind = "Tipo de instalación desconocido."
+stop_first = "Detén el servidor antes de instalarlo, actualizarlo o repararlo."
+
+[job.status]
+idle = "Todavía no se ha hecho ninguna instalación."
+
+[job.phase]
+starting = "Arrancando SteamCMD"
+checking = "Comprobando los archivos instalados"
+preparing = "Preparando la actualización"
+downloading = "Descargando"
+verifying = "Verificando la descarga"
+committing = "Instalando los archivos"
+finished = "Terminando"
+
+[job.cancel]
+requested = "Cancelando..."
+nothing = "No hay ninguna instalación que cancelar."
+not_here = "Esta instalación se está ejecutando desde otro programa (manage.py) y no se puede cancelar desde el panel."
+action = "Cancelar"
+
+[job.busy]
+install = "Ya hay una instalación en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+update = "Ya hay una actualización en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+repair = "Ya hay una reparación en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+
+[job.succeeded]
+installed = "El juego se instaló y se verificó."
+up_to_date = "El juego ya estaba actualizado."
+
+[job.failed]
+not_downloaded = "SteamCMD terminó, pero el juego no se descargó (no se encontró una instalación completa). Vuelve a lanzar la instalación."
+executable_missing = "SteamCMD dio el juego por instalado, pero falta su programa de servidor {executable}. Haz una reparación."
+steamcmd = "SteamCMD falló: «{reason}». Últimas líneas de su salida:\n{last_lines}"
+no_subscription = "Este juego solo se puede descargar con una cuenta de Steam que lo tenga, y por ahora el panel solo usa la cuenta anónima. Comprueba que el App ID es el del servidor dedicado y no el del juego."
+missing_configuration = "Steam no tiene un servidor dedicado para Windows con el App ID {app_id} (no existe o no está disponible para cuentas anónimas). Comprueba el App ID."
+steamcmd_not_ready = "SteamCMD no pudo terminar de actualizarse (último código de salida {code}). Comprueba la conexión a internet del servidor y vuelve a lanzar la instalación."
+server_not_stopped = "El servidor está «{state}»; detenlo antes de instalarlo, actualizarlo o repararlo."
+internal = "La instalación se detuvo por un error interno: {detail}"
+
+[job]
+cancelled = "Se canceló la instalación."
+interrupted = "La instalación se interrumpió porque el panel se detuvo mientras se ejecutaba. Vuelve a lanzarla."
+
+[job.failed.no_result]
+one = "El juego no se descargó: SteamCMD terminó sin informar de un resultado. Vuelve a lanzar la instalación. Últimas líneas de su salida:\n{last_lines}"
+other = "El juego no se descargó: SteamCMD terminó {count} veces sin informar de un resultado. Vuelve a lanzar la instalación. Últimas líneas de su salida:\n{last_lines}"
+
+[job.failed.stalled]
+one = "SteamCMD dejó de trabajar durante un minuto (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."
+other = "SteamCMD dejó de trabajar durante {count} minutos (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."

@@ -1,0 +1,105 @@
+# English: the source language of the panel (design D1 of change panel-foundation).
+# Every other file in this folder translates these keys; tests/unit/test_i18n_catalogs.py
+# fails when a translation is missing, empty or uses different {placeholders}.
+# Keep English ASCII: manage.py prints these texts on Windows PowerShell 5.1 consoles.
+
+[_meta]
+name = "English"
+
+[message]
+unknown = "This message comes from another panel version ({key}). Details: {details}"
+
+[state]
+not_installed = "Not installed"
+installing = "Installing"
+stopped = "Stopped"
+starting = "Starting"
+running = "Running"
+stopping = "Stopping"
+crashed = "Crashed"
+
+[exit]
+access_violation = "The game crashed with an access violation (0xC0000005). Repair the game files, then check its last lines below."
+dll_not_found = "The game could not start because a DLL it needs is missing (0xC0000135). Install the Microsoft Visual C++ Redistributable (x64) and, on Server Core, the App Compatibility feature, then start it again."
+dll_init_failed = "A DLL the game needs failed to initialise (0xC0000142). Restart the machine and start the game again; if it happens again, reinstall the Visual C++ Redistributable (x64)."
+bad_image = "The game or one of its DLLs is damaged or built for another architecture (0xC000007B). Repair the game files."
+stack_buffer_overrun = "The game stopped itself after detecting memory corruption (0xC0000409). Repair the game files and check its last lines below."
+stack_overflow = "The game crashed with a stack overflow (0xC00000FD). Check its last lines below and its configuration."
+console_closed = "The game was closed from its console (Ctrl+C or the window was closed) (0xC000013A)."
+game_error = "The game stopped with an error of its own (exit code -1). Check its configuration (ports, IP address, server name) and its last lines below."
+generic_error = "The game stopped with an error (exit code 1). Check its last lines below."
+unknown = "The game stopped with exit code {code} ({hex}). Check its last lines below."
+ended_while_panel_down = "The game ended while the panel was not running, so its exit code is unknown. Check its last lines below."
+launch_failed = "The game could not be launched: {detail}"
+
+[ui.crash]
+title = "Why the server stopped"
+last_lines = "Last lines it printed"
+
+[ui]
+run_log = "View the run log"
+job_log = "View the job log"
+
+[ui.install]
+confirm = "Start the install, update or repair of this game with SteamCMD?"
+
+[server.start]
+not_installed = "The game is not installed yet. Install it first."
+already_running = "The server is already starting or running."
+
+[server.restart]
+not_stopped = "The server did not stop within a minute, so it was not started again."
+
+[server.install]
+not_supported = "This game has no automatic install."
+bad_kind = "Unknown kind of install."
+stop_first = "Stop the server before installing, updating or repairing it."
+
+[job.status]
+idle = "No install has run yet."
+
+[job.phase]
+starting = "Starting SteamCMD"
+checking = "Checking the installed files"
+preparing = "Preparing the update"
+downloading = "Downloading"
+verifying = "Verifying the download"
+committing = "Installing the files"
+finished = "Finishing"
+
+[job.cancel]
+requested = "Cancelling..."
+nothing = "There is no install to cancel."
+not_here = "This install is running from another program (manage.py) and cannot be cancelled from the panel."
+action = "Cancel"
+
+[job.busy]
+install = "An install is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+update = "An update is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+repair = "A repair is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+
+[job.succeeded]
+installed = "The game was installed and verified."
+up_to_date = "The game was already up to date."
+
+[job.failed]
+not_downloaded = "SteamCMD finished but the game was not downloaded (no complete installation was found). Start the install again."
+executable_missing = "SteamCMD reported the game as installed, but its server program {executable} is missing. Run a repair."
+steamcmd = "SteamCMD failed: \"{reason}\". Last lines of its output:\n{last_lines}"
+no_subscription = "This game can only be downloaded with a Steam account that owns it, and the panel only uses the anonymous account for now. Check that the App ID is the dedicated server's, not the game's."
+missing_configuration = "Steam has no dedicated server for Windows with App ID {app_id} (it does not exist or is not available to anonymous accounts). Check the App ID."
+steamcmd_not_ready = "SteamCMD could not finish updating itself (last exit code {code}). Check the server's internet connection and start the install again."
+server_not_stopped = "The server is {state}; stop it before installing, updating or repairing."
+internal = "The install stopped because of an internal error: {detail}"
+
+[job]
+cancelled = "The install was cancelled."
+interrupted = "The install was interrupted because the panel stopped while it ran. Start it again."
+
+[job.failed.no_result]
+one = "The game was not downloaded: SteamCMD ended without reporting a result. Start the install again. Last lines of its output:\n{last_lines}"
+other = "The game was not downloaded: SteamCMD ended {count} times without reporting a result. Start the install again. Last lines of its output:\n{last_lines}"
+
+[job.failed.stalled]
+one = "SteamCMD stopped working for a minute (no output, no log entries, no files written), so it was stopped. Start the install again."
+other = "SteamCMD stopped working for {count} minutes (no output, no log entries, no files written), so it was stopped. Start the install again."
