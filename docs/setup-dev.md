@@ -17,7 +17,7 @@ For production on Windows Server, see [docs/setup-production.md](setup-productio
 ## Requirements
 
 - Windows 10/11 with WSL2, or any Linux, or macOS
-- Python 3.11 or later
+- Python 3.14 (the only supported version)
 
 ## Installation on WSL (Ubuntu)
 

@@ -62,10 +62,12 @@ open internet.
 **Local development** (Windows 11):
 
 ```powershell
-python -m venv .venv; .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python run.py --reload
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
+.\.venv\Scripts\python.exe run.py --reload
 ```
+
+Tests (Python and PowerShell) are described in [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
 
 ## Supported games
 
