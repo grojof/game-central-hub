@@ -83,23 +83,36 @@ identity is `(pid, psutil create_time, 'panel'|'cli')`. Processes are started wi
 reader threads, as the `hub-core` skill requires (no asyncio subprocesses on Windows).
 
 ### D5. Verified SteamCMD install (`core/steamcmd_job.py`)
-1. **Self-update first**: run `steamcmd +quit` (up to 3 times) until a run exits 0 and its output
-   shows SteamCMD finished loading, using the strings recorded from a fresh SteamCMD's first run.
+The recordings in `tests/fixtures/steamcmd/` (see its README) settled several points: SteamCMD's
+stdout is fully buffered when piped (every line arrives when it exits), its non-result lines are
+in the Windows display language, a self-update run exits 7 and the next one 0, failures exit 8,
+and two sessions from one SteamCMD folder work side by side.
+
+1. **Self-update first**: run `steamcmd +quit` until a run exits 0 (at most 3 runs; exit 7 means
+   "updated, relaunching"). Completion is decided by the exit code, never by text, because the
+   text is localised.
 2. **Download**: `steamcmd +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1
    +force_install_dir <dir> +login anonymous +app_update <id> [validate] +quit`, `cwd` = SteamCMD's
    folder, `stdin` = `DEVNULL` (the current "type quit" heuristic goes; `+quit` and
-   `ShutdownOnFailedCommand` end the session, and the stall watchdog covers the rest), output read
-   line by line with a 20-minute no-output watchdog. `validate` only when the job kind is `install`
-   and no complete manifest exists yet, or kind `repair`.
-3. **Parse** with patterns defined in one module and each backed by a recorded fixture: the
-   success line (`Success! App '<id>' fully installed.` / `already up to date.`), progress lines
-   (`Update state (0x…) <phase>, progress: <pct>`), and failure lines (`ERROR! Failed to install app
-   '<id>' (<reason>)`).
-4. **Verify**: `steamapps/appmanifest_<id>.acf` parsed as Valve KeyValues (a small tokenizer for
+   `ShutdownOnFailedCommand` end the session). `validate` only when the job kind is `install` and
+   no complete manifest exists yet, or kind `repair`.
+3. **Live progress and liveness** cannot come from stdout. While SteamCMD runs, a monitor thread
+   samples every 2 s: new lines of SteamCMD's `logs/content_log.txt` for this app id (phase:
+   downloading, verifying, committing; appended to the job log), the bytes in the install folder
+   and the manifest's `BytesToStage` (the total, written when the update starts). Progress =
+   bytes on disk / `BytesToStage`, capped at 99 % until the result is known. The stall watchdog
+   (20 min) resets on any of: a new content-log line for the app, growth of the install folder, or
+   stdout data. Stdout is read continuously anyway (it must not block) and parsed for the result.
+4. **Parse** with patterns defined in one module, each backed by a recorded fixture and all on
+   English lines only: the success line (`Success! App '<id>' fully installed.` / `already up to
+   date.`), the failure line (`ERROR! Failed to install app '<id>' (<reason>)`), and content-log
+   phase lines (`AppID <id> App update changed : …`).
+5. **Verify**: `steamapps/appmanifest_<id>.acf` parsed as Valve KeyValues (a small tokenizer for
    quoted keys/values and braces, no dependency) must have `StateFlags` `4`, and the driver's
    `server_executable` must exist. All three conditions are required; the exit code is logged only.
-5. **Classify**: a table maps recorded failure reasons to `permanent` (with a message: no licence
-   for anonymous, invalid app or platform, disk) or `transient`; a session that ends without a
+6. **Classify**: a table maps recorded failure reasons to `permanent`, each with a message
+   (`No subscription`: the game needs a Steam account that owns it; `Missing configuration`: the
+   app id does not exist or has no server for Windows), or `transient`; a session that ends without a
    success or failure line is `transient` (the self-update relaunch case). Transient → retry, at
    most 3 attempts, waiting 10 s then 30 s; permanent or unknown failure line → fail at once.
    A failure reason that has not been recorded is reported as unknown, never guessed.

@@ -2,7 +2,7 @@
 
 ## 1. Recorded SteamCMD output and a fake SteamCMD
 
-- [ ] 1.1 Record real SteamCMD output on the development machine into `tests/fixtures/steamcmd/` (with a README saying how and when each was captured, SteamCMD version, local paths anonymised): first run of a freshly extracted SteamCMD with `+quit`, install of app 1007 (with and without `validate`), the same app already up to date, an app that needs a licence with anonymous login, an invalid app id, and a copy of the resulting `appmanifest_1007.acf`; verify every file is ASCII/UTF-8 text with no user name or machine path left (D14).
+- [x] 1.1 Record real SteamCMD output on the development machine into `tests/fixtures/steamcmd/` (with a README saying how and when each was captured, SteamCMD version, local paths anonymised): first run of a freshly extracted SteamCMD with `+quit`, install of app 1007 (with and without `validate`), the same app already up to date, an app that needs a licence with anonymous login, an invalid app id, and a copy of the resulting `appmanifest_1007.acf`; verify every file is ASCII/UTF-8 text with no user name or machine path left (D14).
 - [ ] 1.2 Write `tests/fakes/fake_steamcmd.py` (replays a fixture with its exit code, optionally writes a manifest and the server executable, can sleep, hang or print a line every N seconds) and its own tests; verify with `pytest tests/unit/test_fake_steamcmd.py` (D14).
 
 ## 2. Database versioning (`panel-database`)
@@ -26,12 +26,12 @@
 
 ## 5. Verified SteamCMD install
 
-- [ ] 5.1 Write failing unit tests for output parsing against the fixtures of 1.1: success (installed / already up to date), progress percentage, failure reason; and for the KeyValues manifest reader (`StateFlags`); verify they fail.
-- [ ] 5.2 Implement the parser and manifest reader in `core/steamcmd_job.py` with every pattern tied to a fixture (D5.3, D5.4); verify the tests from 5.1 pass.
+- [ ] 5.1 Write failing unit tests for output parsing against the fixtures of 1.1: success (installed / already up to date), failure reason, content-log phase lines filtered by app id; the KeyValues manifest reader (`StateFlags`, `BytesToStage`); and progress = bytes on disk / `BytesToStage` capped at 99 %; verify they fail.
+- [ ] 5.2 Implement the parser and manifest reader in `core/steamcmd_job.py` with every pattern tied to a fixture (D5.4, D5.5); verify the tests from 5.1 pass.
 - [ ] 5.3 Write failing job-level tests with the fake SteamCMD: "SteamCMD exits with 0 without downloading", "Complete install", "Executable missing after a reported success", "Server already up to date", "Fresh SteamCMD updates itself" (self-update runs before the download), "Update does not validate", "Repair validates", "Progress is visible while downloading"; verify they fail.
-- [ ] 5.4 Implement the job sequence: self-update, download command with `validate` only when needed, `stdin` closed, verification of success line + manifest + executable (D5.1-D5.4); verify the tests from 5.3 pass.
-- [ ] 5.5 Write failing tests for classification and retries: "Game needs a Steam account" (permanent, one run, message), "Unrecognised failure" (generic message, last lines), "Session cut off once" (retried and succeeds, retry in the log), "Permanent failure is not retried", "Retries exhausted"; implement the table and back-off (D5.5); verify the tests pass.
-- [ ] 5.6 Write failing tests for "SteamCMD hangs" (watchdog with a short test timeout kills SteamCMD and the process it started) and "Cancel a running install" (process gone, job cancelled, new job allowed); implement the watchdog and cancellation with the fixed tree kill; verify the tests pass.
+- [ ] 5.4 Implement the job sequence: self-update, download command with `validate` only when needed, `stdin` closed, verification of success line + manifest + executable (D5.1-D5.5); verify the tests from 5.3 pass.
+- [ ] 5.5 Write failing tests for classification and retries: "Game needs a Steam account" (permanent, one run, message), "Unrecognised failure" (generic message, last lines), "Session cut off once" (retried and succeeds, retry in the log), "Permanent failure is not retried", "Retries exhausted"; implement the table and back-off (D5.6); verify the tests pass.
+- [ ] 5.6 Write failing tests for "Long silent download is not a stall" and "SteamCMD hangs" (watchdog with a short test timeout kills SteamCMD and the process it started) and "Cancel a running install" (process gone, job cancelled, new job allowed); implement the watchdog (reset by content-log lines, folder growth or stdout, D5.3) and cancellation with the fixed tree kill; verify the tests pass.
 
 ## 6. Detached games and output capture (`server-lifecycle`)
 

@@ -1,0 +1,39 @@
+"AppState"
+{
+	"appid"		"1007"
+	"Universe"		"1"
+	"LauncherPath"		"C:\\gamehub\\steamcmd\\steamcmd.exe"
+	"name"		"Steamworks SDK Redist"
+	"StateFlags"		"4"
+	"installdir"		"Steamworks SDK Redist"
+	"LastUpdated"		"1795891475"
+	"LastPlayed"		"0"
+	"SizeOnDisk"		"67863136"
+	"StagingSize"		"0"
+	"buildid"		"25329704"
+	"LastOwner"		"76561201678412060"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"24251776"
+	"BytesDownloaded"		"24251776"
+	"BytesToStage"		"67863136"
+	"BytesStaged"		"67863136"
+	"TargetBuildID"		"25329704"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"1004"
+		{
+			"manifest"		"7604377918839582995"
+			"size"		"67863136"
+		}
+	}
+	"UserConfig"
+	{
+	}
+	"MountedConfig"
+	{
+	}
+}

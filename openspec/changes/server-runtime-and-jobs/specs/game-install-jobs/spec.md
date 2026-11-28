@@ -152,12 +152,18 @@ longer before each retry. Known permanent failures SHALL NOT be retried.
 - **THEN** the job fails saying it was tried three times, with the last lines of output
 
 ### Requirement: Stalled jobs end
-A job whose SteamCMD session prints nothing for 20 minutes SHALL be stopped, killing SteamCMD and
-any process it started, and SHALL fail saying it stalled and can be retried.
+A job whose SteamCMD session shows no sign of work for 20 minutes (no output, no new entry for the
+app in SteamCMD's own log and no growth of the install folder) SHALL be stopped, killing SteamCMD
+and any process it started, and SHALL fail saying it stalled and can be retried.
+
+#### Scenario: Long silent download is not a stall
+- **GIVEN** SteamCMD prints nothing until it exits, but its own log or the install folder keep changing
+- **WHEN** the download takes longer than 20 minutes
+- **THEN** the job keeps running and is not stopped
 
 #### Scenario: SteamCMD hangs
-- **GIVEN** SteamCMD stops printing output during an install
-- **WHEN** 20 minutes pass without output
+- **GIVEN** SteamCMD stops working during an install (no output, no log entry, no folder growth)
+- **WHEN** 20 minutes pass that way
 - **THEN** SteamCMD and its child processes are no longer running
 - **AND** the job fails saying it stalled
 
