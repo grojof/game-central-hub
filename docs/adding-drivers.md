@@ -94,8 +94,6 @@ changes made while the server is running are lost.
 | Hook | Default | Use it to |
 |------|-------------|------------|
 | `requires = ["steamcmd"]` | `[]` | Require SteamCMD before installing |
-| `get_update_command(steamcmd, path)` | = install | Different update logic |
-| `uses_stdout()` | `True` | Return `False` if the game only writes to a file (stdout → DEVNULL) |
 | `get_log_path(path)` | `None` | File that the panel console follows with *tail* |
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
@@ -112,19 +110,7 @@ How the restore uses these hooks: [backups.md](backups.md).
 
 ## Steam games — automatic installation
 
-If the driver has `steam_app_id`, installation via SteamCMD works automatically with the panel's "Install / Update" button. You don't need to override `get_install_command` except in special cases (login with an account, beta branches, etc.):
-
-```python
-def get_install_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-    # Example with a beta branch
-    return [
-        steamcmd_path,
-        "+force_install_dir", install_path,
-        "+login", "anonymous",
-        "+app_update", str(self.steam_app_id), "-beta", "public", "validate",
-        "+quit",
-    ]
-```
+If the driver has `steam_app_id` and `server_executable`, the panel installs, updates and repairs it with SteamCMD by itself (the **Install / Update** button and `manage.py install-game`): it builds the anonymous `app_update` command, validates files only on the first install or a repair, and counts the install as done only when SteamCMD reports success, the app manifest says it is fully installed and `server_executable` exists. Drivers do not provide an install command; games that need a Steam account or a beta branch are not supported yet.
 
 ## Existing drivers for reference
 

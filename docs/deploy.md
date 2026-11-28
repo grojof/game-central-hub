@@ -152,7 +152,15 @@ code. You can also use it by hand on the server:
 ```powershell
 cd C:\gamehub\app
 .\.venv\Scripts\python.exe manage.py servers
+.\.venv\Scripts\python.exe manage.py install-game --id 1            # install or update
+.\.venv\Scripts\python.exe manage.py install-game --id 1 --repair   # validate every file
 ```
+
+`install-game` runs the same verified install as the panel's **Install / Update** button and shares
+its lock: while the panel installs that server it stops with "An install is already in progress"
+and does not start SteamCMD (and the other way round). It prints the phase and progress, the path of
+the job log (`C:\gamehub\data\jobs\<id>.log`), and exits with code 0 only when the game is verified
+on disk.
 
 ## Optional — WinRM over HTTPS
 

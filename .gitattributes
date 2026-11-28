@@ -15,3 +15,5 @@
 *.min.js                linguist-vendored -diff
 *.min.css               linguist-vendored -diff
 static/css/tailwind.css linguist-generated -diff
+# recorded tool output: exact bytes, never converted (tests compare them byte for byte)
+tests/fixtures/** -text

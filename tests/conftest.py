@@ -140,7 +140,7 @@ def guard_real_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py",
-                 "core", "routers", "drivers", "templates", "static")
+                 "core", "routers", "drivers", "templates", "static", "migrations")
 
 
 @pytest.fixture(scope="session")
@@ -196,6 +196,10 @@ def reset_runtime():
         pm._processes.clear()
         pm._virtual_logs.clear()
         pm._virtual_subscribers.clear()
+    runs_module = sys.modules.get("core.game_runs")
+    if runs_module is not None:
+        runs_module.reset()  # detached games are not our children: kill them explicitly
     servers_module = sys.modules.get("routers.servers")
     if servers_module is not None:
-        servers_module._install_state.clear()
+        for task in list(servers_module._job_tasks):   # install jobs still running in a thread
+            task.cancel()

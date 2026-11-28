@@ -1,0 +1,96 @@
+{
+  "first-run-self-update": {
+    "argv": [
+      "+quit"
+    ],
+    "exit_code": 7
+  },
+  "second-run-quit": {
+    "argv": [
+      "+quit"
+    ],
+    "exit_code": 0
+  },
+  "install-1007-validate": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+force_install_dir",
+      "C:\\gamehub\\gameservers\\app1007",
+      "+login",
+      "anonymous",
+      "+app_update",
+      "1007",
+      "validate",
+      "+quit"
+    ],
+    "exit_code": 0
+  },
+  "update-1007-up-to-date": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+force_install_dir",
+      "C:\\gamehub\\gameservers\\app1007",
+      "+login",
+      "anonymous",
+      "+app_update",
+      "1007",
+      "+quit"
+    ],
+    "exit_code": 0
+  },
+  "install-70-no-subscription": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+force_install_dir",
+      "C:\\gamehub\\gameservers\\app70",
+      "+login",
+      "anonymous",
+      "+app_update",
+      "70",
+      "+quit"
+    ],
+    "exit_code": 8
+  },
+  "install-invalid-app": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+force_install_dir",
+      "C:\\gamehub\\gameservers\\app999999999",
+      "+login",
+      "anonymous",
+      "+app_update",
+      "999999999",
+      "+quit"
+    ],
+    "exit_code": 8
+  },
+  "download-1963720": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+force_install_dir",
+      "C:\\gamehub\\gameservers\\app1963720",
+      "+login",
+      "anonymous",
+      "+app_update",
+      "1963720",
+      "validate",
+      "+quit"
+    ],
+    "exit_code": 0
+  }
+}

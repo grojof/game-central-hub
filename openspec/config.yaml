@@ -12,7 +12,7 @@ context: |
 
   Runtime and layout:
   - Python 3.14 in production, running as the Windows service gamehub_service (WinSW, LocalSystem).
-    SQLite via aiosqlite. Settings in config.yaml. App in C:\gamehub\app, data in C:\gamehub\data,
+    SQLite via SQLAlchemy Core, schema migrations with Alembic. Settings in config.yaml. App in C:\gamehub\app, data in C:\gamehub\data,
     games in C:\gamehub\gameservers.
   - drivers/: one file per game (GameDriver contract in drivers/base.py).
   - setup/setup-server.ps1 installs/updates on the server; setup/deploy.ps1 (+ deploy.bat) drives it
@@ -74,8 +74,11 @@ operations:
         never read or write the repository config.yaml; no network; no fixed sleeps (wait for a
         condition with a timeout); external tools such as SteamCMD are faked with recorded real output.
       - Assert behaviour and user-visible results, not implementation details.
-      - Before marking a task done, run the whole test suite, PSScriptAnalyzer on changed scripts
-        and pip-audit; all must pass.
+      - "Run tests in tiers, without repeating work: while developing, only the tests of the code
+        being changed; once before each commit that changes code, the whole pytest suite (plus the
+        Pester suite when PowerShell changed, and pip-audit when the locks changed); for changes
+        that touch only docs, specs or merges without code, docs-check and openspec validate only.
+        CI runs everything on every push and is the final gate."
   archive:
     guidance:
       - Archive only when openspec validate --strict, the full test suite, CI and docs-check pass.

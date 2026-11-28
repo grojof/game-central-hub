@@ -140,4 +140,4 @@ listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Stack
 
-Python · FastAPI · Jinja2 · HTMX · SQLite (aiosqlite) · Tailwind CSS · WinSW
+Python · FastAPI · Jinja2 · HTMX · SQLite (SQLAlchemy Core + Alembic) · Tailwind CSS · WinSW

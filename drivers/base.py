@@ -24,6 +24,10 @@ class GameDriver(ABC):
     display_name: str = ""
     description: str = ""
     steam_app_id: Optional[int] = None
+    # The server binary, relative to the install folder (forward slashes). An install counts as
+    # complete only if this file exists, and it must be the file get_start_command() launches.
+    # None for drivers without a Steam app (generic).
+    server_executable: Optional[str] = None
     requires: list[str] = []  # e.g. ["steamcmd"] — checked before install/add
 
     @abstractmethod
@@ -39,24 +43,6 @@ class GameDriver(ABC):
         """Return field definitions used to render the config form in the UI."""
 
     # --- Install / Update ---
-
-    def get_install_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-        """Return SteamCMD command to install/update. None if not applicable."""
-        if self.steam_app_id:
-            return [
-                steamcmd_path,
-                "+@ShutdownOnFailedCommand", "1",
-                "+@NoPromptForPassword", "1",
-                "+force_install_dir", install_path,
-                "+login", "anonymous",
-                "+app_update", str(self.steam_app_id), "validate",
-                "+quit",
-            ]
-        return None
-
-    def get_update_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-        """Same as install for Steam games. Override for custom update logic."""
-        return self.get_install_command(steamcmd_path, install_path)
 
     # --- Config file I/O ---
 
@@ -77,11 +63,6 @@ class GameDriver(ABC):
     def get_log_path(self, install_path: str) -> str | None:
         """Return a server log file path to tail. None if not applicable."""
         return None
-
-    def uses_stdout(self) -> bool:
-        """Return False if the server writes logs to file only (not stdout/stderr).
-        When False, stdout/stderr are redirected to DEVNULL instead of a pipe."""
-        return True
 
     def pre_start(self, install_path: str) -> None:
         """Called before launching the process. Override for cleanup tasks (e.g. stale locks)."""

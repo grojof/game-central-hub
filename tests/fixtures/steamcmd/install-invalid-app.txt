@@ -1,0 +1,32 @@
+Steam Console Client (c) Valve Corporation - version 1794537082
+
+-- type 'quit' to exit --
+
+Loading Steam API...OK
+
+"@ShutdownOnFailedCommand" = "1"
+
+"@NoPromptForPassword" = "1"
+
+
+
+Connecting anonymously to Steam Public...OK
+
+Waiting for client config...OK
+
+Waiting for user info...OK
+
+ERROR! Failed to install app '999999999' (Missing configuration)
+
+Unloading Steam API...OK
+
+Redirecting stderr to 'C:\gamehub\steamcmd\logs\stderr.txt'
+
+Logging directory: 'C:\gamehub\steamcmd/logs'
+
+[  0%] Buscando actualizaciones disponibles...
+
+[----] Verificando instalación...
+
+CWorkThreadPool::~CWorkThreadPool: work processing queue not empty: 2 items discarded.
+

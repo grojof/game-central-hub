@@ -1,0 +1,86 @@
+"""Database schema as SQLAlchemy Core tables (design D1, D2).
+
+This is the schema the code queries. Migrations in ``migrations/versions`` are frozen copies of each
+step and never import this module's tables, so changing a table here always needs a new revision.
+Text timestamps stay ``Text`` so query results keep the strings SQLite stores.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import Column, Float, ForeignKey, Index, Integer, MetaData, Table, Text, text
+
+metadata = MetaData()
+
+users = Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("username", Text, unique=True, nullable=False),
+    Column("hashed_password", Text, nullable=False),
+    Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
+)
+
+server_instances = Table(
+    "server_instances", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", Text, nullable=False),
+    Column("driver_name", Text, nullable=False),
+    Column("install_path", Text, nullable=False),
+    Column("config_json", Text, server_default=text("'{}'")),
+    Column("auto_restart", Integer, server_default=text("0")),
+    Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
+)
+
+backups = Table(
+    "backups", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("server_id", Integer, ForeignKey("server_instances.id"), nullable=False),
+    Column("filename", Text, nullable=False),
+    Column("path", Text, nullable=False),
+    Column("size_bytes", Integer, server_default=text("0")),
+    Column("is_auto", Integer, server_default=text("0")),
+    Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
+)
+
+server_runtime = Table(
+    "server_runtime", metadata,
+    Column("server_id", Integer, ForeignKey("server_instances.id", ondelete="CASCADE"), primary_key=True),
+    Column("state", Text, nullable=False),
+    Column("pid", Integer),
+    Column("pid_create_time", Float),
+    Column("exe", Text),
+    Column("console_log", Text),
+    Column("run_log", Text),
+    Column("started_at", Text),
+    Column("stop_requested", Integer, nullable=False, server_default=text("0")),
+    Column("last_exit_code", Integer),
+    Column("last_exit_at", Text),
+    Column("last_reason", Text),
+    Column("last_lines", Text),
+    Column("updated_at", Text, nullable=False),
+)
+
+JOB_KINDS = ("install", "update", "repair")
+JOB_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled", "interrupted")
+ACTIVE_JOB_STATUSES = ("queued", "running")
+
+jobs = Table(
+    "jobs", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("server_id", Integer, ForeignKey("server_instances.id", ondelete="CASCADE"), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("started_at", Text),
+    Column("ended_at", Text),
+    Column("progress", Float),
+    Column("phase", Text),
+    Column("result", Text),
+    Column("log_path", Text),
+    Column("attempt", Integer, nullable=False, server_default=text("0")),
+    Column("owner_pid", Integer),
+    Column("owner_create_time", Float),
+    Column("owner_kind", Text),
+)
+Index("jobs_one_active", jobs.c.server_id, unique=True,
+      sqlite_where=jobs.c.status.in_(ACTIVE_JOB_STATUSES))
+Index("jobs_by_server", jobs.c.server_id, jobs.c.id)

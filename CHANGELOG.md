@@ -22,6 +22,18 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Added
 
+- Each game server has a stored state (not installed, installing, stopped, starting, running,
+  stopping, crashed) that survives panel restarts and is shown everywhere.
+  ([#6](https://github.com/grojof/game-central-hub/pull/6))
+- Installs, updates and repairs are jobs with progress, a result in plain language, a timestamped
+  log and a **Cancel** button; only one runs per server at a time, from the panel or from
+  `manage.py install-game` (which gains `--repair`). While one runs, start, backup, restore and
+  delete of that server wait. ([#6](https://github.com/grojof/game-central-hub/pull/6))
+- When a game crashes, the panel keeps why (the exit code explained, for example `-1` = the game's
+  own error) and the last 50 lines it printed, with a link to the full run log.
+  ([#6](https://github.com/grojof/game-central-hub/pull/6))
+- README: copy-paste steps to install or update from GitHub, on the server or over the network.
+  ([#7](https://github.com/grojof/game-central-hub/pull/7))
 - `GAMEHUB_CONFIG` environment variable to choose the configuration file; the panel logs which file
   it uses. ([#4](https://github.com/grojof/game-central-hub/pull/4))
 - Automated tests: pytest suite (unit, API, CLI and integration with real processes) with a
@@ -32,6 +44,14 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Changed
 
+- An install only counts as done when SteamCMD reports success, the game's manifest says it is fully
+  installed and its server program exists; SteamCMD's exit code alone no longer decides it. Updates
+  no longer validate every file (that is **Repair**). ([#6](https://github.com/grojof/game-central-hub/pull/6))
+- Games keep running when the panel or its service restarts or is updated, and the panel finds them
+  again when it starts. ([#6](https://github.com/grojof/game-central-hub/pull/6))
+- The database upgrades itself on start (Alembic), after copying itself to `hub.db.<revision>.bak`;
+  a database from a newer panel is refused untouched. The panel's log lines carry timestamps.
+  ([#6](https://github.com/grojof/game-central-hub/pull/6))
 - Python 3.14 is the only supported version. ([#4](https://github.com/grojof/game-central-hub/pull/4))
 - Saving settings is atomic: if the configuration file cannot be written, the previous settings are
   kept and the settings page says so. A missing or damaged configuration stops the panel with a
@@ -41,6 +61,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Fixed
 
+- A server could be reported as installed when SteamCMD downloaded nothing, started in the middle of
+  an install, or shown offline (and started twice) after a panel restart; a game's output was
+  discarded, so a crash left no explanation. ([#6](https://github.com/grojof/game-central-hub/pull/6))
 - The settings page no longer changes the running configuration when saving fails.
   ([#4](https://github.com/grojof/game-central-hub/pull/4))
 - The panel no longer leaks one file handle per game server start.

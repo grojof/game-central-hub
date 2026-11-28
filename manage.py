@@ -30,9 +30,7 @@ import logging
 import os
 import secrets
 import shutil
-import subprocess
 import sys
-import threading
 import unicodedata
 from datetime import datetime
 from functools import partial
@@ -47,6 +45,7 @@ from core import config as panel_config  # noqa: E402
 from core.backup_manager import apply_restore, plan_restore, safe_name  # noqa: E402
 from core.driver_loader import get_driver, list_drivers, load_drivers  # noqa: E402
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd  # noqa: E402
+from core import jobs, logsetup, messages, server_service, steamcmd_job  # noqa: E402
 
 
 class CliError(Exception):
@@ -72,6 +71,16 @@ def save_config(cfg: dict) -> None:
 
 async def open_db(cfg: dict) -> None:
     await database.init_db(str(Path(cfg["paths"]["data"]) / "hub.db"))
+
+
+def configure_logging() -> None:
+    """Warnings and errors only, with the panel's timestamped format."""
+    logsetup.configure(logging.WARNING)
+
+
+def steamcmd_command(steamcmd_path: Path) -> list[str]:
+    "The command that runs SteamCMD (tests replace it with the recorded-output fake)."
+    return [str(steamcmd_path)]
 
 
 async def get_instance(instance_id: int) -> dict:
@@ -180,43 +189,35 @@ async def cmd_install_game(args, cfg) -> None:
     status = detect_steamcmd(cfg, include_version=False)
     if not status["detected"]:
         raise CliError("SteamCMD no encontrado. Ejecuta primero: manage.py steamcmd")
-    cmd = driver.get_install_command(status["path"], inst["install_path"])
-    if not cmd:
-        raise CliError("Este driver no tiene instalacion automatica.")
+    steamcmd = Path(status["path"])
 
-    Path(inst["install_path"]).mkdir(parents=True, exist_ok=True)
-    driver.pre_update(inst["install_path"])
-    out(f"SteamCMD: instalando/actualizando {driver.display_name} en {inst['install_path']}")
+    # The same rules and verified runner as the panel; the job is the lock between both.
+    kind = "repair" if args.repair else None
+    try:
+        job, request = await asyncio.to_thread(
+            server_service.prepare_install, inst, driver, kind, steamcmd_command(steamcmd), steamcmd.parent,
+            cfg["paths"]["data"], "cli")
+    except server_service.Refused as exc:
+        raise CliError(messages.render(exc.message)) from None
+    out(f"Job {job['id']} ({job['kind']}): {driver.display_name} en {inst['install_path']}")
+    out(f"Log del job: {Path(cfg['paths']['data']) / 'jobs' / (str(job['id']) + '.log')}")
     out("(la primera vez puede tardar bastante: se descargan varios GB)")
 
-    proc = subprocess.Popen(
-        cmd, cwd=str(Path(status["path"]).parent),
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, encoding="utf-8", errors="replace", bufsize=1,
-    )
-
-    def _pump() -> None:
-        # Same prompt handling as the panel: answer "quit" if SteamCMD drops
-        # to its interactive prompt.
-        for raw in proc.stdout:
-            line = raw.strip()
-            if not line:
-                continue
-            out("  " + line)
-            if "type 'quit' to exit" in line.lower() or line.startswith("Steam>"):
-                try:
-                    proc.stdin.write("quit\n")
-                    proc.stdin.flush()
-                except Exception:
-                    pass
-
-    reader = threading.Thread(target=_pump, daemon=True)
-    reader.start()
-    rc = proc.wait(timeout=60 * 60 * 2)
-    reader.join(timeout=5)
-    if rc != 0:
-        raise CliError(f"SteamCMD termino con codigo {rc}.")
-    out("Juego instalado/actualizado correctamente.")
+    task = asyncio.create_task(asyncio.to_thread(steamcmd_job.run_install_job, job["id"], request))
+    shown = None
+    while not task.done():
+        await asyncio.sleep(2)
+        current = await asyncio.to_thread(jobs.get_job, job["id"])
+        progress = (current or {}).get("phase"), (current or {}).get("progress")
+        if progress != shown and progress[0]:
+            shown = progress
+            pct = f" {progress[1]:.0f}%" if progress[1] is not None else ""
+            out(f"  {progress[0]}{pct}")
+    final = task.result()
+    text = messages.render(final["result"])
+    if final["status"] != "succeeded":
+        raise CliError(text)
+    out(text)
 
 
 async def cmd_restore(args, cfg) -> None:
@@ -271,7 +272,7 @@ async def cmd_ports(args, cfg) -> None:
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
+    configure_logging()
     parser = argparse.ArgumentParser(description="Game Central Hub admin CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("secure")
@@ -284,6 +285,7 @@ def main() -> int:
     p.add_argument("--path")
     p = sub.add_parser("install-game")
     p.add_argument("--id", type=int, required=True)
+    p.add_argument("--repair", action="store_true", help="validate every file (slower)")
     p = sub.add_parser("restore")
     p.add_argument("--id", type=int, required=True)
     p.add_argument("--zip", required=True)
@@ -299,7 +301,7 @@ def main() -> int:
     try:
         asyncio.run(handlers[args.command](args, load_config()))
         return 0
-    except panel_config.ConfigError as e:
+    except (panel_config.ConfigError, database.DatabaseError) as e:
         out(f"ERROR: {e}")
         return 2
     except CliError as e:

@@ -1,0 +1,49 @@
+"AppState"
+{
+	"appid"		"1963720"
+	"Universe"		"1"
+	"LauncherPath"		"C:\\gamehub\\steamcmd\\steamcmd.exe"
+	"name"		"Core Keeper Dedicated Server"
+	"StateFlags"		"1026"
+	"installdir"		"Core Keeper Dedicated Server"
+	"LastUpdated"		"0"
+	"LastPlayed"		"0"
+	"SizeOnDisk"		"0"
+	"StagingSize"		"0"
+	"buildid"		"0"
+	"LastOwner"		"0"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"186871200"
+	"BytesDownloaded"		"186871200"
+	"BytesToStage"		"485323820"
+	"BytesStaged"		"485323820"
+	"TargetBuildID"		"26331994"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+	}
+	"StagedDepots"
+	{
+		"1004"
+		{
+			"manifest"		"7604377918839582995"
+			"size"		"67863136"
+			"dlcappid"		"0"
+		}
+		"1963721"
+		{
+			"manifest"		"891527168971301926"
+			"size"		"417460684"
+			"dlcappid"		"0"
+		}
+	}
+	"UserConfig"
+	{
+	}
+	"MountedConfig"
+	{
+	}
+}

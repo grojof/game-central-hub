@@ -1,0 +1,16 @@
+Steam Console Client (c) Valve Corporation - version 1794537082
+
+-- type 'quit' to exit --
+
+Loading Steam API...OK
+
+Unloading Steam API...OK
+
+Redirecting stderr to 'C:\gamehub\steamcmd\logs\stderr.txt'
+
+Logging directory: 'C:\gamehub\steamcmd/logs'
+
+[  0%] Buscando actualizaciones disponibles...
+
+[----] Verificando instalación...
+

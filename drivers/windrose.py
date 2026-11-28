@@ -29,6 +29,7 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
     display_name = "Windrose"
     description = "Naval survival game — Unreal Engine 5, Windows only. No native RCON."
     steam_app_id = 4129620
+    server_executable = "R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe"  # the real server, not the wrapper
     requires = ["steamcmd"]
 
     def get_start_command(self, install_path: str, config: dict) -> list[str]:
@@ -222,9 +223,6 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
 
     def get_log_path(self, install_path: str) -> str | None:
         return str(Path(install_path) / "R5" / "Saved" / "Logs" / "R5.log")
-
-    def uses_stdout(self) -> bool:
-        return False
 
     def _rocksdb_root(self, install_path: str) -> Path:
         return Path(install_path) / "R5" / "Saved" / "SaveProfiles" / "Default" / "RocksDB"

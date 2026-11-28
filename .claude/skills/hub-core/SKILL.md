@@ -30,7 +30,7 @@ metadata:
    repository `config.yaml`; no network; no fixed sleeps (`wait_until`).
 4. Before finishing: full test suite, `pip-audit`, `openspec validate --strict`, docs updated.
 5. If the `context7` MCP server is enabled, check current library docs before changing code that
-   uses FastAPI, Starlette, Uvicorn, aiosqlite or htmx (IDs in `AGENTS.md`); otherwise rely on the
+   uses FastAPI, Starlette, Uvicorn, SQLAlchemy, Alembic or htmx (IDs in `AGENTS.md`); otherwise rely on the
    official docs and say so.
 
 ## Gotchas that are easy to get wrong
@@ -42,7 +42,11 @@ metadata:
 | Templates | `templates.TemplateResponse(request, "page.html", context={...})` with `request` first. | The old `(name, {"request": ...})` form raises `TypeError: unhashable type: 'dict'` on current Starlette. |
 | Passwords | Use `bcrypt` directly (`auth_utils.hash_password` / `verify_password`). | passlib is abandoned and broken with bcrypt 4+. |
 | SteamCMD | Run it with `cwd` = the SteamCMD folder, never the game folder. Exit code 0 does not prove the app installed. | SteamCMD resolves its own files from `cwd`; it self-updates and can exit before `app_update` runs. |
-| Install logs | Install/update jobs publish under `process_manager.install_id(instance_id)` (100000 + id). | Keeps the game console and the installer log separate. |
+| Jobs and the lock | Installs/updates/repairs are `core/jobs.py` records; create one only through `core/server_service.prepare_install` (the partial unique index is the lock shared with `manage.py`). Any action that touches a server's files (start, backup, restore, delete, mods) calls `server_service.ensure_no_active_job` first. | Two SteamCMD sessions or a start during an install corrupt the install; an in-memory flag does not cover `manage.py` or a restart. |
+| Server state | Read and change it only through `core/runtime.py` (`get_runtime`, `transition`); never write `server_runtime` directly. Show it from the stored row, not from `process_manager`. | Transitions are atomic `UPDATE ... WHERE state IN (...)`; the stored state survives restarts and is what reconciliation fixes. |
+| Game processes | Start and stop games only through `core/game_runs.py`; it launches them detached (`core/launcher.py`, WMI fallback) and watches them by handle. Never `Popen` a game from a route. Re-attach or stop only a process whose pid, creation time and exe match (`core/process_watch.py`). | A child of the panel dies with every service restart; a reused pid must never be adopted or killed. |
+| SteamCMD output | Match only English result lines recorded in `tests/fixtures/steamcmd`; stdout is buffered until exit, so live signals come from `logs/content_log.txt`, folder growth and the manifest. Add a fixture before relying on a new string. | Other lines are localised; the exit code alone is not proof (the original Enshrouded bug). |
+| Operator messages | New texts go to `core/messages.py` as English keys with named parameters; store the key + params, render when shown. | One place to translate (panel-i18n); stored crash reasons and job results render in any language. |
 | htmx 1.9 errors | htmx does not swap 4xx/5xx responses. | An error returned with an error status is invisible unless the page handles it. |
 | Config file | Read and write it only through `core/config.py`: `resolve_config_path()` (`GAMEHUB_CONFIG` or `<app>/config.yaml`), `load_config()` and `save_config(cfg, path)`. In routes use `request.app.state.config` and `request.app.state.config_path`; change a deep copy and apply it only after `save_config` succeeds; catch `ConfigError` and show its message. | One file, written atomically; `ConfigError` messages are operator-facing; tests point `GAMEHUB_CONFIG` at a temporary file. Never open `BASE_DIR / "config.yaml"` directly. |
 | Tests touching real paths | Rely on the autouse barriers in `tests/conftest.py` (repo `config.yaml` read-only, database guard) and run real entry points as subprocesses against the `app_copy` fixture. | A red-phase test once wrote the repo config and created `C:\gamehub\data`; the barriers make that impossible. |

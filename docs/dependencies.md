@@ -70,7 +70,8 @@ service running ([setup-production.md](setup-production.md)).
 | uvicorn[standard] | 0.46.0 | ASGI server |
 | python-multipart | 0.0.34 | Form and upload parsing; 0.0.34 fixes the parsing denial-of-service advisories |
 | jinja2 | 3.1.6 | Templates |
-| aiosqlite | 0.22.1 | Async SQLite |
+| sqlalchemy | 2.1.8 | Database schema and queries (Core, synchronous engine, SQLite) |
+| alembic | 1.20.1 | Database migrations, run by the panel at start; brings `mako` 1.4.3 |
 | bcrypt | 5.0.0 | Password hashing (replaces passlib) |
 | itsdangerous | 2.2.0 | Signed session cookie |
 | psutil | 7.2.2 | Process monitoring |

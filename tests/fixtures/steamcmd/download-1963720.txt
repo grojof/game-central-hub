@@ -1,0 +1,30 @@
+Steam Console Client (c) Valve Corporation - version 1794537082
+-- type 'quit' to exit --
+Loading Steam API...OK
+"@ShutdownOnFailedCommand" = "1"
+"@NoPromptForPassword" = "1"
+
+Connecting anonymously to Steam Public...OK
+Waiting for client config...OK
+Waiting for user info...OK
+ Update state (0x61) downloading, progress: 0.00 (0 / 485323820)
+ Update state (0x61) downloading, progress: 50.95 (247284917 / 485323820)
+ Update state (0x61) downloading, progress: 97.17 (471566879 / 485323820)
+ Update state (0x61) downloading, progress: 99.21 (481480495 / 485323820)
+ Update state (0x61) downloading, progress: 99.93 (484970824 / 485323820)
+ Update state (0x61) downloading, progress: 99.93 (484970824 / 485323820)
+ Update state (0x61) downloading, progress: 100.00 (485323820 / 485323820)
+ Update state (0x61) downloading, progress: 100.00 (485323820 / 485323820)
+ Update state (0x61) downloading, progress: 100.00 (485323820 / 485323820)
+ Update state (0x81) verifying update, progress: 22.79 (110596043 / 485323820)
+ Update state (0x81) verifying update, progress: 52.92 (256853691 / 485323820)
+ Update state (0x81) verifying update, progress: 80.09 (388718203 / 485323820)
+ Update state (0x81) verifying update, progress: 88.29 (428468213 / 485323820)
+ Update state (0x101) committing, progress: 74.07 (359461594 / 485323820)
+ Update state (0x0) unknown, progress: 0.00 (0 / 0)
+Success! App '1963720' fully installed.
+Unloading Steam API...OK
+Redirecting stderr to 'C:\gamehub\steamcmd\logs\stderr.txt'
+Logging directory: 'C:\gamehub\steamcmd/logs'
+[  0%] Buscando actualizaciones disponibles...
+[----] Verificando instalación...

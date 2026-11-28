@@ -116,25 +116,11 @@ class ProcessManager:
     @staticmethod
     def _kill_tree(proc: "subprocess.Popen") -> None:
         """Terminate the process and all its children (handles launcher wrappers)."""
-        try:
-            parent = psutil.Process(proc.pid)
-            children = parent.children(recursive=True)
-        except psutil.NoSuchProcess:
-            children = []
-        # Terminate gracefully first
-        targets = children + ([parent] if not isinstance(children, type(None)) else [])
-        for p in targets:
-            try:
-                p.terminate()
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-        # Wait up to 10 s, then force-kill survivors
-        _, alive = psutil.wait_procs(targets, timeout=10)
-        for p in alive:
-            try:
-                p.kill()
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
+        # core.processes.kill_tree tolerates a process that is already gone; the previous inline
+        # version read an unbound ``parent`` in that case (UnboundLocalError).
+        from core.processes import kill_tree
+
+        kill_tree(proc.pid, timeout=10)
         # Also wait on the Popen object so the handle is released
         try:
             proc.wait(timeout=5)

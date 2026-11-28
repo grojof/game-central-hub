@@ -82,6 +82,7 @@ class EnshroudedDriver(GameDriver):
     display_name = "Enshrouded"
     description = "Survival-crafting RPG (Keen Games). Windows only. No RCON, no graceful stop."
     steam_app_id = 2278520
+    server_executable = "enshrouded_server.exe"
     requires = ["steamcmd"]
 
     # ------------------------------------------------------------------ #
@@ -96,10 +97,6 @@ class EnshroudedDriver(GameDriver):
             )
         # The server reads enshrouded_server.json from its working directory (install_path).
         return [str(exe)]
-
-    def uses_stdout(self) -> bool:
-        # Logs go to <logDirectory>/enshrouded_server.log; tail the file instead.
-        return False
 
     def get_log_path(self, install_path: str) -> str | None:
         data = self._load(install_path)
