@@ -149,11 +149,17 @@ own interpreter) with `CREATE_NO_WINDOW`; the launcher starts the game with
 `CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW`, its stdout and stderr
 redirected to a per-run console file and stdin to `NUL`, writes `{pid, create_time, exe}` as JSON to
 its own stdout and exits. The game's parent is then a process that no longer exists, so it is not a
-descendant of the panel. If breakaway is denied (the launcher runs in a job that forbids it), the
-launch fails with that reason instead of starting a game that will die with the panel.
-- *Rejected*: starting games as children (the current behaviour, dies with the panel);
-  WMI `Win32_Process.Create` (works, but slower and harder to test); a separate supervisor service
-  per game (an installer and service change, out of scope).
+descendant of the panel. If breakaway is denied (the panel runs inside a job that forbids it, as on
+GitHub's Windows runners: found in CI), the panel starts the launcher through WMI
+(`Win32_Process.Create` via PowerShell's `Invoke-CimMethod`, available on Server Core): WMI creates it
+as a child of its own service, outside the panel's job, and the launcher starts the game from there
+(spec and result through files). Only if both fail does the launch fail, with the reason. Both paths
+run in CI: the direct one in the service-based end-to-end test, the WMI one in the pytest job.
+- *Rejected*: starting games as children (the current behaviour, dies with the panel); WMI as the
+  only path (about a second slower per start and an extra PowerShell process; kept as the
+  fallback); starting the game inside the job when breakaway is denied (it would silently die with
+  the panel, breaking decision 1); a separate supervisor service per game (an installer and service
+  change, out of scope).
 
 ### D7. Watching processes the panel did not start directly
 Because the game is not the panel's child, its exit code comes from the Windows API: the panel opens

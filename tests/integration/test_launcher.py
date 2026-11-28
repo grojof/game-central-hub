@@ -71,6 +71,26 @@ def test_the_game_survives_when_the_panel_process_tree_is_killed(tmp_path, clean
             panel.wait(timeout=30)
 
 
+@pytest.mark.parametrize("mode", ["auto", "wmi"])
+def test_both_launch_paths_detach_the_game_and_keep_its_exit_code(tmp_path, monkeypatch, cleanup_pids, mode):
+    # "wmi" is the fallback used when the panel's job forbids breakaway (as on GitHub's runners).
+    from core import process_watch
+
+    monkeypatch.setenv(game_process.MODE_ENV, mode)
+    info = game_process.launch([sys.executable, "-c", "import sys, time; time.sleep(0.3); sys.exit(-1)"],
+                               cwd=tmp_path, console_log=tmp_path / "c.log")
+    cleanup_pids.append(info.pid)
+    if mode == "wmi":
+        assert info.via == "wmi"
+    assert info.pid not in {p.pid for p in psutil.Process().children(recursive=True)}
+    assert info.handle, "the launcher hands the panel a handle from the game's creation"
+    handle = process_watch.ProcessHandle(info.handle, info.pid)
+    try:
+        assert handle.wait(timeout=30) and handle.exit_code() == 4294967295
+    finally:
+        handle.close()
+
+
 def test_an_executable_that_does_not_exist_reports_why(tmp_path):
     # Scenario: Executable cannot be launched
     with pytest.raises(game_process.LaunchError) as excinfo:
