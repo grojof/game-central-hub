@@ -18,8 +18,8 @@
 
 ## 3. Python characterization tests
 
-- [ ] 3.1 Tests for `core/backup_manager` (D4): direct restore, extra root folder, loose files through the driver, duplicate refusal, zip-slip protection, ZIP with nothing recognisable, `.part` removed after a failure, empty folder on import; verify they pass on the current code.
-- [ ] 3.2 Tests for driver config I/O: Enshrouded (keeps unknown keys, only touches groups that get a password, player limit, refuses corrupt JSON, `post_restore` resets a foreign IP, `pre_restore` only moves the save when the backup has one, `saveDirectory` guard), Windrose (`ServerDescription_Persistent` wrapper) and Conan (round trip of the three INI files); verify they pass.
+- [x] 3.1 Tests for `core/backup_manager` (D4): direct restore, extra root folder, loose files through the driver, duplicate refusal, zip-slip protection, ZIP with nothing recognisable, `.part` removed after a failure, empty folder on import; verify they pass on the current code.
+- [x] 3.2 Tests for driver config I/O: Enshrouded (keeps unknown keys, only touches groups that get a password, player limit, refuses corrupt JSON, `post_restore` resets a foreign IP, `pre_restore` only moves the save when the backup has one, `saveDirectory` guard), Windrose (`ServerDescription_Persistent` wrapper) and Conan (round trip of the three INI files); verify they pass.
 - [ ] 3.3 Authentication API tests: no session redirects to `/login`, wrong login returns 401, correct login returns 303 with a cookie lasting `session_expire_hours`, logout, the logs WebSocket rejects a connection without the cookie; verify they pass.
 - [ ] 3.4 `manage.py` tests: `create-server` (new, reused, same name with another driver), `restore` (registers the backup, restores, returns notes), `ports`, `secure` (password through the environment variable, minimum length) and error exit codes; verify they pass.
 - [ ] 3.5 Process manager integration test with the generic driver and `tools/mock_server.py`: start, output reaches the buffer, stopping kills the process tree and the exit code is recorded, waiting with `wait_until`; verify it passes with `-m integration`.
