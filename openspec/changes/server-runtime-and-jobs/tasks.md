@@ -62,7 +62,7 @@
 
 ## 10. Integration check
 
-- [ ] 10.1 Run locally the full pytest suite (including `integration`), Pester, `pip-audit`, `openspec validate --all --strict` and `docs-check`, and a manual run of the panel: install app 1007 with the real SteamCMD into a temporary folder through the panel (job succeeds, manifest verified), start and crash the mock server, restart the panel with the mock server running (re-attached); verify everything passes and the repository `config.yaml` is unchanged.
+- [x] 10.1 Run locally the full pytest suite (including `integration`), Pester, `pip-audit`, `openspec validate --all --strict` and `docs-check`, and a manual run of the panel: install app 1007 with the real SteamCMD into a temporary folder through the panel (job succeeds, manifest verified), start and crash the mock server, restart the panel with the mock server running (re-attached); verify everything passes and the repository `config.yaml` is unchanged.
 
 ## Workflow follow-up
 

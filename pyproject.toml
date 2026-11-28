@@ -40,6 +40,6 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# Ratchet: the floor measured when the test harness landed (52%).
+# Ratchet: raised to the coverage measured when server-runtime-and-jobs landed (72%).
 # Raise it as coverage grows; never lower it.
-fail_under = 52
+fail_under = 72
