@@ -1,50 +1,50 @@
 ---
 type: how-to
-title: "Backups y restauración"
-description: "Crear, descargar, subir, importar y restaurar backups de servidores de juego desde el panel, incluidas copias antiguas de otro servidor o hosting."
+title: "Backups and restore"
+description: "Create, download, upload, import and restore game server backups from the panel, including old backups from another server or host."
 tags: [backups, restore, enshrouded, panel]
-audience: operador
+audience: operator
 related: [deploy.md, games.md, adding-drivers.md]
 ---
 
-# Backups y restauración
+# Backups and restore
 
-Todo se hace en el panel: **servidor de juego → pestaña Backups**. Cada backup es un ZIP en
-`C:\gamehub\gameservers\backups` (clave `paths.backups` de [configuration.md](configuration.md)).
+Everything is done in the panel: **game server → Backups tab**. Each backup is a ZIP in
+`C:\gamehub\gameservers\backups` (key `paths.backups` in [configuration.md](configuration.md)).
 
-## Acciones
+## Actions
 
-| Botón | Qué hace |
+| Button | What it does |
 |-------|----------|
-| **+ Crear backup** | ZIP con las rutas que define el driver del juego (partidas + config) |
-| **⬆ Subir backup** | Sube un `.zip` desde tu navegador |
-| **📁 Importar carpeta** | Convierte en backup una carpeta o ZIP que ya está en el servidor (`<backups>\import\` o una ruta absoluta) |
-| **⬇ Descargar** | Descarga el ZIP |
-| **↩ Restaurar** | Restaura el ZIP sobre la instalación (el servidor debe estar **parado**) |
-| **✕ Eliminar** | Borra el ZIP |
+| **+ Crear backup** (create backup) | ZIP with the paths defined by the game's driver (saves + config) |
+| **⬆ Subir backup** (upload backup) | Uploads a `.zip` from your browser |
+| **📁 Importar carpeta** (import folder) | Turns a folder or ZIP that is already on the server (`<backups>\import\` or an absolute path) into a backup |
+| **⬇ Descargar** (download) | Downloads the ZIP |
+| **↩ Restaurar** (restore) | Restores the ZIP over the installation (the server must be **stopped**) |
+| **✕ Eliminar** (delete) | Deletes the ZIP |
 
-## Qué ZIPs acepta la restauración
+## Which ZIPs the restore accepts
 
-El restaurador solo escribe dentro de las rutas de backup del driver y descarta el resto
-(ejecutables, logs, DLLs…). Acepta:
+The restorer only writes inside the driver's backup paths and discards everything else
+(executables, logs, DLLs…). It accepts:
 
-- La estructura del propio panel (rutas relativas a la carpeta de instalación).
-- La misma estructura dentro de una carpeta raíz extra (`MiServidor/savegame/...`).
-- Lo que el driver sepa recolocar. En Enshrouded: archivos de partida sueltos
-  (`3ad85aea`, `3ad85aea-1`…) o una carpeta renombrada como `savegame_backup/`.
+- The panel's own layout (paths relative to the installation folder).
+- The same layout inside an extra root folder (`MyServer/savegame/...`).
+- Whatever the driver knows how to relocate. In Enshrouded: loose save files
+  (`3ad85aea`, `3ad85aea-1`…) or a renamed folder such as `savegame_backup/`.
 
-Si dos archivos del ZIP irían al mismo destino (por ejemplo una carpeta con varias copias
-`savegame_<fecha>/`), la restauración se rechaza para no mezclar partidas. Si el ZIP no
-contiene nada reconocible, da error: nunca informa de un falso éxito.
+If two files in the ZIP would go to the same destination (for example a folder with several
+`savegame_<date>/` copies), the restore is rejected so saves don't get mixed. If the ZIP
+contains nothing recognizable, it fails: it never reports a false success.
 
 ```mermaid
 flowchart LR
-    Z["ZIP"] --> P["Planificar destinos<br/>ruta directa → sin carpeta raíz → driver"]
-    P --> Q{"¿Destinos<br/>duplicados o vacío?"}
-    Q -- "Sí" --> X["Rechazar<br/>sin tocar nada"]
-    Q -- "No" --> S["Apartar partida actual<br/>(solo si el ZIP trae partida)"]
-    S --> W["Escribir archivos"]
-    W --> F["Ajustes del driver<br/>p. ej. IP de bind → 0.0.0.0"]
+    Z["ZIP"] --> P["Plan destinations<br/>direct path → without root folder → driver"]
+    P --> Q{"Duplicate<br/>destinations or empty?"}
+    Q -- "Yes" --> X["Reject<br/>without touching anything"]
+    Q -- "No" --> S["Move current save aside<br/>(only if the ZIP contains a save)"]
+    S --> W["Write files"]
+    W --> F["Driver adjustments<br/>e.g. bind IP → 0.0.0.0"]
 
     classDef action fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef decision fill:#fef3c7,stroke:#d97706,color:#78350f
@@ -56,41 +56,41 @@ flowchart LR
     class X stop
 ```
 
-## Restaurar una copia antigua (otro PC u hosting)
+## Restore an old backup (another PC or host)
 
-Ejemplo con Enshrouded: tienes la carpeta de partida `savegame_backup` y su
-`enshrouded_server.json` en tu PC.
+Example with Enshrouded: you have the save folder `savegame_backup` and its
+`enshrouded_server.json` on your PC.
 
-**Con la herramienta de deploy (recomendado).** `deploy.bat` → **3. Instalar un juego** (si el
-servidor aún no existe) o **4. Restaurar una copia de partida** (si ya existe y está parado):
+**With the deploy tool (recommended).** `deploy.bat` → **3. Instalar un juego** (install a game), if the
+server doesn't exist yet, or **4. Restaurar una copia de partida** (restore a save backup), if it already exists and is stopped:
 
-- Carpeta o ZIP: `...\MyWorld\savegame_backup`
-- Archivos extra: `...\MyWorld\enshrouded_server.json`
+- Folder or ZIP: `...\MyWorld\savegame_backup`
+- Extra files: `...\MyWorld\enshrouded_server.json`
 
-La herramienta empaqueta la copia, la sube, la restaura y la deja registrada en la pestaña
-*Backups*. No hace falta arrancar el juego antes. Guía: [deploy.md](deploy.md#instalar-un-juego).
+The tool packages the backup, uploads it, restores it and leaves it registered in the
+*Backups* tab. You don't need to start the game first. Guide: [deploy.md](deploy.md#install-a-game).
 
-**Desde el panel.**
+**From the panel.**
 
-1. Crea el servidor de juego (añadir servidor → *Enshrouded* → *Install / Update*) y déjalo parado.
-2. Comprime la carpeta de partida y el JSON en un ZIP y súbelo con **⬆ Subir backup**. Si ya
-   está en el servidor, en `C:\gamehub\gameservers\backups\import\`, usa **📁 Importar carpeta**.
-3. Pulsa **↩ Restaurar** en esa fila.
-4. Lee el mensaje: archivos restaurados, dónde quedó apartada la partida anterior
-   (`savegame.pre-restore-<fecha>`) y si se corrigió la IP de bind. Si algo falla a mitad, el
-   error también dice dónde está la partida apartada.
-5. Arranca el servidor.
+1. Create the game server (añadir servidor (add server) → *Enshrouded* → *Install / Update*) and leave it stopped.
+2. Compress the save folder and the JSON into a ZIP and upload it with **⬆ Subir backup**. If it is
+   already on the server, in `C:\gamehub\gameservers\backups\import\`, use **📁 Importar carpeta**.
+3. Click **↩ Restaurar** on that row.
+4. Read the message: restored files, where the previous save was moved
+   (`savegame.pre-restore-<date>`) and whether the bind IP was fixed. If something fails halfway, the
+   error also tells you where the moved save is.
+5. Start the server.
 
-No subas la carpeta que contiene **todas** tus copias (`savegame`, `savegame_03122025`, …):
-elige una sola partida.
+Don't upload the folder that contains **all** your backups (`savegame`, `savegame_03122025`, …):
+pick a single save.
 
-### Notas de Enshrouded
+### Enshrouded notes
 
-- La partida del servidor dedicado siempre se llama `3ad85aea*`. Una partida de un mundo
-  **local** (no dedicado) tiene otro identificador y el servidor no la cargará sin renombrarla.
-- Un `enshrouded_server.json` de un hosting suele fijar `"ip"` a la IP pública del hosting; el
-  restaurador la cambia a `0.0.0.0`. El `queryPort` se conserva: si no es el `15637` por defecto,
-  redirígelo en el router (el firewall de Windows lo abre el driver al arrancar).
-- Los archivos `*.new` son escrituras a medio terminar y se ignoran.
-- Un ZIP con solo `enshrouded_server.json` restaura la configuración sin tocar la partida.
-- Más detalles del driver en [games.md](games.md).
+- The dedicated server's save is always named `3ad85aea*`. A save from a
+  **local** (non-dedicated) world has a different identifier and the server won't load it unless you rename it.
+- An `enshrouded_server.json` from a hosting provider usually sets `"ip"` to the host's public IP; the
+  restorer changes it to `0.0.0.0`. The `queryPort` is kept: if it isn't the default `15637`,
+  forward it on the router (the driver opens the Windows firewall when the game starts).
+- `*.new` files are half-finished writes and are ignored.
+- A ZIP with only `enshrouded_server.json` restores the configuration without touching the save.
+- More driver details in [games.md](games.md).
