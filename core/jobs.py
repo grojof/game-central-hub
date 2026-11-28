@@ -111,6 +111,11 @@ def start_job(job_id: int) -> dict[str, Any]:
     return get_job(job_id)
 
 
+def set_log_path(job_id: int, log_path: str) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(update(jobs).where(jobs.c.id == job_id).values(log_path=log_path))
+
+
 def set_attempt(job_id: int, attempt: int) -> None:
     with get_engine().begin() as conn:
         conn.execute(update(jobs).where(jobs.c.id == job_id).values(attempt=attempt))

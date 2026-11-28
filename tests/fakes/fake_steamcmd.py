@@ -19,6 +19,8 @@ A run may contain:
   ``<install dir>/steamapps/downloading/<app id>/data.bin``.
 - ``step_seconds``: delay between steps (default 0.05).
 - ``manifest``: name of a recorded manifest copied to ``<install dir>/steamapps/appmanifest_<id>.acf``.
+- ``manifest_at_start``: the same, before the steps (SteamCMD writes the manifest when the update
+  starts, with the total size in ``BytesToStage``).
 - ``files``: list of paths, relative to the install dir, created empty (e.g. the server executable).
 - ``hang``: never exit (after the steps); the test kills it.
 - ``spawn_child``: start a child process that sleeps, to test that the whole tree is killed. Its
@@ -73,6 +75,11 @@ def main(args: list[str]) -> int:
     if run.get("spawn_child"):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
         (cwd / "fake-child.pid").write_text(str(child.pid))
+
+    if run.get("manifest_at_start"):
+        target = install_dir / "steamapps" / f"appmanifest_{app_id}.acf"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(FIXTURES / run["manifest_at_start"], target)
 
     log_lines = list(run.get("content_log", []))
     grow_steps = int(run.get("grow_folder", 0))

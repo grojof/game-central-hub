@@ -68,6 +68,18 @@ CATALOG: dict[str, str] = {
     "job.failed.not_downloaded": (
         "SteamCMD finished but the game was not downloaded (no complete installation was found). "
         "Start the install again."),
+    "job.failed.no_result": (
+        "The game was not downloaded: SteamCMD ended {attempts} time(s) without reporting a result. "
+        "Start the install again. Last lines of its output:\n{last_lines}"),
+    "job.failed.executable_missing": (
+        "SteamCMD reported the game as installed, but its server program {executable} is missing. "
+        "Run a repair."),
+    "job.failed.steamcmd": "SteamCMD failed: \"{reason}\". Last lines of its output:\n{last_lines}",
+    "job.failed.steamcmd_not_ready": (
+        "SteamCMD could not finish updating itself (last exit code {code}). Check the server's "
+        "internet connection and start the install again."),
+    "job.failed.server_not_stopped": "The server is {state}; stop it before installing, updating or repairing.",
+    "job.failed.internal": "The install stopped because of an internal error: {detail}",
 }
 
 

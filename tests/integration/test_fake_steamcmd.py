@@ -100,3 +100,15 @@ def test_an_undefined_invocation_fails_loudly(steam):
     env = {**os.environ, "FAKE_STEAMCMD_SCENARIO": str(steam.scenario)}
     result = subprocess.run([sys.executable, str(FAKE), "+quit"], cwd=steam.folder, capture_output=True, env=env, timeout=30)
     assert result.returncode != 0 and b"not defined" in result.stderr
+
+
+def test_can_write_the_manifest_when_the_update_starts(steam, tmp_path):
+    install = tmp_path / "game"
+    proc = steam([{"manifest_at_start": "appmanifest_1963720.during-1.acf", "grow_folder": 40, "step_seconds": 0.05,
+                   "manifest": "appmanifest_1963720.acf", "fixture": "download-1963720.txt"}],
+                 *_install_args(install, 1963720), wait=False)
+    manifest = install / "steamapps" / "appmanifest_1963720.acf"
+    wait_until(lambda: manifest.exists(), timeout=10, message="the manifest written at the start")
+    assert '"StateFlags"\t\t"1026"' in manifest.read_text(encoding="utf-8")
+    proc.communicate(timeout=30)
+    assert '"StateFlags"\t\t"4"' in manifest.read_text(encoding="utf-8")
