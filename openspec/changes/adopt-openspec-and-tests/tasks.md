@@ -9,8 +9,8 @@
 
 ## 2. Single configuration (`panel-config`)
 
-- [ ] 2.1 Write the failing unit tests for resolution, loading and saving (scenarios "No environment variable", "Environment variable set", "File does not exist", "Invalid YAML", "Content is not a mapping", "Write failure", "No leftover temporary files", "Foreign keys preserved"); verify they fail because `core/config.py` does not exist.
-- [ ] 2.2 Implement `core/config.py` (D1) with atomic writes; verify the tests from 2.1 pass.
+- [x] 2.1 Write the failing unit tests for resolution, loading and saving (scenarios "No environment variable", "Environment variable set", "File does not exist", "Invalid YAML", "Content is not a mapping", "Write failure", "No leftover temporary files", "Foreign keys preserved"); verify they fail because `core/config.py` does not exist.
+- [x] 2.2 Implement `core/config.py` (D1) with atomic writes; verify the tests from 2.1 pass.
 - [ ] 2.3 Write the failing API/CLI tests: the settings page and SteamCMD path persistence (with `install_steamcmd` faked) write to the injected file and not to the repository's; `manage.py secure` writes to the injected file; the launcher takes host and port from the injected file; startup logs the path in use; startup with a missing or invalid configuration exits non-zero with a message naming the path; the settings page shows an error, not a success message, when the write fails (scenarios of "Every component uses the same configuration", "The log names the file in use", "Startup with a missing or invalid configuration" and "Write failure"); verify they fail.
 - [ ] 2.4 Wire `main.py`, `run.py`, `manage.py`, `routers/settings.py` and `routers/dashboard.py` to `core/config.py`, add the settings-page error message and the `app_client` / `logged_in_client` fixtures; verify the tests from 2.3 pass and that `/login` returns 200 using only temporary files.
 - [ ] 2.5 Replace `datetime.utcnow` in `core/process_manager.py` to satisfy `filterwarnings = error` (D3); verify the whole suite passes with no warnings.
