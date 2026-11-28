@@ -2,6 +2,8 @@
 # Run as Administrator from the project root:
 #   powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+    Justification = 'The parameters are read by the functions below; the rule only checks the declaring scope')]
 param(
     [string]$InstallRoot = "C:\gamehub",
     [string]$AppDir = "C:\gamehub\app",
@@ -50,7 +52,7 @@ function Get-PythonExe {
             if ($LASTEXITCODE -eq 0 -and $exe -and (Test-Path $exe.Trim())) {
                 return $exe.Trim()
             }
-        } catch {}
+        } catch { Write-Verbose "py launcher lookup failed: $($_.Exception.Message)" }
     }
 
     $python = Get-Command python -ErrorAction SilentlyContinue
@@ -60,7 +62,7 @@ function Get-PythonExe {
             if ($LASTEXITCODE -eq 0 -and $version.Trim() -eq $PythonVersion) {
                 return $python.Source
             }
-        } catch {}
+        } catch { Write-Verbose "python on PATH not usable: $($_.Exception.Message)" }
     }
 
     return $null
@@ -190,7 +192,7 @@ function Install-ServerCoreAppCompatibilityIfNeeded {
     $installationType = $null
     try {
         $installationType = (Get-ItemProperty -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name InstallationType).InstallationType
-    } catch {}
+    } catch { Write-Verbose "InstallationType not readable: $($_.Exception.Message)" }
 
     if ($installationType -notlike "*Server Core*") {
         Write-OK "No es una instalacion Server Core; no hace falta App Compatibility FOD"
@@ -430,7 +432,7 @@ function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
     Write-OK "Aplicacion copiada"
 }
 
-function Configure-App([string]$VenvPython, [string]$ConfigPath) {
+function Initialize-AppConfig([string]$VenvPython, [string]$ConfigPath) {
     Write-Step "Actualizando config.yaml y comprobando puerto..."
     $configureScript = @'
 import socket
@@ -517,7 +519,7 @@ print(selected_port)
     return $port
 }
 
-function Ensure-WinSW {
+function Install-WinSW {
     $toolsDir = Join-Path $InstallRoot "tools"
     $winswExe = Join-Path $toolsDir "WinSW.exe"
     if (Test-Path -LiteralPath $winswExe) {
@@ -570,7 +572,7 @@ function Install-Service([string]$WinSWExe, [int]$Port) {
             }
             & $svcExe uninstall 2>$null
             Start-Sleep -Seconds 1
-        } catch {}
+        } catch { Write-Verbose "Old service wrapper not uninstalled: $($_.Exception.Message)" }
     }
 
     Copy-Item -LiteralPath $WinSWExe -Destination $svcExe -Force
@@ -608,7 +610,7 @@ function Install-Service([string]$WinSWExe, [int]$Port) {
     return $svcExe
 }
 
-function Configure-Firewall([int]$Port) {
+function Add-PanelFirewallRule([int]$Port) {
     Write-Step "Configurando firewall para TCP $Port..."
     $group = "Game Central Hub"
     $ruleName = "Game Central Hub ($ServiceName)"
@@ -705,9 +707,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-OK "Dependencias instaladas"
 
-$port = Configure-App -VenvPython $venvPython -ConfigPath (Join-Path $AppDir "config.yaml")
-Configure-Firewall -Port $port
-$winswExe = Ensure-WinSW
+$port = Initialize-AppConfig -VenvPython $venvPython -ConfigPath (Join-Path $AppDir "config.yaml")
+Add-PanelFirewallRule -Port $port
+$winswExe = Install-WinSW
 Install-Service -WinSWExe $winswExe -Port $port
 } catch {
     # Don't leave the panel down: bring the previous service back if we stopped it.

@@ -29,8 +29,8 @@
 ## 4. Testable PowerShell
 
 - [x] 4.1 Add the dot-sourcing guard to `setup/deploy.ps1` and `setup/setup-server.ps1` (D5) with a Pester test that loads them and fails if the main program runs; verify the test passes and that running `deploy.bat` still shows the menu.
-- [ ] 4.2 Create `PSScriptAnalyzerSettings.psd1` (5.1 compatibility, justified exclusion of `PSAvoidUsingWriteHost`) and a Pester test "every `.ps1`/`.bat` is ASCII"; fix the findings; verify `Invoke-ScriptAnalyzer -Recurse -Settings` reports nothing and Pester passes on Windows PowerShell 5.1.
-- [ ] 4.3 Pester characterization tests for `deploy.ps1`: `Join-RemotePath`, `Get-UserCandidates`, `Invoke-OnTarget` local and remote (with `Mock Invoke-Command`), `Invoke-Manage` (line/exit-code split), `Get-GameServers` and `Confirm-Action`; verify they pass.
+- [x] 4.2 Create `PSScriptAnalyzerSettings.psd1` (5.1 compatibility, justified exclusion of `PSAvoidUsingWriteHost`) and a Pester test "every `.ps1`/`.bat` is ASCII"; fix the findings; verify `Invoke-ScriptAnalyzer -Recurse -Settings` reports nothing and Pester passes on Windows PowerShell 5.1.
+- [ ] 4.3 Pester characterization tests for `deploy.ps1`: `Join-RemotePath`, `Get-UserCandidate`, `Invoke-OnTarget` local and remote (with `Mock Invoke-Command`), `Invoke-Manage` (line/exit-code split), `Get-GameServer` and `Confirm-Action`; verify they pass.
 - [ ] 4.4 Document in `docs/setup-dev-windows.md` how to install Pester 5.9.1 and PSScriptAnalyzer 1.25.0 and run the tests; verify the documented commands work as written and `docs-check` passes.
 
 ## 5. Installer (`panel-installer`)
