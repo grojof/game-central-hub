@@ -27,6 +27,10 @@ This change builds the quality baseline every later change relies on
 - **Locked, verified dependencies**: `requirements.in` (direct) → generated `requirements.txt`
   with the whole tree pinned and hashed, valid for Windows and Linux; the installer installs with
   `--require-hashes` and binary packages only. Separate development dependencies. `pip-audit` in CI.
+- **Absorbs change 0 (`hotfix-security-deps`, PR #1)**: the lock starts from patched versions
+  (`starlette` 1.10.0, `python-multipart` 0.0.34, `anyio` 4.16.0, `idna` 3.20) and drops the
+  unused `apscheduler`. The security properties those versions restore become a spec
+  (`panel-security`) with regression tests, so they no longer depend on remembering a pin.
 - **Python 3.14 as the only supported version**: declared in the project, used in CI and in the
   development environment; the installer defaults to 3.14.10 and **recreates the virtual
   environment if it was built with another version**.
@@ -42,8 +46,7 @@ This change builds the quality baseline every later change relies on
 (`panel-i18n`, part of the UI redesign); upgrading `fastapi`/`uvicorn` (own change, with tests);
 the prerequisites cache and download verification in the installer (`prerequisites-cache`);
 splitting the PowerShell scripts into modules. License, security policy and third-party notices
-already landed in PR #2. Change 0 (PR #1) is rebased on this change afterwards and adds its own
-regression tests.
+already landed in PR #2. Change 0 (PR #1) is closed as superseded by this change.
 
 **Operator impact**: nothing visible in daily use. On the next update the installer verifies
 every package by hash, may recreate the virtual environment (that update takes a little longer)
@@ -60,6 +63,9 @@ damaged, the service says so clearly in its log.
   version, virtual environment, verified dependency installation and which files are copied.
 - `deploy-tool`: behaviour of `deploy.ps1`/`manage.py` — in this change, what the package sent to
   the server contains.
+- `panel-security`: security properties of the panel's HTTP surface that must hold whatever the
+  library versions — static files confined to their folder (no traversal or UNC paths), access
+  control independent of client-controlled host headers, bounded multipart uploads.
 
 ### Modified Capabilities
 

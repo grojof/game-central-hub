@@ -2,9 +2,9 @@
 
 ## 1. Environment and scaffolding
 
-- [ ] 1.1 Install Python 3.14.10 on the development machine and recreate `.venv` with it (design D7); verify `.venv\Scripts\python.exe --version` prints `Python 3.14.10`.
+- [x] 1.1 Install Python 3.14.10 on the development machine and recreate `.venv` with it (design D7); verify `.venv\Scripts\python.exe --version` prints `Python 3.14.10`.
 - [ ] 1.2 Create `.python-version` and `pyproject.toml` with `requires-python = ">=3.14,<3.15"`, pytest (`testpaths`, `--strict-markers`, `--strict-config`, markers `integration` and `windows`, `filterwarnings = error`) and coverage (D3, D7); verify `pytest --collect-only` finishes with no errors or configuration warnings.
-- [ ] 1.3 Create `requirements.in` (the current direct dependencies) and `requirements-dev.in` (pytest, httpx, pytest-cov, pip-audit, uv) and generate `requirements.txt` and `requirements-dev.txt` with `uv pip compile --universal --generate-hashes --python-version 3.14` (D6); verify in a clean venv that `pip install --require-hashes --only-binary=:all: -r requirements-dev.txt` and `pip check` succeed.
+- [ ] 1.3 Create `requirements.in` (the direct dependencies with change 0's patched set: `python-multipart` 0.0.34, no `apscheduler`, plus lower bounds `starlette>=1.10.0`, `anyio>=4.16.0`, `idna>=3.20`) and `requirements-dev.in` (pytest, httpx, pytest-cov, pip-audit, uv) and generate `requirements.txt` and `requirements-dev.txt` with `uv pip compile --universal --generate-hashes --python-version 3.14` (D6); verify in a clean venv that `pip install --require-hashes --only-binary=:all: -r requirements-dev.txt` and `pip check` succeed.
 - [ ] 1.4 Create `tests/` (unit, api, cli, integration, ps), `tests/conftest.py` with the fixtures `config_file`, `app_client`, `logged_in_client`, `db` and `reset_runtime`, and `tests/helpers.py` with `wait_until` (D2, D3); verify with a test that `/login` returns 200 using only temporary files and that the repository `config.yaml` is unchanged (hash before and after).
 
 ## 2. Single configuration (`panel-config`)
@@ -23,7 +23,8 @@
 - [ ] 3.3 Authentication API tests: no session redirects to `/login`, wrong login returns 401, correct login returns 303 with a cookie lasting `session_expire_hours`, logout, the logs WebSocket rejects a connection without the cookie; verify they pass.
 - [ ] 3.4 `manage.py` tests: `create-server` (new, reused, same name with another driver), `restore` (registers the backup, restores, returns notes), `ports`, `secure` (password through the environment variable, minimum length) and error exit codes; verify they pass.
 - [ ] 3.5 Process manager integration test with the generic driver and `tools/mock_server.py`: start, output reaches the buffer, stopping kills the process tree and the exit code is recorded, waiting with `wait_until`; verify it passes with `-m integration`.
-- [ ] 3.6 Measure coverage and set `fail_under` to the measured value rounded down (D9); verify that artificially lowering coverage makes `pytest --cov` fail.
+- [ ] 3.6 Write the `panel-security` regression tests (scenarios "Normal static file", "Traversal attempt", "UNC path attempt", "Forged Host header", "Forwarded headers", "Valid backup upload", "Malformed multipart body"); verify they pass on the locked versions and, in a throwaway venv with the old `starlette` 1.0.0 and `python-multipart` 0.0.26, that the UNC, Host-header and malformed-multipart tests fail — proving they guard the advisories.
+- [ ] 3.7 Measure coverage and set `fail_under` to the measured value rounded down (D9); verify that artificially lowering coverage makes `pytest --cov` fail.
 
 ## 4. Testable PowerShell
 
@@ -58,7 +59,7 @@
 ## 8. Repository governance
 
 - [ ] 8.1 Add the "Spec-driven workflow and quality bar" section to `AGENTS.md` (D10); verify `docs-check` passes and the links to `openspec/` and `analysis/` work.
-- [ ] 8.2 Create `CHANGELOG.md` (Keep a Changelog) with `Unreleased` entries for PR #2, PR #3, change 0 and this change; verify it links to the PRs.
+- [ ] 8.2 Create `CHANGELOG.md` (Keep a Changelog) with `Unreleased` entries for PR #2, PR #3 and this change (including the security fixes absorbed from change 0); verify it links to the PRs.
 - [ ] 8.3 Complete `.gitignore` (`.coverage`, `htmlcov/`, `coverage.xml`, `cache/`, `*.db-wal`, `*.db-shm`, `.env`) and `.gitattributes` (`*.psm1`/`*.psd1` CRLF, minified files as `linguist-vendored -diff`, `tailwind.css` as generated); verify `git status` is clean after running the suite and `git check-attr` on one file of each type.
 
 ## 9. Integration check
@@ -67,7 +68,7 @@
 
 ## Workflow follow-up
 
+- Close PR #1 (`change/hotfix-security-deps`) as superseded by this change and delete its branch.
 - Merge into `main` with CI green.
-- Rebase PR #1 (`change/hotfix-security-deps`) on `main`, move its pins to `requirements.in`, regenerate the lock and add its regression tests; merge it.
 - Deploy to the server with `deploy.bat` → option 1 and check that the panel starts on Python 3.14 with its configuration intact.
 - Archive the change with `openspec archive adopt-openspec-and-tests`.
