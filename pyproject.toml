@@ -41,6 +41,6 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# Ratchet: raised to the coverage measured when server-runtime-and-jobs landed (72%).
+# Ratchet: raised to the coverage measured when panel-foundation landed (78%).
 # Raise it as coverage grows; never lower it.
-fail_under = 72
+fail_under = 78
