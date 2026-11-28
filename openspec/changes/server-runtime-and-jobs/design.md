@@ -148,8 +148,7 @@ mapped to a reason key: the three NTSTATUS codes already known, plus `0xC000007B
 architecture or damaged DLL), `0xC0000409` (stack buffer overrun), `0xC00000FD` (stack overflow),
 `0xC000013A` (closed with Ctrl+C or the console), `0xFFFFFFFF` (the game reported its own error:
 check its configuration and last lines), and `1` (generic error). Unknown codes show decimal and
-hexadecimal. Reason keys map to messages in the current UI language (Spanish today); change 3 adds
-the English default through `panel-i18n`.
+hexadecimal. Reason keys map to messages through the catalog of D15.
 
 ### D10. State machine (`core/runtime.py`)
 States and allowed transitions:
@@ -187,6 +186,22 @@ checking it there. `uses_stdout()` is removed: the console is always captured (D
   `create-server`/`restore` respect the lock.
 - `main.py`: migrations, reconciliation, and logging format
   `%(asctime)s %(levelname)s %(name)s %(message)s` with ISO-8601 dates.
+
+### D15. Operator messages: English source strings in one catalog
+English is the source language of every user-facing text (project rule); translations come later
+with `panel-i18n` (change 3). Every message this change introduces — job results and failure
+reasons, exit reasons, refusals ("an install is in progress"), state names — is defined once in
+`core/messages.py` as a stable key with an English template and named parameters
+(`{executable}`, `{code}`, `{job}`), and code stores and passes **keys and parameters**, never
+finished sentences. The database stores the key and its parameters (`last_reason` and
+`result_text` as JSON `{"key": …, "params": {…}}`), so a stored crash reason can be rendered in
+whatever language the viewer uses once translations exist. A unit test checks that every key used
+in the code exists in the catalog and that every template's placeholders match its parameters.
+The existing Spanish pages keep their current texts until change 3 translates the whole UI, so for
+a while new messages appear in English next to older Spanish ones.
+- *Rejected*: writing the new messages in Spanish like the current pages (they would have to be
+  rewritten as source strings later) and adopting gettext/Babel now (the translation system and
+  its workflow are decided in change 3; a key catalog moves to it without touching call sites).
 
 ### D14. Testing approach
 - **Recorded SteamCMD output** in `tests/fixtures/steamcmd/*.txt`, captured on the development

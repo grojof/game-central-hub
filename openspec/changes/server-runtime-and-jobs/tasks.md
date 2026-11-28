@@ -11,11 +11,12 @@
 - [ ] 2.2 Implement `user_version` migrations, the `.bak` copy, WAL, `foreign_keys` and `busy_timeout` on every connection, and migration 2 (`server_runtime`, `jobs`, partial unique index) (D1, D2); verify the tests from 2.1 pass and the existing suite still passes.
 - [ ] 2.3 Write failing tests and wire `DatabaseVersionError` / migration failures into `main.py` lifespan and `manage.py` as a clear stop with exit code 2, and make `manage.py` migrate before use (scenario "manage.py first after an update"); verify the tests pass.
 
-## 3. Exit reasons, state machine and driver contract
+## 3. Messages, exit reasons, state machine and driver contract
 
-- [ ] 3.1 Write failing unit tests for `core/exit_codes.py`: `-1` and `4294967295` give the same reason, the NTSTATUS table of D9, unknown codes in decimal and hexadecimal (scenarios "Game exits with -1", "Game cannot load a DLL", "Unknown exit code"); implement it; verify the tests pass.
-- [ ] 3.2 Write failing unit tests for the state machine (every allowed transition of D10 and a forbidden one raising; lazy creation as `not_installed` for Steam drivers and `stopped` for generic — scenario "New server"); implement `core/runtime.py` state storage and transitions; verify the tests pass.
-- [ ] 3.3 Add `server_executable` to `GameDriver` and the three game drivers (checked against the real executable names in each driver's start command), remove `get_install_command`, `get_update_command` and `uses_stdout`, and update the `game-hub-driver` skill; verify the driver tests and `grep` show no remaining callers.
+- [ ] 3.1 Write failing unit tests for the English message catalog `core/messages.py` (every key used in `core/` and `routers/` exists, placeholders match parameters, a rendered message from a stored key+params) and implement it (D15); verify the tests pass.
+- [ ] 3.2 Write failing unit tests for `core/exit_codes.py`: `-1` and `4294967295` give the same reason, the NTSTATUS table of D9, unknown codes in decimal and hexadecimal (scenarios "Game exits with -1", "Game cannot load a DLL", "Unknown exit code"); implement it; verify the tests pass.
+- [ ] 3.3 Write failing unit tests for the state machine (every allowed transition of D10 and a forbidden one raising; lazy creation as `not_installed` for Steam drivers and `stopped` for generic — scenario "New server"); implement `core/runtime.py` state storage and transitions; verify the tests pass.
+- [ ] 3.4 Add `server_executable` to `GameDriver` and the three game drivers (checked against the real executable names in each driver's start command), remove `get_install_command`, `get_update_command` and `uses_stdout`, and update the `game-hub-driver` skill; verify the driver tests and `grep` show no remaining callers.
 
 ## 4. Jobs and the lock (`game-install-jobs`)
 

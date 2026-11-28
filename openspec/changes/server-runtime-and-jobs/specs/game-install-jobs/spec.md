@@ -116,8 +116,8 @@ or take the time of a full validation.
 - **THEN** SteamCMD is asked to validate every file
 
 ### Requirement: Known failures are explained
-When SteamCMD reports a known failure, the job SHALL fail with a message, in the panel's language,
-saying what happened and what to do. Failures that are not recognised SHALL fail with a generic
+When SteamCMD reports a known failure, the job SHALL fail with a message saying what happened
+and what to do. Failures that are not recognised SHALL fail with a generic
 message and the last lines of SteamCMD's output. Only failures whose text has been recorded from
 real SteamCMD output SHALL be recognised.
 

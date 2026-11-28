@@ -44,7 +44,9 @@ redesign (change 3) can show real states instead of guesses (§2.1, §4.1, §4.2
 
 **Out of scope**: the new interface, htmx 2, live status/console streams and the English/Spanish
 UI (`panel-ui-redesign`, change 3; this change only adapts the existing pages to show the new
-states, job progress and crash reason, in their current language); graceful stop with console
+states, job progress and crash reason). Every new message is written in English, the source
+language, in one catalog of message keys that the later translation system (`panel-i18n`) will
+translate; the existing Spanish texts stay until change 3; graceful stop with console
 commands, automatic restart after a crash and schedules (change 7); "ready" detection per game and
 game profiles (change 5); Steam accounts other than anonymous (decision 3); moving backups,
 restores and Workshop downloads into the job system (they are only blocked while a job runs).
