@@ -35,18 +35,37 @@ flowchart LR
 
 ## Quick start
 
-**Install, update and set up games** on the server itself (Server Core too) or on a remote one
-from your Windows PC:
+Installing and updating are the same steps: the deploy tool detects an existing installation and
+updates it, keeping `config.yaml`, users, game servers and saves, and saves a copy of the previous
+version (menu **9** rolls back). It downloads Python 3.14 and the panel's packages (checked by hash)
+from their official sources, so the server needs internet access.
+
+**On the server itself** (Server Core too). Log on as Administrator, type `powershell` and run:
 
 ```powershell
-# Double-click deploy.bat, or:
-powershell -ExecutionPolicy Bypass -File .\setup\deploy.ps1
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+Invoke-WebRequest https://github.com/grojof/game-central-hub/archive/refs/heads/main.zip -OutFile $env:TEMP\game-central-hub.zip -UseBasicParsing
+Remove-Item C:\gamehub-src -Recurse -Force -ErrorAction SilentlyContinue   # only the previous download
+Expand-Archive $env:TEMP\game-central-hub.zip C:\gamehub-src
+C:\gamehub-src\game-central-hub-main\deploy.bat
 ```
 
-It asks whether to work on this machine or over the network (IP, user, password), detects whether
-to install or update while keeping configuration, users, games and saves, and from the same menu
-secures the panel, installs a game with SteamCMD, restores an old save and starts it.
-Step-by-step guide: [docs/deploy.md](docs/deploy.md).
+Choose **1** (this machine), then **1** (install / update the panel). On a first installation
+continue with **2** (secure the panel) and **3** (install a game).
+
+**From your Windows PC, over the network** (the server needs remote management enabled once:
+menu **R** on the server, see [docs/deploy.md](docs/deploy.md)):
+
+```powershell
+git clone https://github.com/grojof/game-central-hub.git
+cd game-central-hub
+.\deploy.bat
+```
+
+Choose **2** (remote server), enter its IP, user and password, then **1**. To update later, run
+`git pull` in that folder and `.\deploy.bat` again (without Git, download and extract the ZIP as
+above). The same menu secures the panel, installs a game with SteamCMD, restores an old save and
+starts it. Step-by-step guide: [docs/deploy.md](docs/deploy.md).
 
 **Install directly on the server console** (as Administrator):
 
