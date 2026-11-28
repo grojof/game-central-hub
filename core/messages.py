@@ -75,11 +75,22 @@ CATALOG: dict[str, str] = {
         "SteamCMD reported the game as installed, but its server program {executable} is missing. "
         "Run a repair."),
     "job.failed.steamcmd": "SteamCMD failed: \"{reason}\". Last lines of its output:\n{last_lines}",
+    "job.failed.no_subscription": (
+        "This game can only be downloaded with a Steam account that owns it, and the panel only "
+        "uses the anonymous account for now. Check that the App ID is the dedicated server's, not "
+        "the game's."),
+    "job.failed.missing_configuration": (
+        "Steam has no dedicated server for Windows with App ID {app_id} (it does not exist or is not "
+        "available to anonymous accounts). Check the App ID."),
     "job.failed.steamcmd_not_ready": (
         "SteamCMD could not finish updating itself (last exit code {code}). Check the server's "
         "internet connection and start the install again."),
     "job.failed.server_not_stopped": "The server is {state}; stop it before installing, updating or repairing.",
     "job.failed.internal": "The install stopped because of an internal error: {detail}",
+    "job.failed.stalled": (
+        "SteamCMD stopped working for {minutes} minute(s) (no output, no log entries, no files "
+        "written), so it was stopped. Start the install again."),
+    "job.cancelled": "The install was cancelled.",
 }
 
 

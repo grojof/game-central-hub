@@ -255,17 +255,35 @@ def _last_lines(text: str) -> str:
     return "\n".join(lines[-LAST_LINES:])
 
 
-def _run_steamcmd(request: InstallRequest, args: list[str], log, monitor=None) -> _Session:
-    """Run one SteamCMD session; ``monitor()`` is called every sample interval while it runs."""
+class _Stalled(Exception):
+    pass
+
+
+class _Cancelled(Exception):
+    pass
+
+
+def _run_steamcmd(request: InstallRequest, args: list[str], log, monitor=None,
+                  cancel: threading.Event | None = None) -> _Session:
+    """Run one SteamCMD session.
+
+    ``monitor()`` runs every sample interval and returns True when it saw SteamCMD working (new
+    content-log lines or the install folder changing); stdout data counts too. A session with no
+    sign of work for ``stall_seconds`` is killed with its children (_Stalled); a set ``cancel``
+    event kills it as well (_Cancelled).
+    """
+    from core.processes import kill_tree
     log.write("$ steamcmd " + " ".join(args))
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(request.steamcmd + args, cwd=request.steamcmd_dir, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=creationflags)
     chunks: list[bytes] = []
+    last_activity = [time.monotonic()]
 
     def read():
         for chunk in iter(lambda: proc.stdout.read(4096), b""):
             chunks.append(chunk)
+            last_activity[0] = time.monotonic()
         proc.stdout.close()
 
     reader = threading.Thread(target=read, daemon=True)
@@ -275,8 +293,20 @@ def _run_steamcmd(request: InstallRequest, args: list[str], log, monitor=None) -
             exit_code = proc.wait(timeout=request.sample_interval)
             break
         except subprocess.TimeoutExpired:
-            if monitor:
-                monitor()
+            if monitor and monitor():
+                last_activity[0] = time.monotonic()
+            if cancel is not None and cancel.is_set():
+                kill_tree(proc.pid)
+                proc.wait(timeout=30)  # reap it, so the Popen object knows it ended
+                reader.join(timeout=30)
+                log.write("Cancelled: SteamCMD and its child processes were stopped")
+                raise _Cancelled()
+            if time.monotonic() - last_activity[0] > request.stall_seconds:
+                kill_tree(proc.pid)
+                proc.wait(timeout=30)  # reap it, so the Popen object knows it ended
+                reader.join(timeout=30)
+                log.write(f"No sign of work for {request.stall_seconds:g} s: SteamCMD and its child processes were stopped")
+                raise _Stalled()
     reader.join(timeout=30)
     if monitor:
         monitor()
@@ -311,12 +341,19 @@ def run_install_job(job_id: int, request: InstallRequest) -> dict:
         return jobs.finish_job(job_id, "failed", result)
 
     status, result = "failed", None
+    cancel = jobs.register_cancel(job_id)
     try:
-        status, result = _attempt(job_id, request, installed_before, log)
+        status, result = _attempt(job_id, request, installed_before, log, cancel)
+    except _Cancelled:
+        status, result = "cancelled", messages.message("job.cancelled")
+    except _Stalled:
+        status, result = "failed", messages.message("job.failed.stalled",
+                                                    minutes=max(1, round(request.stall_seconds / 60)))
     except Exception as exc:  # never leave a job running or the server locked in "installing"
         logger.exception("Install job %s failed unexpectedly", job_id)
         status, result = "failed", messages.message("job.failed.internal", detail=repr(exc))
     finally:
+        jobs.unregister_cancel(job_id)
         installed = is_installed(request.install_dir, request.app_id, request.server_executable)
         runtime.transition(request.server_id, State.STOPPED if installed else State.NOT_INSTALLED)
         log.write(f"Job {status}: {messages.render(result)}")
@@ -324,12 +361,46 @@ def run_install_job(job_id: int, request: InstallRequest) -> dict:
     return jobs.finish_job(job_id, status, result)
 
 
-def _attempt(job_id: int, request: InstallRequest, installed_before: bool, log) -> tuple[str, dict]:
+# Failure reasons recorded from real SteamCMD output (tests/fixtures/steamcmd) that retrying cannot
+# fix. Any other ERROR! reason fails at once with a generic message: it is never guessed.
+PERMANENT_FAILURES = {
+    "No subscription": "job.failed.no_subscription",
+    "Missing configuration": "job.failed.missing_configuration",
+}
+
+
+def _attempt(job_id: int, request: InstallRequest, installed_before: bool, log,
+             cancel: threading.Event | None = None) -> tuple[str, dict]:
+    """Run SteamCMD sessions until a result is known; transient outcomes are retried with back-off."""
+    from core import jobs, messages
+
+    attempts = len(request.retry_delays) + 1
+    last_text = ""
+    for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            delay = request.retry_delays[attempt - 2]
+            log.write(f"Retrying in {delay:g} s (attempt {attempt} of {attempts})")
+            if cancel is not None and cancel.wait(delay):
+                raise _Cancelled()
+            if cancel is None:
+                time.sleep(delay)
+        jobs.set_attempt(job_id, attempt)
+        outcome = _one_attempt(job_id, request, installed_before, log, cancel)
+        if outcome is not None and outcome[0] != "transient":
+            return outcome
+        if outcome is not None:
+            last_text = outcome[1]
+    return "failed", messages.message("job.failed.no_result", attempts=attempts, last_lines=_last_lines(last_text))
+
+
+def _one_attempt(job_id: int, request: InstallRequest, installed_before: bool, log,
+                 cancel: threading.Event | None = None):
+    """One self-update plus download. Returns (status, message), or ("transient", stdout) to retry."""
     from core import jobs, messages
 
     warmup = None
     for _ in range(request.max_warmups):
-        warmup = _run_steamcmd(request, ["+quit"], log)
+        warmup = _run_steamcmd(request, ["+quit"], log, cancel=cancel)
         if warmup.exit_code == 0:
             break
     else:
@@ -339,20 +410,27 @@ def _attempt(job_id: int, request: InstallRequest, installed_before: bool, log) 
     baseline = _folder_bytes(request.install_dir) if request.install_dir.exists() else 0
     first_install = request.kind == "install" and not installed_before
 
-    def monitor():
-        phase = None
+    folder_size = [baseline]
+
+    def monitor() -> bool:
+        phase, active = None, False
         for line in content_log.new_lines():
             log.write(line, source="steamcmd-log")
             phase = content_log_phase(line, request.app_id) or phase
+            active = True
+        size = _folder_bytes(request.install_dir) if request.install_dir.exists() else 0
+        if size != folder_size[0]:
+            folder_size[0], active = size, True
         progress = None
         if first_install:
             manifest = read_manifest(manifest_path(request.install_dir, request.app_id))
-            if manifest and request.install_dir.exists():
-                progress = progress_percent(max(0, _folder_bytes(request.install_dir) - baseline), manifest.bytes_to_stage)
+            if manifest:
+                progress = progress_percent(max(0, size - baseline), manifest.bytes_to_stage)
         if phase or progress is not None:
             jobs.update_progress(job_id, progress=progress, phase=phase)
+        return active
 
-    session = _run_steamcmd(request, download_args(request, installed_before), log, monitor)
+    session = _run_steamcmd(request, download_args(request, installed_before), log, monitor, cancel)
     outcome = parse_result(session.stdout, request.app_id)
     if outcome.outcome in ("installed", "up_to_date"):
         manifest = read_manifest(manifest_path(request.install_dir, request.app_id))
@@ -364,6 +442,12 @@ def _attempt(job_id: int, request: InstallRequest, installed_before: bool, log) 
         key = "job.succeeded.installed" if outcome.outcome == "installed" else "job.succeeded.up_to_date"
         return "succeeded", messages.message(key)
     if outcome.outcome == "failed":
+        key = PERMANENT_FAILURES.get(outcome.reason)
+        if key == "job.failed.missing_configuration":
+            return "failed", messages.message(key, app_id=request.app_id)
+        if key:
+            return "failed", messages.message(key)
         return "failed", messages.message("job.failed.steamcmd", reason=outcome.reason,
                                           last_lines=_last_lines(session.stdout))
-    return "failed", messages.message("job.failed.no_result", attempts=1, last_lines=_last_lines(session.stdout))
+    log.write("SteamCMD ended without reporting a result for the app")
+    return "transient", session.stdout

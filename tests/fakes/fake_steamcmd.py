@@ -12,6 +12,8 @@ A run may contain:
 
 - ``fixture``: name of a recorded output file, printed in one burst at the end, as the real
   SteamCMD does when its stdout is a pipe.
+- ``stdout``: literal text printed instead of a fixture. Only for output that deliberately does
+  not exist in the recordings (e.g. an unknown failure reason, to test that it is not guessed).
 - ``exit_code``: process exit code (default 0).
 - ``content_log``: lines appended, one every ``step_seconds``, to ``logs/content_log.txt`` under
   the working directory (SteamCMD's own live log), each with a ``[YYYY-mm-dd HH:MM:SS]`` prefix.
@@ -110,6 +112,9 @@ def main(args: list[str]) -> int:
         while True:
             time.sleep(1)
 
+    if run.get("stdout"):
+        sys.stdout.write(run["stdout"])
+        sys.stdout.flush()
     if run.get("fixture"):
         sys.stdout.buffer.write((FIXTURES / run["fixture"]).read_bytes())
         sys.stdout.flush()
