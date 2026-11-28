@@ -56,6 +56,18 @@ CATALOG: dict[str, str] = {
         "The game ended while the panel was not running, so its exit code is unknown. Check its "
         "last lines below."),
     "exit.launch_failed": "The game could not be launched: {detail}",
+
+    # Jobs: refusals while another job runs (core/jobs.py)
+    "job.busy.install": "An install is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
+    "job.busy.update": "An update is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
+    "job.busy.repair": "A repair is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
+
+    # Jobs: results
+    "job.succeeded.installed": "The game was installed and verified.",
+    "job.succeeded.up_to_date": "The game was already up to date.",
+    "job.failed.not_downloaded": (
+        "SteamCMD finished but the game was not downloaded (no complete installation was found). "
+        "Start the install again."),
 }
 
 

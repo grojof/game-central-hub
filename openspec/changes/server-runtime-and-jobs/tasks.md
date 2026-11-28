@@ -21,9 +21,9 @@
 
 ## 4. Jobs and the lock (`game-install-jobs`)
 
-- [ ] 4.1 Write failing tests for `core/jobs.py`: create/update/finish records with progress and result (scenario "Job outcome survives a panel restart" by reopening the database), a second active job on the same server refused with the active job named, a job on another server allowed, and the lock holding across two OS processes (scenarios "Second install from the panel", "Other servers are not blocked"); verify they fail for the expected reason.
-- [ ] 4.2 Implement job records, `JobBusyError`, owner identity, progress throttling and the cancel event registry (D3, D4); verify the tests from 4.1 pass.
-- [ ] 4.3 Write failing tests and implement job-log files `data/jobs/<id>.log` with one timestamped line per output line and retention cleanup (scenarios "Log after a failed install", "Old logs are removed"); verify the tests pass.
+- [x] 4.1 Write failing tests for `core/jobs.py`: create/update/finish records with progress and result (scenario "Job outcome survives a panel restart" by reopening the database), a second active job on the same server refused with the active job named, a job on another server allowed, and the lock holding across two OS processes (scenarios "Second install from the panel", "Other servers are not blocked"); verify they fail for the expected reason.
+- [x] 4.2 Implement job records, `JobBusyError`, owner identity, progress throttling and the cancel event registry (D3, D4); verify the tests from 4.1 pass.
+- [x] 4.3 Write failing tests and implement job-log files `data/jobs/<id>.log` (and the run-log path `data/runs/<server>/<start>.log`) in `core/logfiles.py` with one timestamped line per output line, flushed per line, and retention cleanup (scenarios "Log after a failed install", "Old logs are removed"); verify the tests pass.
 
 ## 5. Verified SteamCMD install
 
