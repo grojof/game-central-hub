@@ -56,7 +56,6 @@ Optional hooks:
 |------|---------|------------|
 | `get_update_command(steamcmd, path)` | same as install | Custom update logic |
 | `read_config_file(path)` / `write_config_file(path, config)` | `{}` / no-op | Map the game's config file to the form fields |
-| `uses_stdout()` | `True` | Return `False` when the game logs only to a file (stdout goes to DEVNULL) |
 | `get_log_path(path)` | `None` | File the console tails |
 | `get_ports(path)` | `[]` | Ports players need, e.g. `["UDP 15637"]` (shown by the deploy tool) |
 | `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs, firewall rules |

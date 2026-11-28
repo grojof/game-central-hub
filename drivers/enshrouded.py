@@ -98,10 +98,6 @@ class EnshroudedDriver(GameDriver):
         # The server reads enshrouded_server.json from its working directory (install_path).
         return [str(exe)]
 
-    def uses_stdout(self) -> bool:
-        # Logs go to <logDirectory>/enshrouded_server.log; tail the file instead.
-        return False
-
     def get_log_path(self, install_path: str) -> str | None:
         data = self._load(install_path)
         log_dir = Path(install_path) / (data.get("logDirectory") or "./logs")

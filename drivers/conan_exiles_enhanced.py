@@ -276,9 +276,6 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
     def get_log_path(self, install_path: str) -> str | None:
         return str(Path(install_path) / "ConanSandbox" / "Saved" / "Logs" / "ConanSandbox.log")
 
-    def uses_stdout(self) -> bool:
-        return False
-
     # ------------------------------------------------------------------ #
     # Mod management                                                       #
     # ------------------------------------------------------------------ #

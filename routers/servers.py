@@ -17,8 +17,10 @@ from core.backup_manager import create_backup
 from routers.backups import backup_row_html, list_import_candidates
 from core.driver_loader import get_driver, list_drivers
 from core.steamcmd_manager import detect_steamcmd
-from core import jobs, messages, server_service, steamcmd_job
+import time
 from html import escape
+
+from core import game_runs, jobs, messages, server_service, steamcmd_job
 
 router = APIRouter()
 BASE_DIR = Path(__file__).parent.parent
@@ -82,7 +84,9 @@ async def create_server(
 async def server_detail(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
     driver = get_driver(inst["driver_name"])
-    stats = process_manager.get_stats(instance_id)
+    row = await _row(inst, driver)
+    stats = {"running": row["state"] in ACTIVE_STATES, "state": row["state"], "pid": row.get("pid"),
+             "started_at": row.get("started_at")}
     backup_dir = _cfg(request)["paths"]["backups"]
     backups = await database.sync_backups(instance_id, backup_dir)
 
@@ -104,11 +108,12 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "server": inst,
             "driver": driver,
             "stats": stats,
+            "runtime": row,
+            "crash_reason": messages.render(row.get("last_reason")) if row.get("last_reason") else "",
             "config": config,
             "config_schema": schema,
             "backups": backups,
             "user": user,
-            "install_id": process_manager.install_id(instance_id),
             "steamcmd_default_dir": _steamcmd_default_dir(_cfg(request)),
             "has_mods": driver is not None and hasattr(driver, "list_mods"),
             "import_candidates": list_import_candidates(backup_dir),
@@ -119,15 +124,27 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
 
 # ── Controls fragment (polling) ──────────────────────────────────────────────
 
+ACTIVE_STATES = ("starting", "running", "stopping")
+
+
+async def _row(inst: dict, driver) -> dict:
+    return await asyncio.to_thread(server_service.runtime_row, inst, driver)
+
+
 @router.get("/{instance_id}/controls", response_class=HTMLResponse)
 async def server_controls(instance_id: int, user=Depends(get_current_user)):
-    inst = await database.get_instance(instance_id)
-    driver = get_driver(inst["driver_name"]) if inst else None
-    running = process_manager.is_running(instance_id)
-    return HTMLResponse(_controls_fragment(instance_id, running, inst, driver))
+    inst = await _get_instance_or_404(instance_id)
+    row = await _row(inst, get_driver(inst["driver_name"]))
+    return HTMLResponse(_controls_fragment(row))
 
 
 # ── Process control ───────────────────────────────────────────────────────────
+
+def _start(request: Request, inst: dict, driver) -> dict:
+    server_service.runtime_row(inst, driver)
+    config = json.loads(inst["config_json"] or "{}")
+    return game_runs.start(inst["id"], driver, inst["install_path"], config, _cfg(request)["paths"]["data"])
+
 
 @router.post("/{instance_id}/start", response_class=HTMLResponse)
 async def start_server(request: Request, instance_id: int, user=Depends(get_current_user)):
@@ -135,35 +152,30 @@ async def start_server(request: Request, instance_id: int, user=Depends(get_curr
     driver = get_driver(inst["driver_name"])
     if not driver:
         return HTMLResponse('<span class="text-red-400">Driver not found</span>', status_code=400)
-
-    config = json.loads(inst["config_json"] or "{}")
     try:
-        cmd = driver.get_start_command(inst["install_path"], config)
-    except (ValueError, FileNotFoundError) as e:
-        return HTMLResponse(f'<span class="text-red-400">{e}</span>', status_code=400)
-
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(None, driver.pre_start, inst["install_path"])
-
-    log_path = driver.get_log_path(inst["install_path"])
-    ok = await process_manager.start(
-        instance_id,
-        cmd,
-        inst["install_path"],
-        log_path=log_path,
-        tail_interval=0.75,
-        capture_stdout=driver.uses_stdout(),
-    )
-    running = ok or process_manager.is_running(instance_id)
-    return HTMLResponse(_controls_fragment(instance_id, running, inst, driver))
+        row = await asyncio.to_thread(_start, request, inst, driver)
+    except game_runs.StartRefused as exc:
+        return _refused(server_service.Refused(exc.message))
+    return HTMLResponse(_controls_fragment(row))
 
 
 @router.post("/{instance_id}/stop", response_class=HTMLResponse)
 async def stop_server(instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    driver = get_driver(inst["driver_name"])
-    await process_manager.stop(instance_id)
-    return HTMLResponse(_controls_fragment(instance_id, False, inst, driver))
+    await _row(inst, get_driver(inst["driver_name"]))
+    row = await asyncio.to_thread(game_runs.stop, instance_id)
+    return HTMLResponse(_controls_fragment(row))
+
+
+def _restart(request: Request, inst: dict, driver) -> dict:
+    server_service.ensure_no_active_job(inst["id"])
+    game_runs.stop(inst["id"])
+    deadline = time.monotonic() + 60
+    while server_service.runtime_row(inst, driver)["state"] in ACTIVE_STATES:
+        if time.monotonic() > deadline:
+            raise server_service.Refused(messages.message("server.restart.not_stopped"))
+        time.sleep(0.25)
+    return _start(request, inst, driver)
 
 
 @router.post("/{instance_id}/restart", response_class=HTMLResponse)
@@ -172,51 +184,37 @@ async def restart_server(request: Request, instance_id: int, user=Depends(get_cu
     driver = get_driver(inst["driver_name"])
     if not driver:
         return HTMLResponse('<span class="text-red-400">Driver not found</span>', status_code=400)
-
-    config = json.loads(inst["config_json"] or "{}")
     try:
-        cmd = driver.get_start_command(inst["install_path"], config)
-    except (ValueError, FileNotFoundError) as e:
-        from html import escape
-        return HTMLResponse(f'<span class="text-red-400">{escape(str(e))}</span>', status_code=400)
-
-    # Same sequence as start_server: stop, then pre_start (lock cleanup,
-    # DLLs, firewall rules) before launching again.
-    loop = asyncio.get_running_loop()
-    await process_manager.stop(instance_id)
-    await asyncio.sleep(1)
-    await loop.run_in_executor(None, driver.pre_start, inst["install_path"])
-    ok = await process_manager.start(
-        instance_id,
-        cmd,
-        inst["install_path"],
-        log_path=driver.get_log_path(inst["install_path"]),
-        tail_interval=0.75,
-        capture_stdout=driver.uses_stdout(),
-    )
-    running = ok or process_manager.is_running(instance_id)
-    return HTMLResponse(_controls_fragment(instance_id, running, inst, driver))
+        row = await asyncio.to_thread(_restart, request, inst, driver)
+    except server_service.Refused as exc:
+        return _refused(exc)
+    except game_runs.StartRefused as exc:
+        return _refused(server_service.Refused(exc.message))
+    return HTMLResponse(_controls_fragment(row))
 
 
-def _status_dot(running: bool) -> str:
-    if running:
-        return (
-            '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block"></span>'
-            '<span class="text-emerald-400 text-xs font-medium ml-1">Online</span>'
-            '<span class="hidden" data-running="1"></span>'
-        )
-    return (
-        '<span class="w-2 h-2 rounded-full bg-slate-600 inline-block"></span>'
-        '<span class="text-slate-500 text-xs font-medium ml-1">Offline</span>'
-        '<span class="hidden" data-running="0"></span>'
-    )
+_STATE_STYLE = {
+    "running": ("bg-emerald-400 animate-pulse", "text-emerald-400"),
+    "starting": ("bg-sky-400 animate-pulse", "text-sky-400"),
+    "stopping": ("bg-amber-400 animate-pulse", "text-amber-300"),
+    "installing": ("bg-sky-400 animate-pulse", "text-sky-400"),
+    "crashed": ("bg-red-500", "text-red-400"),
+}
 
 
-def _controls_fragment(_instance_id, running: bool, _inst=None, _driver=None) -> str:
-    return _status_dot(running)
-
-
-
+def _controls_fragment(row: dict) -> str:
+    """Status dot and label from the stored state; ``data-running`` keeps the page's script working."""
+    state = row["state"]
+    dot, colour = _STATE_STYLE.get(state, ("bg-slate-600", "text-slate-500"))
+    label = escape(messages.render(messages.message(f"state.{state}")))
+    running = "1" if state in ACTIVE_STATES else "0"
+    reason = ""
+    if state == "crashed" and row.get("last_reason"):
+        reason = (f'<span class="text-red-400 text-xs ml-2" data-crash-reason="1">'
+                  f'{escape(messages.render(row["last_reason"]))}</span>')
+    return (f'<span class="w-2 h-2 rounded-full {dot} inline-block"></span>'
+            f'<span class="{colour} text-xs font-medium ml-1" data-state="{state}">{label}</span>'
+            f'<span class="hidden" data-running="{running}"></span>{reason}')
 
 # ── Install / Update / Repair via SteamCMD (jobs) ─────────────────────────────
 
@@ -379,6 +377,10 @@ async def add_mod(request: Request, instance_id: int, body: dict, user=Depends(g
     inst = await database.get_instance(instance_id)
     if not inst:
         return JSONResponse({"error": "Instance not found"}, status_code=404)
+    try:
+        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
+    except server_service.Refused as exc:   # SteamCMD must not write the game folder twice at once
+        return JSONResponse({"error": messages.render(exc.message)}, status_code=exc.status)
     driver = get_driver(inst["driver_name"])
     if not driver or not hasattr(driver, "get_workshop_download_command"):
         return JSONResponse({"error": "Este driver no soporta mods"}, status_code=400)
@@ -519,6 +521,10 @@ async def create_server_backup(
 ):
     inst = await _get_instance_or_404(instance_id)
     driver = get_driver(inst["driver_name"])
+    try:
+        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
+    except server_service.Refused as exc:   # the files are changing under SteamCMD
+        return _refused(exc)
 
     paths = driver.get_backup_paths(inst["install_path"]) if driver else [inst["install_path"]]
     backup_dir = _cfg(request)["paths"]["backups"]
@@ -539,7 +545,13 @@ async def create_server_backup(
 
 @router.delete("/{instance_id}", response_class=HTMLResponse)
 async def delete_server(instance_id: int, user=Depends(get_current_user)):
-    await process_manager.stop(instance_id)
+    inst = await _get_instance_or_404(instance_id)
+    try:
+        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
+    except server_service.Refused as exc:
+        return _refused(exc)
+    await _row(inst, get_driver(inst["driver_name"]))
+    await asyncio.to_thread(game_runs.stop, instance_id)
     await database.delete_instance(instance_id)
     return RedirectResponse(url="/", status_code=303)
 

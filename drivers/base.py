@@ -82,11 +82,6 @@ class GameDriver(ABC):
         """Return a server log file path to tail. None if not applicable."""
         return None
 
-    def uses_stdout(self) -> bool:
-        """Return False if the server writes logs to file only (not stdout/stderr).
-        When False, stdout/stderr are redirected to DEVNULL instead of a pipe."""
-        return True
-
     def pre_start(self, install_path: str) -> None:
         """Called before launching the process. Override for cleanup tasks (e.g. stale locks)."""
         pass

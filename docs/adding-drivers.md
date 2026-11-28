@@ -95,7 +95,6 @@ changes made while the server is running are lost.
 |------|-------------|------------|
 | `requires = ["steamcmd"]` | `[]` | Require SteamCMD before installing |
 | `get_update_command(steamcmd, path)` | = install | Different update logic |
-| `uses_stdout()` | `True` | Return `False` if the game only writes to a file (stdout → DEVNULL) |
 | `get_log_path(path)` | `None` | File that the panel console follows with *tail* |
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |

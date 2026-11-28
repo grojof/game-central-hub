@@ -20,7 +20,7 @@ from core.backup_manager import (
     safe_name,
 )
 from core.driver_loader import get_driver
-from core.process_manager import process_manager
+from core import messages, server_service
 
 router = APIRouter()
 
@@ -200,7 +200,13 @@ async def restore_backup(
     if not inst:
         return _msg("Servidor no encontrado.", status_code=404)
 
-    if process_manager.is_running(instance_id):
+    try:
+        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
+    except server_service.Refused as exc:   # an install or update is writing the same files
+        return HTMLResponse(f'<p class="text-red-400 text-xs">{escape(messages.render(exc.message))}</p>',
+                            status_code=exc.status)
+    row = await asyncio.to_thread(server_service.runtime_row, inst, get_driver(inst["driver_name"]))
+    if row["state"] in ("starting", "running", "stopping"):
         return _msg("⚠ Detén el servidor antes de restaurar un backup.")
 
     backup = await database.get_backup(backup_id)

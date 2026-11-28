@@ -60,6 +60,7 @@ CATALOG: dict[str, str] = {
     # Starting a server (core/game_runs.py)
     "server.start.not_installed": "The game is not installed yet. Install it first.",
     "server.start.already_running": "The server is already starting or running.",
+    "server.restart.not_stopped": "The server did not stop within a minute, so it was not started again.",
 
     # Installing (core/server_service.py, routers/servers.py)
     "server.install.not_supported": "This game has no automatic install.",

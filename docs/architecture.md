@@ -66,7 +66,7 @@ read_config_file(install_path)          → dict
 write_config_file(install_path, config) → None
 ```
 
-Optional hooks: `uses_stdout`, `get_log_path`, `pre_start`, `pre_update`, `restore_fallback_path`, `pre_restore`, `post_restore`. Full list in [adding-drivers.md](adding-drivers.md).
+Optional hooks: `get_log_path`, `pre_start`, `pre_update`, `restore_fallback_path`, `pre_restore`, `post_restore`. Full list in [adding-drivers.md](adding-drivers.md).
 
 ### Backups (`core/backup_manager.py`, `routers/backups.py`)
 
