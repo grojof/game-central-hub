@@ -1,0 +1,78 @@
+"""Games are launched detached from the panel's process tree (spec server-lifecycle "Games keep
+running when the panel restarts", design D6)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import psutil
+import pytest
+
+from core import game_process
+from core.processes import kill_tree
+from tests.helpers import wait_until
+
+pytestmark = pytest.mark.integration
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MOCK = REPO_ROOT / "tools" / "mock_server.py"
+
+
+@pytest.fixture
+def cleanup_pids():
+    pids: list[int] = []
+    yield pids
+    for pid in pids:
+        kill_tree(pid, timeout=5)
+
+
+def test_the_launcher_reports_the_game_identity_and_its_console_goes_to_a_file(tmp_path, cleanup_pids):
+    console = tmp_path / "console.log"
+    info = game_process.launch([sys.executable, str(MOCK), "--name", "Detached"], cwd=tmp_path, console_log=console)
+    cleanup_pids.append(info.pid)
+    proc = psutil.Process(info.pid)
+    assert info.create_time == pytest.approx(proc.create_time(), abs=0.01)
+    assert Path(info.exe).resolve() == Path(proc.exe()).resolve()
+    wait_until(lambda: console.exists() and "Detached" in console.read_text(encoding="utf-8", errors="replace"),
+               timeout=15, message="the game's console output in its file")
+
+
+def test_the_game_is_not_a_child_of_the_panel(tmp_path, cleanup_pids):
+    info = game_process.launch([sys.executable, str(MOCK)], cwd=tmp_path, console_log=tmp_path / "c.log")
+    cleanup_pids.append(info.pid)
+    descendants = {p.pid for p in psutil.Process().children(recursive=True)}
+    assert info.pid not in descendants
+
+
+def test_the_game_survives_when_the_panel_process_tree_is_killed(tmp_path, cleanup_pids):
+    # Scenario: Panel process killed (WinSW stops a service by killing it and its descendants)
+    panel_code = (
+        "import json, sys, time; from pathlib import Path; from core import game_process\n"
+        f"info = game_process.launch([sys.executable, {str(MOCK)!r}], cwd={str(tmp_path)!r}, "
+        f"console_log=Path({str(tmp_path / 'c.log')!r}))\n"
+        "print(json.dumps({'pid': info.pid}), flush=True)\n"
+        "time.sleep(600)\n"
+    )
+    panel = subprocess.Popen([sys.executable, "-c", panel_code], cwd=REPO_ROOT, stdout=subprocess.PIPE, text=True)
+    try:
+        game_pid = json.loads(panel.stdout.readline())["pid"]
+        cleanup_pids.append(game_pid)
+        assert psutil.pid_exists(game_pid)
+        kill_tree(panel.pid)
+        panel.wait(timeout=30)
+        assert psutil.pid_exists(game_pid) and psutil.Process(game_pid).is_running()
+    finally:
+        panel.stdout.close()
+        if panel.poll() is None:
+            panel.kill()
+            panel.wait(timeout=30)
+
+
+def test_an_executable_that_does_not_exist_reports_why(tmp_path):
+    # Scenario: Executable cannot be launched
+    with pytest.raises(game_process.LaunchError) as excinfo:
+        game_process.launch([str(tmp_path / "missing_server.exe")], cwd=tmp_path, console_log=tmp_path / "c.log")
+    assert "missing_server.exe" in str(excinfo.value)
