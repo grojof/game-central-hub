@@ -17,10 +17,10 @@ as a translation).
 
 ## Library documentation (Context7)
 
-When the `context7` MCP server is enabled (it is declared in `.mcp.json`; enable it if it appears
-in `disabledMcpjsonServers` of your local `.claude/settings.local.json`), query current docs
-before writing or changing code that uses these libraries. If it is not available, use the
-official documentation and say so explicitly.
+Before writing or changing code that uses these libraries, check their current documentation.
+If you have a Context7 MCP server configured in your own client, query it with the IDs below;
+otherwise use the official documentation and say which source you used. The repository does not
+ship an MCP configuration.
 
 | Library | Context7 ID | Used for |
 |---------|-------------|----------|
