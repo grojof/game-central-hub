@@ -1,0 +1,15 @@
+# Development and CI dependencies: the runtime set plus test and audit tools.
+#
+# Regenerate after requirements.txt, from the repo root:
+#   uv pip compile requirements-dev.in --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes -o requirements-dev.txt
+# The constraint keeps every runtime package at exactly the version in requirements.txt.
+
+-r requirements.in
+-c requirements.txt
+
+pytest==9.2.0
+pytest-cov==7.1.0
+# starlette.testclient (used by FastAPI's TestClient) uses httpx2; plain httpx is deprecated there.
+httpx2==2.16.2
+pip-audit==2.10.1
+uv==0.13.10

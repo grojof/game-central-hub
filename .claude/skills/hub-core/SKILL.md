@@ -25,8 +25,7 @@ metadata:
 
 1. Find or create the OpenSpec change for the work (`/openspec`).
 2. Write the failing test first (pytest: `tests/unit`, `tests/api`, `tests/cli`,
-   `tests/integration`), see it fail for the right reason, then implement. The test harness and
-   the single config module arrive with the change `adopt-openspec-and-tests`.
+   `tests/integration`), see it fail for the right reason, then implement.
 3. Tests use temporary config, database and folders (fixtures in `tests/conftest.py`); never the
    repository `config.yaml`; no network; no fixed sleeps (`wait_until`).
 4. Before finishing: full test suite, `pip-audit`, `openspec validate --strict`, docs updated.
@@ -45,7 +44,9 @@ metadata:
 | SteamCMD | Run it with `cwd` = the SteamCMD folder, never the game folder. Exit code 0 does not prove the app installed. | SteamCMD resolves its own files from `cwd`; it self-updates and can exit before `app_update` runs. |
 | Install logs | Install/update jobs publish under `process_manager.install_id(instance_id)` (100000 + id). | Keeps the game console and the installer log separate. |
 | htmx 1.9 errors | htmx does not swap 4xx/5xx responses. | An error returned with an error status is invisible unless the page handles it. |
-| Config file | Read and write `config.yaml` only through the config module (`app.state.config` in routes). | One file, written atomically; tests inject their own. |
+| Config file | Read and write it only through `core/config.py`: `resolve_config_path()` (`GAMEHUB_CONFIG` or `<app>/config.yaml`), `load_config()` and `save_config(cfg, path)`. In routes use `request.app.state.config` and `request.app.state.config_path`; change a deep copy and apply it only after `save_config` succeeds; catch `ConfigError` and show its message. | One file, written atomically; `ConfigError` messages are operator-facing; tests point `GAMEHUB_CONFIG` at a temporary file. Never open `BASE_DIR / "config.yaml"` directly. |
+| Tests touching real paths | Rely on the autouse barriers in `tests/conftest.py` (repo `config.yaml` read-only, database guard) and run real entry points as subprocesses against the `app_copy` fixture. | A red-phase test once wrote the repo config and created `C:\gamehub\data`; the barriers make that impossible. |
+| New top-level files or folders | If the panel does not need it to run (dev tools, docs, specs, caches), add its name to `setup/runtime-exclude.txt`. If the panel does need it, make sure no entry there matches it (names match at any depth). | The installer (`Copy-Application`) and the deploy package (`New-DeployPackage`) both read that one list, from the tree being installed or packaged; `tests/ps/Package.Tests.ps1` checks they agree. |
 | Logging | Log exceptions with `%r` or `exc_info=True`. | Some Windows exceptions have an empty `str()`. |
 | Auth | `AuthMiddleware` (BaseHTTPMiddleware) guards everything except `/login`, `/logout`, `/static`; WebSockets check the session cookie themselves. | Route `Depends(get_current_user)` is for getting the user object, not for protection. |
 

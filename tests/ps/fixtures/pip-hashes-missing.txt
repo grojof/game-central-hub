@@ -1,0 +1,4 @@
+Collecting idna==3.20 (from -r C:\gamehub\app\requirements.txt (line 1))
+  Using cached idna-3.20-py3-none-any.whl (69 kB)
+ERROR: Hashes are required in --require-hashes mode, but they are missing from some requirements. Here is a list of those requirements along with the hashes their downloaded archives actually had. Add lines like these to your requirements files to prevent tampering. (If you did not enable --require-hashes manually, note that it turns on automatically when any package has a hash.)
+    idna==3.20 --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c

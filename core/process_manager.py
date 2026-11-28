@@ -7,7 +7,7 @@ import psutil
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ class ProcessState:
     process: subprocess.Popen
     log_buffer: deque = field(default_factory=lambda: deque(maxlen=500))
     log_subscribers: set = field(default_factory=set)
-    started_at: datetime = field(default_factory=datetime.utcnow)
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     reader_thread: Optional[threading.Thread] = None
     watcher_thread: Optional[threading.Thread] = None
     tail_thread: Optional[threading.Thread] = None
@@ -264,6 +264,13 @@ class ProcessManager:
                         pass
         except Exception as e:
             logger.debug("Log reader ended for instance %d: %s", instance_id, e)
+        finally:
+            # EOF (or an error) means we are done with the pipe: close it so a long-running panel
+            # does not leak one file handle per game start.
+            try:
+                state.process.stdout.close()
+            except Exception:
+                pass
         # Do NOT pop _processes here — watcher_thread owns cleanup
 
     def _watch_process(self, instance_id: int, state: ProcessState):

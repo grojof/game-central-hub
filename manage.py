@@ -38,18 +38,15 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-import yaml
-
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
 import database  # noqa: E402
 from auth_utils import hash_password  # noqa: E402
+from core import config as panel_config  # noqa: E402
 from core.backup_manager import apply_restore, plan_restore, safe_name  # noqa: E402
 from core.driver_loader import get_driver, list_drivers, load_drivers  # noqa: E402
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd  # noqa: E402
-
-CONFIG_PATH = BASE_DIR / "config.yaml"
 
 
 class CliError(Exception):
@@ -64,13 +61,13 @@ def out(msg: str) -> None:
 
 
 def load_config() -> dict:
-    with CONFIG_PATH.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    """The same configuration file the panel uses (GAMEHUB_CONFIG or <app folder>/config.yaml)."""
+    return panel_config.load_config(panel_config.resolve_config_path())
 
 
 def save_config(cfg: dict) -> None:
-    with CONFIG_PATH.open("w", encoding="utf-8", newline="\n") as f:
-        yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
+    """Atomic write to the same file; ConfigError carries an operator-facing message."""
+    panel_config.save_config(cfg, panel_config.resolve_config_path())
 
 
 async def open_db(cfg: dict) -> None:
@@ -302,6 +299,9 @@ def main() -> int:
     try:
         asyncio.run(handlers[args.command](args, load_config()))
         return 0
+    except panel_config.ConfigError as e:
+        out(f"ERROR: {e}")
+        return 2
     except CliError as e:
         out(f"ERROR: {e}")
         return 1

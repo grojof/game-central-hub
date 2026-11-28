@@ -12,6 +12,13 @@
   </div>
   {% endif %}
 
+  {% if error %}
+  <div role="alert" class="mb-5 flex items-start gap-2 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm">
+    <span aria-hidden="true">✕</span>
+    <span>No se ha guardado la configuración; se mantiene la anterior. {{ error }}</span>
+  </div>
+  {% endif %}
+
   <form method="POST" action="/settings" class="space-y-6">
 
     <!-- ── General ──────────────────────────────────────────────── -->

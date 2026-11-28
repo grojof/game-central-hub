@@ -1,0 +1,51 @@
+# Installs the panel for real on a disposable Windows runner, twice (install, then update), and
+# checks it answers and keeps its configuration (design D9). Only runs when the installer or the
+# locks change; it is slower and needs PyPI and GitHub (WinSW) downloads.
+name: installer-e2e
+
+on:
+  pull_request:
+    paths:
+      - "setup/**"
+      - "requirements*.txt"
+      - "tests/e2e/**"
+      - ".github/workflows/installer-e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "setup/**"
+      - "requirements*.txt"
+      - "tests/e2e/**"
+      - ".github/workflows/installer-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer-e2e:
+    name: installer-e2e
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell # Windows PowerShell 5.1, like the server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The installer uses a Python 3.14 already on PATH, as on a server that has it.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+
+      - name: Install, update and check the panel
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\Test-InstallerE2E.ps1 -Root "$env:RUNNER_TEMP\gamehub-e2e"
+
+      - name: Remove the test service and firewall rule
+        if: always()
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\Test-InstallerE2E.ps1 -Root "$env:RUNNER_TEMP\gamehub-e2e" -CleanupOnly

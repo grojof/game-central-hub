@@ -1,26 +1,32 @@
-import argparse
-from pathlib import Path
+"""Launcher used by the Windows service and for development (`python run.py [--reload]`).
 
-import yaml
+Host and port default to the `app` section of the configuration resolved by core.config
+(GAMEHUB_CONFIG or <app folder>/config.yaml); command-line arguments override them.
+"""
+
+import argparse
+import sys
+
 import uvicorn
 
-BASE_DIR = Path(__file__).resolve().parent
+from core.config import ConfigError, load_config, resolve_config_path
 
 
-def load_app_config() -> dict:
-    config_path = BASE_DIR / "config.yaml"
-    with config_path.open("r", encoding="utf-8") as f:
-        config = yaml.safe_load(f) or {}
-    return config.get("app", {})
-
-
-if __name__ == "__main__":
-    app_config = load_app_config()
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    app_config = load_config(resolve_config_path()).get("app", {})
     parser = argparse.ArgumentParser(description="Game Central Hub launcher")
     parser.add_argument("--host", default=app_config.get("host", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(app_config.get("port", 8080)))
     parser.add_argument("--reload", action="store_true", help="Enable development auto-reload")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        args = parse_args(argv)
+    except ConfigError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     loop = "asyncio"
     try:
@@ -30,3 +36,8 @@ if __name__ == "__main__":
         pass
 
     uvicorn.run("main:app", host=args.host, port=args.port, reload=args.reload, loop=loop)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

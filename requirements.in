@@ -1,0 +1,22 @@
+# Direct runtime dependencies of Game Central Hub.
+#
+# Edit this file, never requirements.txt. Then regenerate the lock from the repo root:
+#   uv pip compile requirements.in --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes -o requirements.txt
+# The lock pins the whole tree with hashes for Windows x64 (the only platform); the installer uses
+#   pip install --require-hashes --only-binary=:all: -r requirements.txt
+
+fastapi==0.136.1
+uvicorn[standard]==0.46.0
+jinja2==3.1.6
+aiosqlite==0.22.1
+bcrypt==5.0.0
+itsdangerous==2.2.0
+psutil==7.2.2
+python-multipart==0.0.34
+pyyaml==6.0.3
+
+# Security floors for transitive dependencies: a re-lock can never fall back to a version with
+# the advisories fixed here (see docs/dependencies.md and openspec specs panel-security).
+starlette>=1.10.0
+anyio>=4.16.0
+idna>=3.20

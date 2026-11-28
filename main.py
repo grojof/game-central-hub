@@ -1,4 +1,3 @@
-import yaml
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,6 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 import database
 from auth_utils import hash_password, init_auth, verify_session_token
+from core.config import ConfigError, load_config, resolve_config_path
 from core.driver_loader import load_drivers
 from routers import auth as auth_router
 from routers import dashboard as dashboard_router
@@ -22,17 +22,20 @@ from routers import system as system_router
 logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
 
 BASE_DIR = Path(__file__).parent
-
-
-def load_config() -> dict:
-    with open(BASE_DIR / "config.yaml", "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    cfg = load_config()
+    config_path = resolve_config_path()
+    try:
+        cfg = load_config(config_path)
+    except ConfigError as exc:
+        logger.error("%s", exc)
+        raise
+    logger.info("Using configuration file %s", config_path)
     app.state.config = cfg
+    app.state.config_path = config_path
 
     init_auth(cfg["app"]["secret_key"], cfg["app"].get("session_expire_hours", 24))
 

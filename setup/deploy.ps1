@@ -101,7 +101,7 @@ function Unblock-Project {
     try {
         Get-ChildItem -LiteralPath $ProjectRoot -Recurse -File -ErrorAction SilentlyContinue |
             Unblock-File -ErrorAction SilentlyContinue
-    } catch {}
+    } catch { Write-Verbose "Unblock-Project skipped: $($_.Exception.Message)" }
 }
 
 # ---------------------------------------------------------------- state --
@@ -111,7 +111,7 @@ function Get-SavedState {
         if (Test-Path -LiteralPath $StateFile) {
             return Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json
         }
-    } catch {}
+    } catch { Write-Verbose "Saved state not read: $($_.Exception.Message)" }
     return $null
 }
 
@@ -121,7 +121,7 @@ function Save-State([string]$Computer, [string]$User, [bool]$Ssl) {
         New-Item -ItemType Directory -Path (Split-Path $StateFile) -Force | Out-Null
         @{ ComputerName = $Computer; UserName = $User; UseSSL = $Ssl } |
             ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8
-    } catch {}
+    } catch { Write-Verbose "State not saved: $($_.Exception.Message)" }
 }
 
 # ----------------------------------------------------------- connection --
@@ -130,7 +130,7 @@ function Select-Mode {
     if ($Local) { return "local" }
     if ($ComputerName) { return "remote" }
     $isServer = $false
-    try { $isServer = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1 } catch {}
+    try { $isServer = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1 } catch { Write-Verbose "OS product type not detected: $($_.Exception.Message)" }
     Write-Host ""
     Write-Host "Donde quieres instalar / gestionar Game Central Hub?" -ForegroundColor White
     Write-Host "  1. En ESTE equipo$(if ($isServer) { '   <- este equipo es un Windows Server' })"
@@ -141,12 +141,17 @@ function Select-Mode {
     return "remote"
 }
 
-function Ensure-TrustedHost([string]$Computer) {
+function Add-TrustedHost {
+    # -Concatenate is a dynamic parameter of the WSMan provider (about_WSMan_Provider, 5.1);
+    # the compatibility profile only knows static cmdlet parameters.
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', '',
+        Justification = 'Set-Item -Concatenate is a WSMan provider dynamic parameter available in 5.1')]
+    param([string]$Computer)
     # The registry copy is readable without the local WinRM service running.
     $current = $null
     try {
         $current = (Get-ItemProperty -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Client" -Name trusted_hosts -ErrorAction Stop).trusted_hosts
-    } catch {}
+    } catch { Write-Verbose "TrustedHosts not readable from the registry: $($_.Exception.Message)" }
     if ($current -eq "*") { return }
     if ($current) {
         $entries = $current -split ',' | ForEach-Object { $_.Trim() }
@@ -187,7 +192,7 @@ function Connect-Remote {
         $baseParams.UseSSL = $true
         $baseParams.SessionOption = New-PSSessionOption -SkipCACheck -SkipCNCheck -SkipRevocationCheck
     } else {
-        Ensure-TrustedHost $computer
+        Add-TrustedHost $computer
     }
 
     for ($attempt = 1; $attempt -le 3; $attempt++) {
@@ -201,7 +206,7 @@ function Connect-Remote {
         Write-Step "Conectando a $computer ($(if ($ssl) { 'HTTPS 5986' } else { 'HTTP 5985' }))..."
         $session = $null
         $usedName = $null
-        foreach ($candidate in (Get-UserCandidates $computer $user)) {
+        foreach ($candidate in (Get-UserCandidate $computer $user)) {
             try {
                 $cred = [System.Management.Automation.PSCredential]::new($candidate, $password)
                 $session = New-PSSession @baseParams -Credential $cred
@@ -230,7 +235,7 @@ function Connect-Remote {
                 Show-RemoteHelp
                 throw "La cuenta no es administradora en la sesion remota."
             }
-            Save-State $computer ($usedName.Split('\')[-1]) $ssl
+            Save-State -Computer $computer -User ($usedName.Split('\')[-1]) -Ssl $ssl
             Write-OK "Conectado a $computer como $usedName"
             return @{ Local = $false; Session = $session; Computer = $computer }
         }
@@ -248,7 +253,7 @@ function Connect-Remote {
     throw "No se pudo iniciar sesion en $computer."
 }
 
-function Get-UserCandidates([string]$Computer, [string]$User) {
+function Get-UserCandidate([string]$Computer, [string]$User) {
     # At most TWO forms per password entry: every failed form is a failed logon,
     # and Windows Server 2025 / Windows 11 lock accounts (including the built-in
     # Administrator for network logons) after ~10 failures in 10 minutes.
@@ -300,8 +305,8 @@ function Send-File($Conn, [string]$LocalPath, [string]$TargetDir) {
 function Invoke-Manage($Conn, [string[]]$Arguments, [hashtable]$EnvVars = @{}, [switch]$Quiet) {
     # Runs app\manage.py on the target with the app's venv. Returns Code + Lines.
     $lines = New-Object System.Collections.Generic.List[string]
-    $code = 1
-    Invoke-OnTarget $Conn {
+    $result = @{ Code = 1 }  # a hashtable: ForEach-Object below updates it while output streams
+    Invoke-OnTarget -Conn $Conn -Script {
         param($root, $cliArgs, $envVars)
         $app = Join-Path $root "app"
         $py = Join-Path $app ".venv\Scripts\python.exe"
@@ -320,8 +325,8 @@ function Invoke-Manage($Conn, [string[]]$Arguments, [hashtable]$EnvVars = @{}, [
             foreach ($k in $envVars.Keys) { Remove-Item -Path "env:$k" -ErrorAction SilentlyContinue }
         }
         return [int]$exit
-    } @($InstallRoot, $Arguments, $EnvVars) | ForEach-Object {
-        if ($_ -is [int]) { $code = $_ }
+    } -ArgumentList @($InstallRoot, $Arguments, $EnvVars) | ForEach-Object {
+        if ($_ -is [int]) { $result.Code = $_ }
         else {
             $lines.Add("$_")
             if (-not $Quiet) {
@@ -329,13 +334,13 @@ function Invoke-Manage($Conn, [string[]]$Arguments, [hashtable]$EnvVars = @{}, [
             }
         }
     }
-    return [pscustomobject]@{ Code = $code; Lines = $lines }
+    return [pscustomobject]@{ Code = $result.Code; Lines = $lines }
 }
 
 # --------------------------------------------------------- target info --
 
 function Get-TargetState($Conn) {
-    Invoke-OnTarget $Conn {
+    Invoke-OnTarget -Conn $Conn -Script {
         param($root, $svcName)
         $app = Join-Path $root "app"
         $cfgPath = Join-Path $app "config.yaml"
@@ -357,7 +362,7 @@ function Get-TargetState($Conn) {
             $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object {
                 $_.IPAddress -ne "127.0.0.1" -and $_.IPAddress -notlike "169.254.*" } |
                 Select-Object -ExpandProperty IPAddress)
-        } catch {}
+        } catch { Write-Verbose "IPv4 addresses not listed: $($_.Exception.Message)" }
         $nt = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
         [pscustomobject]@{
             Installed     = (Test-Path -LiteralPath (Join-Path $app "main.py"))
@@ -375,10 +380,10 @@ function Get-TargetState($Conn) {
             OS            = $nt.ProductName
             InstallType   = $nt.InstallationType
         }
-    } @($InstallRoot, $ServiceName)
+    } -ArgumentList @($InstallRoot, $ServiceName)
 }
 
-function Get-PanelUrls($Conn, $State) {
+function Get-PanelUrl($Conn, $State) {
     if (-not $State.Port) { return @() }
     if ($Conn.Local) { return @($State.IPs | ForEach-Object { "http://${_}:$($State.Port)" }) }
     return @("http://$($Conn.Computer):$($State.Port)")
@@ -390,11 +395,11 @@ function Show-State($Conn) {
     Write-Host "Equipo:       $($Conn.Computer)  ($($state.OS), $($state.InstallType))"
     Write-Host "Panel:        $(if ($state.Installed) { 'instalado' } else { 'no instalado' })   version: $(if ($state.Version) { $state.Version } else { '-' })"
     Write-Host "Servicio:     $($state.ServiceStatus)"
-    foreach ($u in (Get-PanelUrls $Conn $state)) { Write-Host "URL:          $u" }
+    foreach ($u in (Get-PanelUrl $Conn $state)) { Write-Host "URL:          $u" }
     Write-Host "Disco libre:  $($state.FreeGB) GB"
     if ($state.GameProcesses.Count) { Write-Host "Juegos activos: $($state.GameProcesses -join ', ')" -ForegroundColor Yellow }
     if ($state.Installed) {
-        $servers = Get-GameServers $Conn
+        $servers = Get-GameServer $Conn
         if ($servers.Count) {
             Write-Host "Servidores de juego:"
             foreach ($s in $servers) { Write-Host "  [$($s.Id)] $($s.Name)  ($($s.Driver))  $($s.Path)" }
@@ -403,7 +408,7 @@ function Show-State($Conn) {
     return $state
 }
 
-function Get-GameServers($Conn) {
+function Get-GameServer($Conn) {
     $r = Invoke-Manage $Conn @("servers") -Quiet
     $list = @()
     foreach ($line in $r.Lines) {
@@ -416,7 +421,7 @@ function Get-GameServers($Conn) {
 }
 
 function Select-GameServer($Conn) {
-    $servers = Get-GameServers $Conn
+    $servers = Get-GameServer $Conn
     if (-not $servers.Count) { Write-Warn "No hay servidores de juego. Usa la opcion 3."; return $null }
     for ($i = 0; $i -lt $servers.Count; $i++) {
         Write-Host "  [$($i + 1)] $($servers[$i].Name)  ($($servers[$i].Driver))"
@@ -434,15 +439,24 @@ function Get-LocalVersion {
     try {
         $sha = (& git -C $ProjectRoot rev-parse --short HEAD 2>$null)
         if ($LASTEXITCODE -eq 0 -and $sha) { return "$stamp ($sha)" }
-    } catch {}
+    } catch { Write-Verbose "git not available for the version stamp: $($_.Exception.Message)" }
     return $stamp
 }
 
-function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$Version) {
-    $skipDirs = @(".git", ".venv", "venv", ".vscode", ".claude", "__pycache__", ".pytest_cache",
-                  ".mypy_cache", "node_modules", "docs", "skills", "tools")
-    $skipFiles = @(".mcp.json", "deploy.bat")
-    $zipPath = Join-Path $env:TEMP "gamehub_deploy_$PID.zip"
+function Read-RuntimeExclusion([string]$Path) {
+    # Same list and format the installer reads (setup\runtime-exclude.txt, design D8).
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "Falta $Path (lista de lo que no se envia al servidor). Descarga el proyecto completo."
+    }
+    return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
+}
+
+function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$Version, [string]$OutputDir = $env:TEMP) {
+    # The installer needs setup\, so unlike the installation the package keeps it; everything the
+    # shared list names stays out of both.
+    $exclusions = Read-RuntimeExclusion (Join-Path $ProjectRoot "setup\runtime-exclude.txt")
+    $isExcluded = { param($name) foreach ($pattern in $exclusions) { if ($name -like $pattern) { return $true } }; return $false }
+    $zipPath = Join-Path $OutputDir "gamehub_deploy_$PID.zip"
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
     $rootLen = $ProjectRoot.TrimEnd('\').Length + 1
@@ -455,14 +469,13 @@ function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$
             $dir = $stack.Pop()
             foreach ($item in Get-ChildItem -LiteralPath $dir.FullName -Force) {
                 $rel = $item.FullName.Substring($rootLen)
+                if (& $isExcluded $item.Name) { continue }
                 if ($item.PSIsContainer) {
-                    if ($skipDirs -contains $item.Name) { continue }
                     if (-not $IncludeRedist -and $rel -ieq "setup\redist") { continue }
                     $stack.Push($item)
                     continue
                 }
-                if ($skipFiles -contains $item.Name) { continue }
-                if ($item.Extension -ieq ".zip" -or $item.Extension -ieq ".pyc") { continue }
+                if ($item.Extension -ieq ".zip") { continue }
                 if (-not $IncludeConfig -and $rel -ieq "config.yaml") { continue }
                 [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                     $zip, $item.FullName, ($rel -replace '\\', '/'), [System.IO.Compression.CompressionLevel]::Optimal)
@@ -563,17 +576,17 @@ function Invoke-InstallOrUpdate($Conn) {
 
     try {
         $staging = Join-RemotePath $RemoteDeployDir "staging"
-        Invoke-OnTarget $Conn {
+        Invoke-OnTarget -Conn $Conn -Script {
             param($s)
             if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force }
             New-Item -ItemType Directory -Path $s -Force | Out-Null
-        } @($staging)
-        $targetZip = Send-File $Conn $zipPath $RemoteDeployDir
+        } -ArgumentList @($staging)
+        $targetZip = Send-File -Conn $Conn -LocalPath $zipPath -TargetDir $RemoteDeployDir
         Write-OK "Paquete en $targetZip"
 
         if ($isUpdate) {
             Write-Step "Copia de seguridad de la version actual del panel..."
-            $backupFile = Invoke-OnTarget $Conn {
+            $backupFile = Invoke-OnTarget -Conn $Conn -Script {
                 param($root, $keep)
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 $app = Join-Path $root "app"
@@ -593,20 +606,20 @@ function Invoke-InstallOrUpdate($Conn) {
                             $rel = $pair[1] + "/" + ($_.FullName.Substring($len) -replace '\\', '/')
                             try {
                                 [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel)
-                            } catch {}  # skip files locked by the running service
+                            } catch { Write-Verbose "Skipped locked file ${rel}: $($_.Exception.Message)" }  # skip files locked by the running service
                         }
                     }
                 } finally { $zip.Dispose() }
                 Get-ChildItem -LiteralPath $dir -Filter "app-*.zip" | Sort-Object Name -Descending |
                     Select-Object -Skip $keep | Remove-Item -Force
                 return $file
-            } @($InstallRoot, $KeepAppBackups)
+            } -ArgumentList @($InstallRoot, $KeepAppBackups)
             Write-OK "Backup: $backupFile"
         }
 
         Write-Step "Ejecutando setup-server.ps1 (la salida aparece abajo)..."
-        $exitCode = 1
-        Invoke-OnTarget $Conn {
+        $setupRun = @{ Code = 1 }  # a hashtable: ForEach-Object below updates it while output streams
+        Invoke-OnTarget -Conn $Conn -Script {
             param($zipFile, $stagingDir, $root, $svcName)
             Expand-Archive -LiteralPath $zipFile -DestinationPath $stagingDir -Force
             $setup = Join-Path $stagingDir "setup\setup-server.ps1"
@@ -620,12 +633,12 @@ function Invoke-InstallOrUpdate($Conn) {
             Remove-Item -LiteralPath $zipFile -Force -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
             return [int]$code
-        } @($targetZip, $staging, $InstallRoot, $ServiceName) | ForEach-Object {
-            if ($_ -is [int]) { $exitCode = $_ } else { Write-Host "    $_" }
+        } -ArgumentList @($targetZip, $staging, $InstallRoot, $ServiceName) | ForEach-Object {
+            if ($_ -is [int]) { $setupRun.Code = $_ } else { Write-Host "    $_" }
         }
 
-        if ($exitCode -ne 0) {
-            Write-Err "setup-server.ps1 termino con codigo $exitCode. Revisa la salida de arriba."
+        if ($setupRun.Code -ne 0) {
+            Write-Err "setup-server.ps1 termino con codigo $($setupRun.Code). Revisa la salida de arriba."
             if ($isUpdate) {
                 if (Confirm-Action "Volver ahora a la version anterior (rollback a la copia recien hecha)?" $true) {
                     Invoke-Rollback $Conn -Latest
@@ -640,7 +653,7 @@ function Invoke-InstallOrUpdate($Conn) {
         Write-Host ""
         Write-OK "$(if ($isUpdate) { 'Actualizacion' } else { 'Instalacion' }) completada: version $version"
         Write-OK "Servicio: $($after.ServiceStatus)"
-        foreach ($u in (Get-PanelUrls $Conn $after)) { Write-OK "Panel: $u" }
+        foreach ($u in (Get-PanelUrl $Conn $after)) { Write-OK "Panel: $u" }
     } finally {
         Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
     }
@@ -667,7 +680,7 @@ function Invoke-Secure($Conn) {
     # Passed as a base64 environment variable: never on a command line.
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($p1))
     $p1 = $null; $p2 = $null
-    $r = Invoke-Manage $Conn @("secure") @{ GAMEHUB_NEW_PASSWORD_B64 = $b64 }
+    $r = Invoke-Manage -Conn $Conn -Arguments @("secure") -EnvVars @{ GAMEHUB_NEW_PASSWORD_B64 = $b64 }
     if ($r.Code -ne 0) { Write-Err "No se pudo asegurar el panel."; return }
     Invoke-Restart $Conn
     Write-OK "Panel asegurado. Vuelve a iniciar sesion con la contrasena nueva."
@@ -720,13 +733,13 @@ function Invoke-GameSetup($Conn) {
         Invoke-RestoreCopy $Conn $serverId
     }
 
-    Show-GamePorts $Conn $serverId
+    Show-GamePort $Conn $serverId
     if (Confirm-Action "Arrancar el servidor de juego ahora?" $true) {
         Invoke-StartGame $Conn $serverId
     }
 }
 
-function Show-GamePorts($Conn, [int]$ServerId) {
+function Show-GamePort($Conn, [int]$ServerId) {
     $ports = @((Invoke-Manage $Conn @("ports", "--id", "$ServerId") -Quiet).Lines | Where-Object { $_ -match '^(UDP|TCP) \d+' })
     if (-not $ports.Count) { return }
     $state = Get-TargetState $Conn
@@ -749,10 +762,10 @@ function Invoke-RestoreCopy($Conn, [int]$ServerId = 0) {
     if (-not $zipPath) { return }
     try {
         $uploads = Join-RemotePath $RemoteDeployDir "uploads"
-        $targetZip = Send-File $Conn $zipPath $uploads
+        $targetZip = Send-File -Conn $Conn -LocalPath $zipPath -TargetDir $uploads
         Write-Step "Restaurando en el servidor (la partida actual se aparta antes)..."
         $r = Invoke-Manage $Conn @("restore", "--id", "$ServerId", "--zip", $targetZip)
-        Invoke-OnTarget $Conn { param($f) Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } @($targetZip)
+        Invoke-OnTarget -Conn $Conn -Script { param($f) Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } -ArgumentList @($targetZip)
         if ($r.Code -eq 0) { Write-OK "Copia restaurada. Tambien queda como backup en la pestana Backups del panel." }
     } finally {
         Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
@@ -769,7 +782,7 @@ function Invoke-StartGame($Conn, [int]$ServerId = 0) {
     }
     # Game processes belong to the panel service, so start it through the panel.
     $password = ConvertTo-PlainText (Read-Host "Contrasena del panel para '$($state.AdminUser)'" -AsSecureString)
-    $result = Invoke-OnTarget $Conn {
+    $result = Invoke-OnTarget -Conn $Conn -Script {
         param($port, $user, $pass, $id)
         $base = "http://127.0.0.1:$port"
         try {
@@ -795,7 +808,7 @@ function Invoke-StartGame($Conn, [int]$ServerId = 0) {
             if ($detail -and $detail -notmatch '<') { return "ERROR: " + [System.Net.WebUtility]::HtmlDecode($detail) }
             return "ERROR: el panel rechazo el arranque (" + $_.Exception.Message + ")."
         }
-    } @($state.Port, $state.AdminUser, $password, $ServerId)
+    } -ArgumentList @($state.Port, $state.AdminUser, $password, $ServerId)
     $password = $null
     if ("$result" -eq "OK") { Write-OK "Servidor de juego arrancado. Consola y estado en el panel." }
     else { Write-Err "$result" }
@@ -803,15 +816,15 @@ function Invoke-StartGame($Conn, [int]$ServerId = 0) {
 
 function Invoke-Restart($Conn) {
     Write-Step "Reiniciando $ServiceName..."
-    $status = Invoke-OnTarget $Conn {
+    $status = Invoke-OnTarget -Conn $Conn -Script {
         param($n) Restart-Service -Name $n -Force; Start-Sleep -Seconds 3; [string](Get-Service -Name $n).Status
-    } @($ServiceName)
+    } -ArgumentList @($ServiceName)
     Write-OK "Estado: $status"
 }
 
-function Show-Logs($Conn) {
+function Show-Log($Conn) {
     $lines = [int](Read-Default "Lineas" "40")
-    Invoke-OnTarget $Conn {
+    Invoke-OnTarget -Conn $Conn -Script {
         param($root, $n)
         $logs = Join-Path $root "logs"
         if (-not (Test-Path -LiteralPath $logs)) { "No existe $logs"; return }
@@ -820,7 +833,7 @@ function Show-Logs($Conn) {
                 "==== $($_.FullName)  ($($_.LastWriteTime))"
                 Get-Content -LiteralPath $_.FullName -Tail $n
             }
-    } @($InstallRoot, $lines) | ForEach-Object { Write-Host $_ }
+    } -ArgumentList @($InstallRoot, $lines) | ForEach-Object { Write-Host $_ }
 }
 
 function Invoke-EnableRemote($Conn) {
@@ -851,14 +864,14 @@ function Invoke-EnableRemote($Conn) {
 }
 
 function Invoke-Rollback($Conn, [switch]$Latest) {
-    $list = Invoke-OnTarget $Conn {
+    $list = Invoke-OnTarget -Conn $Conn -Script {
         param($root)
         $dir = Join-Path $root "deploy\backups"
         if (Test-Path -LiteralPath $dir) {
             Get-ChildItem -LiteralPath $dir -Filter "app-*.zip" | Sort-Object Name -Descending |
                 ForEach-Object { $_.Name }
         }
-    } @($InstallRoot)
+    } -ArgumentList @($InstallRoot)
     if (-not $list) { Write-Warn "No hay copias anteriores del panel."; return }
     $list = @($list)
     if ($Latest) {
@@ -874,7 +887,7 @@ function Invoke-Rollback($Conn, [switch]$Latest) {
         if (-not (Confirm-Action "Se detendra el panel y se restaurara $chosen. Continuar?")) { return }
     }
 
-    Invoke-OnTarget $Conn {
+    Invoke-OnTarget -Conn $Conn -Script {
         param($root, $svcName, $file, $withData)
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zipPath = Join-Path $root "deploy\backups\$file"
@@ -896,11 +909,14 @@ function Invoke-Rollback($Conn, [switch]$Latest) {
             Start-Service -Name $svcName -ErrorAction SilentlyContinue
             "Servicio: $((Get-Service -Name $svcName).Status)"
         }
-    } @($InstallRoot, $ServiceName, $chosen, $restoreData) | ForEach-Object { Write-OK $_ }
+    } -ArgumentList @($InstallRoot, $ServiceName, $chosen, $restoreData) | ForEach-Object { Write-OK $_ }
     Write-Warn "Si la version restaurada usa otras dependencias, ejecuta la opcion 1 desde esa version del codigo."
 }
 
 # ---------------------------------------------------------------- main --
+
+# Dot-sourced (e.g. by Pester tests): define the functions above, run nothing.
+if ($MyInvocation.InvocationName -eq '.') { return }
 
 Invoke-SelfElevate $PSBoundParameters
 Unblock-Project
@@ -937,7 +953,7 @@ try {
                 "5" { Invoke-StartGame $conn }
                 "6" { $null = Show-State $conn }
                 "7" { Invoke-Restart $conn }
-                "8" { Show-Logs $conn }
+                "8" { Show-Log $conn }
                 "9" { Invoke-Rollback $conn }
                 { $_ -in "r", "R" } { Invoke-EnableRemote $conn }
                 "0" { return }

@@ -1,0 +1,94 @@
+# Continuous integration (design D9). Every job runs on Windows: the product only runs there.
+# Actions are pinned by commit SHA (the comment names the release).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14.10"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  python:
+    name: python
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the locked development dependencies (hash-checked, wheels only)
+        run: "python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt"
+
+      - name: Lock files are up to date with requirements*.in
+        run: |
+          python -m uv pip compile requirements.in --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes -o requirements.txt -q
+          python -m uv pip compile requirements-dev.in --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes -o requirements-dev.txt -q
+          git diff --exit-code -- requirements.txt requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { throw "requirements*.txt are out of date: regenerate them as described in docs/dependencies.md" }
+
+      - name: No known vulnerabilities in either lock
+        run: python -m pip_audit -r requirements.txt -r requirements-dev.txt --require-hashes --disable-pip --progress-spinner off
+
+      - name: Tests (unit, API, CLI and integration) with the coverage minimum
+        run: python -m pytest --cov
+
+  powershell:
+    name: powershell
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell # Windows PowerShell 5.1, the version the scripts must run on
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Pester and PSScriptAnalyzer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 5.9.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          "PowerShell $($PSVersionTable.PSVersion)"
+
+      - name: Pester (also runs PSScriptAnalyzer and the ASCII check)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\ps\Invoke-Tests.ps1
+
+  specs:
+    name: specs
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      OPENSPEC_TELEMETRY: "0"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install the pinned OpenSpec CLI
+        run: npm install --global --ignore-scripts "@fission-ai/openspec@2.2.0"
+
+      - name: Validate every spec and change
+        run: openspec validate --all --strict

@@ -6,12 +6,20 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .coverage
+coverage.xml
 htmlcov/
+.ruff_cache/
 
 # Local data (dev runs)
 data/
 *.db
+*.db-wal
+*.db-shm
 *.log
+
+# Local secrets and the prerequisites download cache
+.env
+/cache/
 
 # Heavy third-party binaries: downloaded by the installer from their official
 # sources and cached on the server, never committed.
