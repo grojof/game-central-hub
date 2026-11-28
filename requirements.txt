@@ -1,5 +1,4 @@
-# Versiones estables y compatibles
-# bcrypt reemplaza passlib; APScheduler 3.11.2 esta instalado pero sin uso
+# Versiones estables y compatibles. bcrypt reemplaza passlib.
 # winloop es opcional; run.py lo usa si existe, pero no bloquea produccion.
 fastapi==0.136.1
 uvicorn[standard]==0.46.0
@@ -8,6 +7,14 @@ aiosqlite==0.22.1
 bcrypt==5.0.0
 itsdangerous==2.2.0
 psutil==7.2.2
-apscheduler==3.11.2
-python-multipart==0.0.26
+python-multipart==0.0.34
 pyyaml==6.0.3
+
+# Dependencias transitivas fijadas por seguridad (sin vulnerabilidades conocidas en OSV a 2026-11-28).
+# fastapi solo exige starlette>=0.46.0, asi que sin fijarla cada instalacion obtenia una version
+# distinta; 1.0.0 tenia, entre otras, GHSA-wqp7-x3pw-xc5r (robo NTLM via StaticFiles en Windows)
+# y GHSA-86qp-5c8j-p5mr (cabecera Host altera request.url.path, usado por AuthMiddleware).
+# Se sustituira por un requirements.lock con hashes en el cambio adopt-openspec-and-tests.
+starlette==1.10.0
+anyio==4.16.0
+idna==3.20
