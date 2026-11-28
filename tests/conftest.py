@@ -140,7 +140,7 @@ def guard_real_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py",
-                 "core", "routers", "drivers", "templates", "static")
+                 "core", "routers", "drivers", "templates", "static", "migrations")
 
 
 @pytest.fixture(scope="session")

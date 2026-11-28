@@ -40,7 +40,11 @@ async def lifespan(app: FastAPI):
     init_auth(cfg["app"]["secret_key"], cfg["app"].get("session_expire_hours", 24))
 
     db_path = Path(cfg["paths"]["data"]) / "hub.db"
-    await database.init_db(str(db_path))
+    try:
+        await database.init_db(str(db_path))
+    except database.DatabaseError as exc:
+        logger.error("%s", exc)
+        raise
 
     existing = await database.get_user_by_username(cfg["app"]["default_admin_username"])
     if not existing:

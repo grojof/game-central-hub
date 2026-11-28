@@ -68,7 +68,16 @@ new `secret_key` in **Configuración** (settings) and restart the service.
 ## Update
 
 Copy the new version of the project and run `setup-server.ps1` again. It keeps
-`config.yaml`, `data\`, `gameservers\` and `steamcmd\`, and reuses `.venv` when it is still Python 3.14. From your PC it is more convenient
+`config.yaml`, `data\`, `gameservers\` and `steamcmd\`, and reuses `.venv` when it is still Python 3.14.
+
+The database (`data\hub.db`) upgrades itself the first time the new version starts (the service
+or any `manage.py` command). Before changing it the panel copies it to
+`data\hub.db.<revision>.bak`; users, servers and backups are kept. If an upgrade step fails, the
+database stays as it was and the service stops with a message in
+`logs\gamehub_service.err.log` saying so; the previous version of the panel still works with it.
+If you roll back to an older panel after an upgrade and it says the database is from a newer
+version, either update the panel again or put the `.bak` copy back as `hub.db` (with the service
+stopped). From your PC it is more convenient
 with `deploy.bat`, which also saves a copy of the previous version so you can roll back
 ([deploy.md](deploy.md)).
 

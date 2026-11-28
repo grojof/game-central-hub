@@ -299,7 +299,7 @@ def main() -> int:
     try:
         asyncio.run(handlers[args.command](args, load_config()))
         return 0
-    except panel_config.ConfigError as e:
+    except (panel_config.ConfigError, database.DatabaseError) as e:
         out(f"ERROR: {e}")
         return 2
     except CliError as e:

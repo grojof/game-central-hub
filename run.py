@@ -6,9 +6,11 @@ Host and port default to the `app` section of the configuration resolved by core
 
 import argparse
 import sys
+from pathlib import Path
 
 import uvicorn
 
+import database
 from core.config import ConfigError, load_config, resolve_config_path
 
 
@@ -24,7 +26,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     try:
         args = parse_args(argv)
-    except ConfigError as exc:
+        # Upgrade (or refuse) the database before serving, so the service stops with a clear
+        # message and exit code 2 instead of uvicorn's generic startup failure.
+        data_dir = load_config(resolve_config_path())["paths"]["data"]
+        database.migrate(Path(data_dir) / "hub.db")
+    except (ConfigError, database.DatabaseError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
