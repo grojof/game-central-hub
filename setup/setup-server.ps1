@@ -414,7 +414,8 @@ function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
         return
     }
 
-    $shared = Get-RuntimeExclusion
+    # The list travels with the source being installed (setup\ is in every package).
+    $shared = Get-RuntimeExclusion -Path (Join-Path $SourceRoot "setup\runtime-exclude.txt")
     $exclusions = $shared + $script:InstallerOnlyExclusions
     if (-not (Test-Path -LiteralPath $TargetDir)) {
         New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null

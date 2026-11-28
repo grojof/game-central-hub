@@ -131,10 +131,12 @@ once reached the real `winget` and tried to install Python on the development ma
 rolled back; nothing changed).
 
 ### D8. Shared exclusion list
-`setup/runtime-exclude.txt`: one name per line (folder or file, matched at any depth), `#`
-comments. Both `Copy-ProjectItem` (installer) and `New-DeployPackage` (deploy tool) read it. The
-installer adds in code only `setup` and `DEPLOYED_VERSION.txt`; the deploy tool only `config.yaml`
-on updates. A Pester test builds both outputs from the same temporary tree and compares them. On an
+`setup/runtime-exclude.txt`: one name per line (folder or file, matched at any depth, `*`/`?`
+wildcards), `#` comments. Both `Copy-Application` (installer) and `New-DeployPackage` (deploy tool)
+read it from the tree they install or package (`<source>\setup\runtime-exclude.txt`, which in
+production is the same file the running script sits next to). The installer adds in code only
+`setup` and `DEPLOYED_VERSION.txt`; the deploy tool only `config.yaml` on updates, `setup\redist`
+unless asked to send it, and `*.zip`. A Pester test builds both outputs from the same temporary tree and compares them. On an
 update the installer also removes top-level entries of the application folder that the list names
 (leftovers of earlier installers, such as `openspec/` or `analysis/`), never `.venv`, `config.yaml`
 or `DEPLOYED_VERSION.txt`.

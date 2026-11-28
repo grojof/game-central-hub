@@ -307,6 +307,7 @@ Describe 'Copy-Application' {
             New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
             Set-Content -LiteralPath $path -Value $files[$rel]
         }
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'setup\runtime-exclude.txt') -Destination (Join-Path $src 'setup\runtime-exclude.txt')
         $script:ConfigPreserved = $false
     }
 

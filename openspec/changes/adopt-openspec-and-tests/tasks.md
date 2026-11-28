@@ -46,8 +46,8 @@
 
 ## 6. Deploy tool (`deploy-tool`)
 
-- [ ] 6.1 Write the failing Pester tests for the package contents (scenarios "Package contents" and "Update without configuration") and for the shared exclusions with the installer ("New exclusion"), building the package and the installation from the same temporary tree; verify they fail.
-- [ ] 6.2 Make `New-DeployPackage` read `setup/runtime-exclude.txt` (D8); verify the tests from 6.1 pass and that the `hub-core` skill describes the shared list.
+- [x] 6.1 Write the failing Pester tests for the package contents (scenarios "Package contents" and "Update without configuration") and for the shared exclusions with the installer ("New exclusion"), building the package and the installation from the same temporary tree; verify they fail.
+- [x] 6.2 Make `New-DeployPackage` read `setup/runtime-exclude.txt` (D8); verify the tests from 6.1 pass and that the `hub-core` skill describes the shared list.
 
 ## 7. Continuous integration
 

@@ -443,11 +443,20 @@ function Get-LocalVersion {
     return $stamp
 }
 
-function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$Version) {
-    $skipDirs = @(".git", ".venv", "venv", ".vscode", ".claude", "__pycache__", ".pytest_cache",
-                  ".mypy_cache", "node_modules", "docs", "skills", "tools")
-    $skipFiles = @(".mcp.json", "deploy.bat")
-    $zipPath = Join-Path $env:TEMP "gamehub_deploy_$PID.zip"
+function Read-RuntimeExclusion([string]$Path) {
+    # Same list and format the installer reads (setup\runtime-exclude.txt, design D8).
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "Falta $Path (lista de lo que no se envia al servidor). Descarga el proyecto completo."
+    }
+    return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
+}
+
+function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$Version, [string]$OutputDir = $env:TEMP) {
+    # The installer needs setup\, so unlike the installation the package keeps it; everything the
+    # shared list names stays out of both.
+    $exclusions = Read-RuntimeExclusion (Join-Path $ProjectRoot "setup\runtime-exclude.txt")
+    $isExcluded = { param($name) foreach ($pattern in $exclusions) { if ($name -like $pattern) { return $true } }; return $false }
+    $zipPath = Join-Path $OutputDir "gamehub_deploy_$PID.zip"
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
     $rootLen = $ProjectRoot.TrimEnd('\').Length + 1
@@ -460,14 +469,13 @@ function New-DeployPackage([bool]$IncludeRedist, [bool]$IncludeConfig, [string]$
             $dir = $stack.Pop()
             foreach ($item in Get-ChildItem -LiteralPath $dir.FullName -Force) {
                 $rel = $item.FullName.Substring($rootLen)
+                if (& $isExcluded $item.Name) { continue }
                 if ($item.PSIsContainer) {
-                    if ($skipDirs -contains $item.Name) { continue }
                     if (-not $IncludeRedist -and $rel -ieq "setup\redist") { continue }
                     $stack.Push($item)
                     continue
                 }
-                if ($skipFiles -contains $item.Name) { continue }
-                if ($item.Extension -ieq ".zip" -or $item.Extension -ieq ".pyc") { continue }
+                if ($item.Extension -ieq ".zip") { continue }
                 if (-not $IncludeConfig -and $rel -ieq "config.yaml") { continue }
                 [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                     $zip, $item.FullName, ($rel -replace '\\', '/'), [System.IO.Compression.CompressionLevel]::Optimal)
