@@ -1,0 +1,97 @@
+# End-to-end check of setup\setup-server.ps1 on a real Windows machine (design D9, task 7.3).
+# It installs the panel as a real Windows service, so run it ONLY on a disposable machine: the CI
+# runner (installer-e2e job) or a test VM, as Administrator. Never on a production server.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\Test-InstallerE2E.ps1 -Root C:\gamehub-e2e
+#
+# Steps: fresh install -> panel answers /login, venv is Python 3.14, no development files ->
+# change secret_key and add a leftover folder -> second run (update) -> secret_key kept, leftover
+# removed, panel answers again. Remove-InstallerE2E cleans up the service and firewall rule.
+
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+    Justification = 'The parameters are read by the functions below; the rule only checks the declaring scope')]
+param(
+    [Parameter(Mandatory = $true)][string]$Root,
+    [string]$ServiceName = "gamehub_e2e",
+    [int]$Port = 9191,
+    [switch]$CleanupOnly
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$setup = Join-Path $repoRoot "setup\setup-server.ps1"
+$app = Join-Path $Root "app"
+$venvPython = Join-Path $app ".venv\Scripts\python.exe"
+$configPath = Join-Path $app "config.yaml"
+
+function Write-Check([string]$Message) { Write-Host "[e2e] $Message" -ForegroundColor Cyan }
+
+function Assert-True([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw "E2E check failed: $Message" }
+    Write-Host "[ok] $Message" -ForegroundColor Green
+}
+
+function Invoke-Installer {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $Root -AppDir $app `
+        -ServiceName $ServiceName -StartPort $Port `
+        -SkipServerCoreAppCompatInstall -SkipMediaFoundationInstall -SkipDirectXInstall
+    if ($LASTEXITCODE -ne 0) { throw "setup-server.ps1 exited with code $LASTEXITCODE" }
+}
+
+function Wait-Login([int]$TimeoutSeconds = 90) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $lastError = ""
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -TimeoutSec 5
+            if ($response.StatusCode -eq 200) { return }
+        } catch { $lastError = $_.Exception.Message }
+        Start-Sleep -Seconds 2
+    }
+    $log = Join-Path $Root "logs\$ServiceName.err.log"
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 | Write-Host }
+    throw "The panel did not answer http://127.0.0.1:$Port/login within $TimeoutSeconds s: $lastError"
+}
+
+function Get-SecretKey {
+    $value = & $venvPython -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))['app']['secret_key'])" $configPath
+    if ($LASTEXITCODE -ne 0) { throw "could not read $configPath" }
+    return "$value".Trim()
+}
+
+function Remove-InstallerE2E {
+    $wrapper = Join-Path $Root "tools\$ServiceName.exe"
+    if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
+        if (Test-Path -LiteralPath $wrapper) {
+            & $wrapper stop 2>$null | Out-Null
+            & $wrapper uninstall 2>$null | Out-Null
+        }
+    }
+    Get-NetFirewallRule -DisplayName "Game Central Hub ($ServiceName)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    Write-Check "cleaned up service $ServiceName and its firewall rule"
+}
+
+if ($CleanupOnly) { Remove-InstallerE2E; return }
+
+Write-Check "1/2 fresh installation into $Root"
+Invoke-Installer
+Wait-Login
+Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "service $ServiceName is running"
+$minor = (& $venvPython -c "import sys; print('%d.%d' % sys.version_info[:2])").Trim()
+Assert-True ($minor -eq "3.14") "the venv runs Python 3.14 (got $minor)"
+& $venvPython -m pip check | Write-Host
+Assert-True ($LASTEXITCODE -eq 0) "pip check reports no broken requirements"
+foreach ($name in "tests", "openspec", "analysis", "docs", "tools", "setup", ".github", "pyproject.toml") {
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $app $name))) "$name was not installed"
+}
+
+Write-Check "2/2 update keeps config.yaml and removes development leftovers"
+& $venvPython -c "import sys, yaml; p = sys.argv[1]; d = yaml.safe_load(open(p, encoding='utf-8')); d['app']['secret_key'] = 'e2e-installed-secret'; yaml.safe_dump(d, open(p, 'w', encoding='utf-8'), sort_keys=False)" $configPath
+if ($LASTEXITCODE -ne 0) { throw "could not edit $configPath" }
+New-Item -ItemType Directory -Force -Path (Join-Path $app "openspec") | Out-Null
+Set-Content -LiteralPath (Join-Path $app "openspec\left-over.md") -Value "from an older installer"
+Invoke-Installer
+Wait-Login
+Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the update kept the installed secret_key"
+Assert-True (-not (Test-Path -LiteralPath (Join-Path $app "openspec"))) "the update removed the openspec leftover"
+Write-Check "installer end-to-end check passed"

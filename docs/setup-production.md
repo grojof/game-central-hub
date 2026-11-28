@@ -85,7 +85,7 @@ with `deploy.bat`, which also saves a copy of the previous version so you can ro
 | `-ServerCoreAppCompatSource "D:\..."` / ISO | Offline source for the App Compatibility FOD |
 | `-MediaFoundationSource "D:\..."` | Offline source for Media Foundation |
 | `-SkipPythonInstall` | Don't install Python: if no Python 3.14 is present the installer stops before touching the application |
-| `-SkipVcRuntimeInstall`, `-SkipServerCoreAppCompatInstall`, `-SkipMediaFoundationInstall` | Don't install that prerequisite |
+| `-SkipVcRuntimeInstall`, `-SkipServerCoreAppCompatInstall`, `-SkipMediaFoundationInstall`, `-SkipDirectXInstall` | Don't install that prerequisite (Unreal Engine games may then fail to start) |
 | `-SkipServiceStart` | Leave everything ready without starting the service |
 
 ## Paths

@@ -116,6 +116,18 @@ Describe 'Install-PythonIfNeeded' {
     }
 }
 
+Describe 'Install-DirectXIfNeeded' {
+    It 'does nothing with -SkipDirectXInstall even when DLLs are missing' {
+        Mock Write-Host { }
+        Mock Test-Path { $false } -ParameterFilter { "$Path" -like '*System32*' }
+        Mock Invoke-Download { }
+        $SkipDirectXInstall = $true
+        Install-DirectXIfNeeded
+        Should -Invoke Invoke-Download -Times 0 -Exactly
+        Should -Invoke Start-Process -Times 0 -Exactly
+    }
+}
+
 Describe 'Initialize-AppVenv' {
     BeforeEach {
         Mock Write-Host { }

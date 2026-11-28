@@ -17,6 +17,7 @@ param(
     [switch]$SkipVcRuntimeInstall,
     [switch]$SkipServerCoreAppCompatInstall,
     [switch]$SkipMediaFoundationInstall,
+    [switch]$SkipDirectXInstall,
     [switch]$SkipServiceStart
 )
 
@@ -288,6 +289,11 @@ function Install-DirectXIfNeeded {
     }
 
     Write-Warn "Faltan DLLs de DirectX: $($missingDlls -join ', ')"
+
+    if ($SkipDirectXInstall) {
+        Write-Warn "Se indico -SkipDirectXInstall: no se instala. Los juegos con Unreal Engine pueden no arrancar."
+        return
+    }
 
     # Preferir paquete offline completo (directx_Jun2010_redist.exe) sobre el web installer
     $offlineInstaller = Join-Path $PSScriptRoot "redist\directx_Jun2010_redist.exe"

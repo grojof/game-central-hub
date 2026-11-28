@@ -21,7 +21,7 @@ def _load(path: Path) -> dict:
 
 
 def test_there_is_a_ci_workflow():
-    assert [p.name for p in WORKFLOWS] == ["ci.yml"]
+    assert [p.name for p in WORKFLOWS] == ["ci.yml", "installer-e2e.yml"]
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
@@ -52,7 +52,7 @@ def test_every_action_is_pinned_by_commit_sha(path):
 
 
 def test_ci_has_the_required_jobs():
-    jobs = _load(WORKFLOWS[0])["jobs"]
+    jobs = _load(WORKFLOWS[0].parent / "ci.yml")["jobs"]
     assert {"python", "powershell", "specs"} <= set(jobs)
     for name in ("python", "powershell", "specs"):
         assert jobs[name].get("name") == name, "the job name is the required status check name"

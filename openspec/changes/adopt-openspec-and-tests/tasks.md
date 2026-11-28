@@ -51,7 +51,7 @@
 
 ## 7. Continuous integration
 
-- [ ] 7.1 Create `.github/workflows/ci.yml` with the `python`, `powershell` and `specs` jobs, all on `windows-latest` (D9): actions pinned by SHA, `permissions: contents: read`, `concurrency` with cancellation; verify on this change's PR that the three jobs pass.
+- [x] 7.1 Create `.github/workflows/ci.yml` with the `python`, `powershell` and `specs` jobs, all on `windows-latest` (D9): actions pinned by SHA, `permissions: contents: read`, `concurrency` with cancellation; verify on this change's PR that the three jobs pass.
 - [ ] 7.2 Add the lock freshness check and `pip-audit` on both locks; verify on a throwaway branch that an edited `requirements.in` without regenerating, and a deliberately failing test, turn CI red; delete that branch.
 - [ ] 7.3 Add the `installer-e2e` job (Windows, path-filtered to `setup/**` and the locks) described in D9; verify it passes on the PR.
 - [ ] 7.4 Add `python`, `powershell` and `specs` as required status checks to the `main` ruleset; verify with the ruleset API that they are listed and that a PR with a failing check cannot be merged.
