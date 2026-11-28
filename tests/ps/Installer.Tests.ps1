@@ -94,6 +94,13 @@ Describe 'Install-PythonIfNeeded' {
             $FilePath -like '*python-3.14.10-amd64.exe' -and "$ArgumentList" -like '*InstallAllUsers=1*' }
     }
 
+    It 'refuses an installer version of another minor before downloading anything' {
+        Mock Get-PythonExe { $null }
+        $PythonInstallerVersion = '3.13.5'
+        { Install-PythonIfNeeded } | Should -Throw '*3.13.5*3.14*'
+        Should -Invoke Invoke-Download -Times 0 -Exactly
+    }
+
     It 'fails naming the exit code when the Python installer fails' {
         Mock Get-PythonExe { $null }
         Mock Start-Process { [pscustomobject]@{ ExitCode = 1603 } }

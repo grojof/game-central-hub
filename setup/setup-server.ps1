@@ -8,7 +8,6 @@ param(
     [string]$InstallRoot = "C:\gamehub",
     [string]$AppDir = "C:\gamehub\app",
     [string]$ServiceName = "gamehub_service",
-    [string]$PythonVersion = "3.14",
     [string]$PythonInstallerVersion = "3.14.10",
     [string]$PythonInstallerUrl = "",
     [string]$ServerCoreAppCompatSource = "",
@@ -22,6 +21,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# The only supported Python minor version (spec panel-installer); not a parameter on purpose.
+$PythonVersion = "3.14"
 $script:ConfigPreserved = $false
 
 function Write-Step([string]$Message) { Write-Host "`n[*] $Message" -ForegroundColor Cyan }
@@ -80,6 +81,11 @@ function Install-PythonIfNeeded {
         throw ("Falta Python $PythonVersion y se indico -SkipPythonInstall, asi que no se instala ni se toca la aplicacion. " +
             "Instala Python $PythonInstallerVersion (64 bits, para todos los usuarios) desde " +
             "https://www.python.org/downloads/windows/ o vuelve a ejecutar el instalador sin -SkipPythonInstall.")
+    }
+
+    if ($PythonInstallerVersion -notlike "$PythonVersion.*") {
+        throw ("-PythonInstallerVersion $PythonInstallerVersion no es Python ${PythonVersion}: el panel solo funciona con " +
+            "Python $PythonVersion. Usa una version $PythonVersion.x (por defecto 3.14.10).")
     }
 
     # Always the pinned version from python.org: winget installs whatever 3.14.x is newest and is

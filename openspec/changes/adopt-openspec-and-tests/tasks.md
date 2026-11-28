@@ -42,7 +42,7 @@
 - [x] 5.5 Write the failing tests for runtime-only copying and configuration preservation (scenarios "Development folders excluded", "Update with existing configuration", "Fresh installation") on a temporary tree; verify they fail.
 - [x] 5.6 Create `setup/runtime-exclude.txt` and make `Copy-ProjectItem` read it (D8); verify the tests from 5.5 pass.
 - [x] 5.7 An `integration`-marked test that creates a real venv with Python 3.14 and installs `requirements.txt` with `--require-hashes --only-binary=:all:`, and that fails naming the package with a copy of the lock whose hashes for one package are altered (pip accepts any listed hash) and with a file without hashes (scenarios "Intact locked set", "Hash mismatch" and "Dependency file without hashes"); verify it passes on Windows.
-- [ ] 5.8 Update `docs/setup-production.md` (Python 3.14.10, venv recreation, verified installation) and `docs/dependencies.md` (edit `.in`, regenerate with `uv`, `pip-audit`); verify `docs-check` passes.
+- [x] 5.8 Update `docs/setup-production.md` (Python 3.14.10, venv recreation, verified installation) and `docs/dependencies.md` (edit `.in`, regenerate with `uv`, `pip-audit`); verify `docs-check` passes.
 
 ## 6. Deploy tool (`deploy-tool`)
 
