@@ -27,8 +27,8 @@
 
 ## 5. Verified SteamCMD install
 
-- [ ] 5.1 Write failing unit tests for output parsing against the fixtures of 1.1: success (installed / already up to date), failure reason, content-log phase lines filtered by app id; the KeyValues manifest reader (`StateFlags`, `BytesToStage`); and progress = bytes on disk / `BytesToStage` capped at 99 %; verify they fail.
-- [ ] 5.2 Implement the parser and manifest reader in `core/steamcmd_job.py` with every pattern tied to a fixture (D5.4, D5.5); verify the tests from 5.1 pass.
+- [x] 5.1 Write failing unit tests for output parsing against the fixtures of 1.1: success (installed / already up to date), failure reason, content-log phase lines filtered by app id; the KeyValues manifest reader (`StateFlags`, `BytesToStage`); and progress = bytes on disk / `BytesToStage` capped at 99 %; verify they fail.
+- [x] 5.2 Implement the parser and manifest reader in `core/steamcmd_job.py` with every pattern tied to a fixture (D5.4, D5.5); verify the tests from 5.1 pass.
 - [ ] 5.3 Write failing job-level tests with the fake SteamCMD: "SteamCMD exits with 0 without downloading", "Complete install", "Executable missing after a reported success", "Server already up to date", "Fresh SteamCMD updates itself" (self-update runs before the download), "Update does not validate", "Repair validates", "Progress is visible while downloading"; verify they fail.
 - [ ] 5.4 Implement the job sequence: self-update, download command with `validate` only when needed, `stdin` closed, verification of success line + manifest + executable (D5.1-D5.5), and the same manifest + executable check as the `installed` input of `runtime.initial_state` (so an existing installation starts as stopped after the upgrade); verify the tests from 5.3 pass.
 - [ ] 5.5 Write failing tests for classification and retries: "Game needs a Steam account" (permanent, one run, message), "Unrecognised failure" (generic message, last lines), "Session cut off once" (retried and succeeds, retry in the log), "Permanent failure is not retried", "Retries exhausted"; implement the table and back-off (D5.6); verify the tests pass.
