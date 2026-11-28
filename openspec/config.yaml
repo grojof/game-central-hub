@@ -1,0 +1,80 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Product: Game Central Hub, a web panel (FastAPI + Jinja2 + HTMX) to install, run, configure and
+  back up Steam dedicated game servers (SteamCMD) on ONE Windows Server box, including Server Core
+  (no desktop). Users are non-technical: every state, action and error must be explained in plain
+  Spanish with what to do next.
+
+  Runtime and layout:
+  - Python 3.14 in production, running as the Windows service gamehub_service (WinSW, LocalSystem).
+    SQLite via aiosqlite. Settings in config.yaml. App in C:\gamehub\app, data in C:\gamehub\data,
+    games in C:\gamehub\gameservers.
+  - drivers/: one file per game (GameDriver contract in drivers/base.py).
+  - setup/setup-server.ps1 installs/updates on the server; setup/deploy.ps1 (+ deploy.bat) drives it
+    locally or over WinRM and calls manage.py (admin CLI that reuses the panel's modules).
+  - PowerShell scripts MUST run on Windows PowerShell 5.1 and stay ASCII-only.
+  - User docs live in docs/ (eunomai living docs, frontmatter, docs-check). Normative behaviour lives
+    in openspec/specs. Design rationale lives in each change's design.md.
+  - Baseline analysis and plan: analysis/2026-11-28-rediseno.md.
+
+  Decisions already taken (analysis section 5):
+  - Game processes survive a panel restart; the panel re-attaches to them.
+  - Keep LocalSystem for now; a dedicated service account is a later change.
+  - Anonymous SteamCMD only in v1; login-required apps get a clear message.
+  - Backups may include paths outside the install folder via declared anchors (e.g. LOCALAPPDATA).
+  - User-provided game profiles are declarative only; Python hooks only for profiles shipped in the repo.
+  - Console is read-only (SSE) in v1.
+  - Single admin user, forced password change on first login; panel is LAN/VPN only, with login
+    rate limiting.
+  - UE5 on Server Core: verify dsound.dll on a clean VM; never redistribute OS DLLs.
+  - Migrate to htmx 2.x.
+  - No baseline specs of current behaviour: each change writes the target requirements.
+  - Stay on Python; ship the embeddable Python distribution to remove the system Python install.
+  - License MIT. Never commit or release third-party binaries (VC++/DirectX installers, SteamCMD,
+    OS DLLs, tool executables); they are downloaded from official sources at install time and cached.
+  - No public release until the redesign is complete. Final distribution: the server installs or
+    updates itself by downloading a GitHub release (source + checksums) or cloning the repo; the
+    deploy tool remains for remote management. While the repo is private this needs a read-only token.
+
+rules:
+  proposal:
+    - State explicitly what is out of scope.
+    - Name every affected capability and link the relevant section of analysis/2026-11-28-rediseno.md.
+    - Describe user-visible impact for a non-technical operator.
+  specs:
+    - Every requirement has at least one scenario with explicit WHEN and THEN steps.
+    - Scenarios must be verifiable by an automated test; if one cannot be, say how it is verified.
+    - Cover failure paths (bad input, missing files, interrupted SteamCMD, concurrent actions,
+      expired session) as scenarios, not only the happy path.
+    - Specify user-facing messages by meaning and required content (what happened + what to do),
+      not by literal wording.
+  design:
+    - List the alternatives considered and why they were rejected.
+    - Describe the impact on Windows Server Core, PowerShell 5.1 and existing installations
+      (migration and rollback).
+    - Include a security section (inputs, paths, processes running as LocalSystem, secrets).
+  tasks:
+    - "Tests come first - for every behaviour, a task to write the failing test precedes the task
+      that implements it."
+    - Every task names the spec scenario(s) it covers.
+    - Include tasks for docs (docs/ + docs-check), CHANGELOG and AGENTS.md when they are affected.
+    - Keep tasks small (two hours or less).
+
+operations:
+  apply:
+    guidance:
+      - Write the failing test first, see it fail for the right reason, then implement.
+      - Tests are isolated and deterministic - temporary config, database and folders per test;
+        never read or write the repository config.yaml; no network; no fixed sleeps (wait for a
+        condition with a timeout); external tools such as SteamCMD are faked with recorded real output.
+      - Assert behaviour and user-visible results, not implementation details.
+      - Before marking a task done, run the whole test suite, PSScriptAnalyzer on changed scripts
+        and pip-audit; all must pass.
+  archive:
+    guidance:
+      - Archive only when openspec validate --strict, the full test suite, CI and docs-check pass.
