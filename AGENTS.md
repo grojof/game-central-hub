@@ -34,6 +34,28 @@ ship an MCP configuration.
 2. Implement from the answer, not from memory.
 3. If the answer is not enough, retry with `researchMode: true`.
 
+## Spec-driven workflow and quality bar
+
+Every change goes through OpenSpec ([openspec/](openspec/)): **propose → specs → design → tasks →
+apply → archive**. The project context and the per-artifact rules live in
+[openspec/config.yaml](openspec/config.yaml); the baseline analysis and the plan of changes are in
+[analysis/2026-11-28-redesign.md](analysis/2026-11-28-redesign.md). Normative behaviour lives in
+`openspec/specs/`; design rationale stays in each change's `design.md`.
+
+- **Tests first.** For every behaviour, write the failing test, see it fail for the right reason,
+  then implement. Characterization tests pin down existing behaviour before it is changed.
+- **Isolated, deterministic tests.** Temporary config, database and folders per test; never the
+  repository `config.yaml` or `C:\gamehub` (the suite enforces this); no network; no fixed sleeps
+  (`tests/helpers.py` `wait_until`); external tools faked with recorded real output.
+- **A task is done** when the whole pytest suite passes (warnings are errors, coverage ratchet
+  in `pyproject.toml`), the Pester suite passes (`tests\ps\Invoke-Tests.ps1`, which includes
+  PSScriptAnalyzer and the ASCII check), `pip-audit` reports nothing on both locks, and docs touched
+  by the change pass `docs-check`. How to run each one: [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
+- **A change is archived** only when `openspec validate --all --strict`, the full suites, CI and
+  `docs-check` pass, and its user-visible effects are in [CHANGELOG.md](CHANGELOG.md).
+- **Dependencies** are edited in `requirements*.in` and locked with hashes; never edit the
+  generated `requirements*.txt` by hand ([docs/dependencies.md](docs/dependencies.md)).
+
 ## Repository rules
 
 - Never commit or release third-party binaries (Visual C++/DirectX installers, SteamCMD, system

@@ -31,7 +31,7 @@
 - [x] 4.1 Add the dot-sourcing guard to `setup/deploy.ps1` and `setup/setup-server.ps1` (D5) with a Pester test that loads them and fails if the main program runs; verify the test passes and that running `deploy.bat` still shows the menu.
 - [x] 4.2 Create `PSScriptAnalyzerSettings.psd1` (5.1 compatibility, justified exclusion of `PSAvoidUsingWriteHost`) and a Pester test "every `.ps1`/`.bat` is ASCII"; fix the findings; verify `Invoke-ScriptAnalyzer -Recurse -Settings` reports nothing and Pester passes on Windows PowerShell 5.1.
 - [x] 4.3 Pester characterization tests for `deploy.ps1`: `Join-RemotePath`, `Get-UserCandidate`, `Invoke-OnTarget` local and remote (with `Mock Invoke-Command`), `Invoke-Manage` (line/exit-code split), `Get-GameServer` and `Confirm-Action`; verify they pass.
-- [ ] 4.4 Document in `docs/setup-dev-windows.md` how to install Pester 5.9.1 and PSScriptAnalyzer 1.25.0 and run the tests; verify the documented commands work as written and `docs-check` passes.
+- [x] 4.4 Document in `docs/setup-dev-windows.md` how to install Pester 5.9.1 and PSScriptAnalyzer 1.25.0 and run the tests; verify the documented commands work as written and `docs-check` passes.
 
 ## 5. Installer (`panel-installer`)
 
@@ -58,8 +58,8 @@
 
 ## 8. Repository governance
 
-- [ ] 8.1 Add the "Spec-driven workflow and quality bar" section to `AGENTS.md` (D10); verify `docs-check` passes and the links to `openspec/` and `analysis/` work.
-- [ ] 8.2 Create `CHANGELOG.md` (Keep a Changelog) with `Unreleased` entries for PR #2, PR #3 and this change (including the security fixes absorbed from change 0); verify it links to the PRs.
+- [x] 8.1 Add the "Spec-driven workflow and quality bar" section to `AGENTS.md` (D10) and a `CONTRIBUTING.md` that points to it (docs-check requires the community-health file); verify `docs-check` passes and the links to `openspec/` and `analysis/` work.
+- [x] 8.2 Create `CHANGELOG.md` (Keep a Changelog) with `Unreleased` entries for PR #2, PR #3 and this change (including the security fixes absorbed from change 0); verify it links to the PRs.
 - [ ] 8.3 Complete `.gitignore` (`.coverage`, `htmlcov/`, `coverage.xml`, `cache/`, `*.db-wal`, `*.db-shm`, `.env`) and `.gitattributes` (`*.psm1`/`*.psd1` CRLF, minified files as `linguist-vendored -diff`, `tailwind.css` as generated); verify `git status` is clean after running the suite and `git check-attr` on one file of each type.
 
 ## 9. Integration check
