@@ -1,0 +1,57 @@
+# What is NOT needed to run the panel: never installed on the server and never sent in a deploy
+# package. Shared by setup-server.ps1 (Copy-Application) and deploy.ps1 (New-DeployPackage).
+#
+# One name per line, matched against folder and file names at any depth; * and ? wildcards work.
+# Lines starting with # are comments. The installer adds "setup" and "DEPLOYED_VERSION.txt" in code
+# (the package must carry setup\); the deploy tool adds "config.yaml" on updates.
+# LICENSE and THIRD_PARTY_NOTICES.md are kept on purpose: they must travel with the code.
+
+# Version control, editors and local environments
+.git
+.github
+.vscode
+.idea
+.venv
+venv
+
+# Caches and build output
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+coverage.xml
+htmlcov
+node_modules
+
+# Tests, specs, assistant skills, analysis, docs and development tools
+tests
+openspec
+.agents
+.claude
+skills
+analysis
+docs
+tools
+
+# Development and repository files
+.gitignore
+.gitattributes
+.python-version
+.mcp.json
+pyproject.toml
+requirements.in
+requirements-dev.in
+requirements-dev.txt
+PSScriptAnalyzerSettings.psd1
+tailwind.config.js
+install.bat
+start.bat
+deploy.bat
+README.md
+CHANGELOG.md
+CONTRIBUTING.md
+AGENTS.md
+CLAUDE.md
+SECURITY.md

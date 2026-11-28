@@ -9,7 +9,7 @@ param(
     [string]$AppDir = "C:\gamehub\app",
     [string]$ServiceName = "gamehub_service",
     [string]$PythonVersion = "3.14",
-    [string]$PythonInstallerVersion = "3.14.4",
+    [string]$PythonInstallerVersion = "3.14.10",
     [string]$PythonInstallerUrl = "",
     [string]$ServerCoreAppCompatSource = "",
     [string]$MediaFoundationSource = "",
@@ -77,44 +77,25 @@ function Install-PythonIfNeeded {
     }
 
     if ($SkipPythonInstall) {
-        throw "Python $PythonVersion no esta instalado y se indico -SkipPythonInstall."
+        throw ("Falta Python $PythonVersion y se indico -SkipPythonInstall, asi que no se instala ni se toca la aplicacion. " +
+            "Instala Python $PythonInstallerVersion (64 bits, para todos los usuarios) desde " +
+            "https://www.python.org/downloads/windows/ o vuelve a ejecutar el instalador sin -SkipPythonInstall.")
     }
 
-    $winget = Get-Command winget -ErrorAction SilentlyContinue
-    $installedByWinget = $false
-    if ($winget) {
-        $packageId = "Python.Python.$PythonVersion"
-        Write-Warn "Python $PythonVersion no encontrado. Instalando paquete $packageId con winget..."
-        try {
-            & winget install --id $packageId --exact --scope machine --silent --accept-source-agreements --accept-package-agreements
-            if ($LASTEXITCODE -ne 0) {
-                Write-Warn "winget install devolvio codigo $LASTEXITCODE. Intentando winget upgrade..."
-                & winget upgrade --id $packageId --exact --scope machine --silent --accept-source-agreements --accept-package-agreements
-            }
-        } catch {
-            Write-Warn ("winget fallo: " + $_.Exception.Message)
-        }
-        $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
-        $installedByWinget = [bool](Get-PythonExe)
-        if (-not $installedByWinget) {
-            # winget is unreliable in non-interactive / WinRM sessions: fall back.
-            Write-Warn "winget no dejo Python $PythonVersion disponible. Usando el instalador de python.org..."
-        }
+    # Always the pinned version from python.org: winget installs whatever 3.14.x is newest and is
+    # unreliable in non-interactive and WinRM sessions.
+    $url = if ($PythonInstallerUrl) {
+        $PythonInstallerUrl
+    } else {
+        "https://www.python.org/ftp/python/$PythonInstallerVersion/python-$PythonInstallerVersion-amd64.exe"
     }
-    if (-not $installedByWinget) {
-        $url = if ($PythonInstallerUrl) {
-            $PythonInstallerUrl
-        } else {
-            "https://www.python.org/ftp/python/$PythonInstallerVersion/python-$PythonInstallerVersion-amd64.exe"
-        }
-        $installer = Join-Path $env:TEMP "python-$PythonInstallerVersion-amd64.exe"
-        Write-Warn "winget no encontrado. Descargando Python desde python.org..."
-        Invoke-Download -Url $url -Destination $installer
-        Write-Step "Instalando Python $PythonInstallerVersion..."
-        $process = Start-Process -FilePath $installer -ArgumentList "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0" -Wait -PassThru -WindowStyle Hidden
-        if ($process.ExitCode -ne 0) {
-            throw "El instalador de Python termino con codigo $($process.ExitCode)."
-        }
+    $installer = Join-Path $env:TEMP "python-$PythonInstallerVersion-amd64.exe"
+    Write-Warn "Python $PythonVersion no encontrado. Descargando Python $PythonInstallerVersion desde python.org..."
+    Invoke-Download -Url $url -Destination $installer
+    Write-Step "Instalando Python $PythonInstallerVersion..."
+    $process = Start-Process -FilePath $installer -ArgumentList "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0" -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) {
+        throw "El instalador de Python termino con codigo $($process.ExitCode). Revisa su registro en $env:TEMP (Python*.log)."
     }
 
     $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -359,48 +340,41 @@ function Install-DirectXIfNeeded {
     }
 }
 
-function Copy-ProjectItem([string]$Source, [string]$Destination) {
-    $item = Get-Item -LiteralPath $Source -Force
-    if ($item.PSIsContainer) {
-        $skipDirs = @(
-            ".git",
-            ".venv",
-            ".vscode",
-            "__pycache__",
-            ".pytest_cache",
-            ".mypy_cache",
-            "node_modules",
-            "setup",
-            "skills",
-            ".claude",
-            "docs",
-            "tools"
-        )
-        if ($skipDirs -contains $item.Name) {
-            return
-        }
+# Names (folders or files, at any depth; wildcards allowed) that are not needed to run the panel.
+# One list shared with deploy.ps1 (design D8): setup\runtime-exclude.txt.
+function Get-RuntimeExclusion([string]$Path = (Join-Path $PSScriptRoot "runtime-exclude.txt")) {
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "Falta la lista de exclusiones $Path; el paquete de instalacion esta incompleto. Vuelve a descargarlo."
+    }
+    return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
+}
 
+function Test-RuntimeExcluded([string]$Name, [string[]]$Exclusions) {
+    foreach ($pattern in $Exclusions) {
+        if ($Name -like $pattern) { return $true }
+    }
+    return $false
+}
+
+# The installer never copies its own folder, nor the version stamp the deploy tool writes once the
+# installation has succeeded.
+$script:InstallerOnlyExclusions = @("setup", "DEPLOYED_VERSION.txt")
+# Excluded from the copy but part of the installed application: never removed as leftovers.
+$script:KeepInApplication = @(".venv", "venv", "config.yaml", "DEPLOYED_VERSION.txt")
+
+function Copy-ProjectItem([string]$Source, [string]$Destination, [string[]]$Exclusions) {
+    $item = Get-Item -LiteralPath $Source -Force
+    if (Test-RuntimeExcluded -Name $item.Name -Exclusions $Exclusions) {
+        return
+    }
+    if ($item.PSIsContainer) {
         if (-not (Test-Path -LiteralPath $Destination)) {
             New-Item -ItemType Directory -Path $Destination | Out-Null
         }
         Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
-            Copy-ProjectItem -Source $_.FullName -Destination (Join-Path $Destination $_.Name)
+            Copy-ProjectItem -Source $_.FullName -Destination (Join-Path $Destination $_.Name) -Exclusions $Exclusions
         }
     } else {
-        $skipFiles = @(
-            ".mcp.json",
-            ".gitignore",
-            "install.bat",
-            "start.bat",
-            "README.md",
-            "tailwind.config.js",
-            "deploy.bat",
-            "DEPLOYED_VERSION.txt"
-        )
-        if ($skipFiles -contains $item.Name) {
-            return
-        }
-
         # Never overwrite the production config on update: it holds secret_key,
         # the admin password and the chosen port.
         if ($item.Name -eq "config.yaml" -and (Test-Path -LiteralPath $Destination)) {
@@ -413,6 +387,18 @@ function Copy-ProjectItem([string]$Source, [string]$Destination) {
     }
 }
 
+function Remove-DevelopmentLeftover([string]$TargetDir, [string[]]$Exclusions) {
+    # Earlier installers copied folders that are now excluded (tests, specs, analysis...).
+    # Only top-level entries named in the shared list are removed; the venv and config stay.
+    foreach ($item in Get-ChildItem -LiteralPath $TargetDir -Force) {
+        if ($script:KeepInApplication -contains $item.Name) { continue }
+        if (Test-RuntimeExcluded -Name $item.Name -Exclusions $Exclusions) {
+            Write-Warn "Eliminando de la aplicacion lo que no hace falta para funcionar: $($item.Name)"
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        }
+    }
+}
+
 function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
     Write-Step "Copiando aplicacion a $TargetDir..."
     $resolvedSource = (Resolve-Path -LiteralPath $SourceRoot).Path
@@ -422,14 +408,110 @@ function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
         return
     }
 
+    $shared = Get-RuntimeExclusion
+    $exclusions = $shared + $script:InstallerOnlyExclusions
     if (-not (Test-Path -LiteralPath $TargetDir)) {
         New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
+    } else {
+        Remove-DevelopmentLeftover -TargetDir $TargetDir -Exclusions $shared
     }
 
     Get-ChildItem -LiteralPath $SourceRoot -Force | ForEach-Object {
-        Copy-ProjectItem -Source $_.FullName -Destination (Join-Path $TargetDir $_.Name)
+        Copy-ProjectItem -Source $_.FullName -Destination (Join-Path $TargetDir $_.Name) -Exclusions $exclusions
     }
     Write-OK "Aplicacion copiada"
+}
+
+function Invoke-Python([string]$Exe, [string[]]$Arguments) {
+    # Single entry point for python/pip: shows the output as it arrives and returns the lines and
+    # the exit code. Native stderr must not become a terminating error (pip writes to it).
+    $ErrorActionPreference = "Continue"
+    $lines = New-Object System.Collections.Generic.List[string]
+    & $Exe @Arguments 2>&1 | ForEach-Object {
+        $text = "$_"
+        $lines.Add($text)
+        Write-Host "    $text"
+    }
+    return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Lines = $lines.ToArray() }
+}
+
+function Get-VenvState([string]$VenvDir) {
+    # Returns Ok, or the reason the virtual environment has to be recreated (design D7).
+    $result = { param($ok, $reason) [pscustomobject]@{ Ok = $ok; Reason = $reason } }
+    if (-not (Test-Path -LiteralPath $VenvDir)) { return & $result $false "no existe" }
+    if (-not (Test-Path -LiteralPath (Join-Path $VenvDir "Scripts\python.exe"))) { return & $result $false "falta Scripts\python.exe" }
+    $cfg = Join-Path $VenvDir "pyvenv.cfg"
+    if (-not (Test-Path -LiteralPath $cfg)) { return & $result $false "falta pyvenv.cfg" }
+    $values = @{}
+    foreach ($line in Get-Content -LiteralPath $cfg) {
+        if ($line -match '^\s*([^=]+?)\s*=\s*(.*?)\s*$') { $values[$Matches[1]] = $Matches[2] }
+    }
+    $version = $values["version"]
+    if (-not $version) { return & $result $false "pyvenv.cfg no indica la version" }
+    $minor = ($version -split '\.')[0..1] -join '.'
+    if ($minor -ne $PythonVersion) { return & $result $false "se creo con Python $version" }
+    $baseHome = $values["home"]
+    if ($baseHome -and -not (Test-Path -LiteralPath (Join-Path $baseHome "python.exe"))) {
+        return & $result $false "el Python con el que se creo ya no existe ($baseHome)"
+    }
+    return & $result $true ""
+}
+
+function Initialize-AppVenv([string]$PythonExe, [string]$AppDir) {
+    Write-Step "Preparando entorno virtual..."
+    $venvDir = Join-Path $AppDir ".venv"
+    $venvPython = Join-Path $venvDir "Scripts\python.exe"
+    $state = Get-VenvState $venvDir
+    if ($state.Ok) {
+        Write-OK "Entorno virtual reutilizado (Python $PythonVersion)"
+        return $venvPython
+    }
+    if (Test-Path -LiteralPath $venvDir) {
+        # Only the venv folder is removed: config.yaml, data and games live elsewhere.
+        Write-Warn "Se vuelve a crear el entorno virtual: $($state.Reason). Esta actualizacion tardara un poco mas."
+        Remove-Item -LiteralPath $venvDir -Recurse -Force
+    }
+    $run = Invoke-Python -Exe $PythonExe -Arguments @("-m", "venv", $venvDir)
+    if ($run.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $venvPython)) {
+        throw "No se pudo crear el entorno virtual en $venvDir con $PythonExe (codigo $($run.ExitCode)). Revisa la salida de arriba."
+    }
+    Write-OK "Entorno virtual creado con Python $PythonVersion"
+    return $venvPython
+}
+
+function Get-PipFailureMessage([string[]]$Lines, [int]$ExitCode) {
+    # Turns pip's output into a message that names the package and what to do (spec scenarios
+    # "Hash mismatch" and "Package that would need compiling").
+    $mismatched = @(); $missing = @(); $inHashBlock = $false
+    foreach ($line in $Lines) {
+        if ($line -match 'DO NOT MATCH THE HASHES') { $inHashBlock = $true; continue }
+        if ($inHashBlock -and $line -match '^\s+(\S+==\S+) from ') { $mismatched += $Matches[1]; continue }
+        if ($line -match 'No matching distribution found for (\S+)') { $missing += $Matches[1] }
+    }
+    if ($mismatched) {
+        return ("Dependencias no instaladas: $($mismatched -join ', ') no coincide con el hash de requirements.txt " +
+            "(descarga corrupta o manipulada). No se ha instalado nada de ese paquete. Vuelve a intentarlo; " +
+            "si se repite, no sigas y avisa en el repositorio del proyecto.")
+    }
+    if ($missing) {
+        return ("Dependencias no instaladas: no hay paquete precompilado para Windows de $($missing -join ', ') " +
+            "y el instalador no compila paquetes. Comprueba la conexion a internet del servidor y que requirements.txt " +
+            "es el del proyecto.")
+    }
+    return "Dependencias no instaladas: pip termino con codigo $ExitCode. Revisa la salida de arriba."
+}
+
+function Install-AppDependency([string]$VenvPython, [string]$Requirements) {
+    # Exactly the locked set, every file checked against its hash, prebuilt wheels only (design D6).
+    # pip, setuptools and wheel are not upgraded: the pip bundled with Python 3.14 is used.
+    Write-Step "Instalando dependencias verificadas..."
+    $run = Invoke-Python -Exe $VenvPython -Arguments @(
+        "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
+        "--disable-pip-version-check", "--no-input", "-r", $Requirements)
+    if ($run.ExitCode -ne 0) {
+        throw (Get-PipFailureMessage -Lines $run.Lines -ExitCode $run.ExitCode)
+    }
+    Write-OK "Dependencias instaladas y verificadas"
 }
 
 function Initialize-AppConfig([string]$VenvPython, [string]$ConfigPath) {
@@ -631,138 +713,125 @@ function Test-Panel([int]$Port) {
     }
 }
 
+function Invoke-ServerSetup {
+    # The main program, as a function so tests can run it with every step mocked.
+    Assert-Admin
+    $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+    Write-Host "`n=== Game Central Hub - Windows Server setup ===" -ForegroundColor White
+    Write-Host "Origen:      $sourceRoot"
+    Write-Host "Base:        $InstallRoot"
+    Write-Host "Aplicacion:  $AppDir"
+    Write-Host "Servicio:    $ServiceName"
+
+    Write-Step "Creando estructura base..."
+    foreach ($dir in @($InstallRoot, $AppDir, (Join-Path $InstallRoot "data"), (Join-Path $InstallRoot "logs"), (Join-Path $InstallRoot "steamcmd"), (Join-Path $InstallRoot "gameservers"), (Join-Path $InstallRoot "gameservers\backups"))) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    Write-OK "Directorios listos"
+
+    $stoppedForUpdate = $false
+    $runningService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+    if ($runningService -and $runningService.Status -ne "Stopped") {
+        Write-Step "Deteniendo servicio existente antes de actualizar archivos..."
+        Stop-Service -Name $ServiceName -Force
+        $stoppedForUpdate = $true
+        Write-OK "Servicio detenido"
+    }
+
+    try {
+
+    $pythonExe = Install-PythonIfNeeded
+
+    try { Install-VcRuntimeIfNeeded } catch {
+        Write-Warn ('Visual C++ Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
+    }
+    $appCompatRestartNeeded = $false
+    try {
+        $appCompatRestartNeeded = Install-ServerCoreAppCompatibilityIfNeeded
+    } catch {
+        Write-Warn ('Server Core App Compatibility FOD: ' + $_.Exception.Message + '. Continua de todos modos.')
+        Write-Warn 'Si Windrose falla con OPENGL32.dll o ResampleDmo.dll, instala ServerCore.AppCompatibility manualmente.'
+    }
+    $mediaFoundationRestartNeeded = $false
+    try {
+        $mediaFoundationRestartNeeded = Install-MediaFoundationIfNeeded
+    } catch {
+        Write-Warn ('Media Foundation: ' + $_.Exception.Message + '. Continua de todos modos.')
+        Write-Warn 'Si Windrose falla con ResampleDmo.dll, instala Server-Media-Foundation manualmente.'
+    }
+    try { Install-DirectXIfNeeded } catch {
+        Write-Warn ('DirectX Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
+    }
+
+    Copy-Application -SourceRoot $sourceRoot -TargetDir $AppDir
+
+    Set-Location $AppDir
+    $venvPython = Initialize-AppVenv -PythonExe $pythonExe -AppDir $AppDir
+    Install-AppDependency -VenvPython $venvPython -Requirements (Join-Path $AppDir "requirements.txt")
+
+    $port = Initialize-AppConfig -VenvPython $venvPython -ConfigPath (Join-Path $AppDir "config.yaml")
+    Add-PanelFirewallRule -Port $port
+    $winswExe = Install-WinSW
+    Install-Service -WinSWExe $winswExe -Port $port
+    } catch {
+        # Don't leave the panel down: bring the previous service back if we stopped it.
+        if ($stoppedForUpdate -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+            Write-Warn "La instalacion fallo. Intentando volver a arrancar $ServiceName..."
+            try { Start-Service -Name $ServiceName; Write-Warn "Servicio arrancado de nuevo (revisa que funcione)." } catch {
+                Write-Warn ("No se pudo arrancar el servicio: " + $_.Exception.Message)
+            }
+        }
+        throw
+    }
+
+    if (-not $SkipServiceStart) {
+        Write-Step "Arrancando servicio..."
+        Start-Service -Name $ServiceName
+        Write-OK "Servicio arrancado"
+    }
+
+    $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+    $health = if ($SkipServiceStart) { "No verificado: se uso -SkipServiceStart" } else { Test-Panel -Port $port }
+
+    Write-Host ''
+    Write-Host '=== Instalacion completada ===' -ForegroundColor Green
+    Write-Host ''
+    Write-Host ('Base:             ' + $InstallRoot)                              -ForegroundColor Green
+    Write-Host ('Aplicacion:       ' + $AppDir)                                  -ForegroundColor Green
+    Write-Host ('Datos:            ' + (Join-Path $InstallRoot 'data'))           -ForegroundColor Green
+    Write-Host ('Servidores:       ' + (Join-Path $InstallRoot 'gameservers'))    -ForegroundColor Green
+    Write-Host ('Backups:          ' + (Join-Path $InstallRoot 'gameservers\backups')) -ForegroundColor Green
+    Write-Host ('SteamCMD:         ' + (Join-Path $InstallRoot 'steamcmd'))      -ForegroundColor Green
+    Write-Host ('Python:           ' + $venvPython)                              -ForegroundColor Green
+    Write-Host ('Servicio:         ' + $ServiceName + ' (' + $service.Status + ')') -ForegroundColor Green
+    Write-Host ('Puerto:           ' + $port)                                    -ForegroundColor Green
+    Write-Host ('Panel local:      http://127.0.0.1:' + $port)                  -ForegroundColor Green
+    Write-Host ('Panel red:        http://<IP_DEL_SERVIDOR>:' + $port)          -ForegroundColor Green
+    Write-Host ('Health check:     ' + $health)                                  -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Logs:'                                                            -ForegroundColor Green
+    Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.out.log'))) -ForegroundColor Green
+    Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.err.log'))) -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Comandos utiles:'                                                 -ForegroundColor Green
+    Write-Host ('  Get-Service '     + $ServiceName)                             -ForegroundColor Green
+    Write-Host ('  Restart-Service ' + $ServiceName)                             -ForegroundColor Green
+    Write-Host ('  Stop-Service '    + $ServiceName)                             -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Notas:'                                                           -ForegroundColor Green
+    Write-Host '  El puerto se lee de config.yaml. Si estaba ocupado, se ha usado el siguiente libre.' -ForegroundColor Green
+    Write-Host ('  Cambia secret_key y default_admin_password en ' + $AppDir + '\config.yaml antes de exponer el panel.') -ForegroundColor Green
+    if ($appCompatRestartNeeded) {
+        Write-Host '  Reinicia Windows para completar Server Core App Compatibility FOD antes de arrancar Windrose.' -ForegroundColor Yellow
+    }
+    if ($mediaFoundationRestartNeeded) {
+        Write-Host '  Reinicia Windows para completar Media Foundation antes de arrancar Windrose.' -ForegroundColor Yellow
+    }
+    Write-Host ''
+}
+
 # Dot-sourced (e.g. by Pester tests): define the functions above, run nothing.
 if ($MyInvocation.InvocationName -eq '.') { return }
 
-Assert-Admin
-$sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-
-Write-Host "`n=== Game Central Hub - Windows Server setup ===" -ForegroundColor White
-Write-Host "Origen:      $sourceRoot"
-Write-Host "Base:        $InstallRoot"
-Write-Host "Aplicacion:  $AppDir"
-Write-Host "Servicio:    $ServiceName"
-
-Write-Step "Creando estructura base..."
-foreach ($dir in @($InstallRoot, $AppDir, (Join-Path $InstallRoot "data"), (Join-Path $InstallRoot "logs"), (Join-Path $InstallRoot "steamcmd"), (Join-Path $InstallRoot "gameservers"), (Join-Path $InstallRoot "gameservers\backups"))) {
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
-}
-Write-OK "Directorios listos"
-
-$stoppedForUpdate = $false
-$runningService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-if ($runningService -and $runningService.Status -ne "Stopped") {
-    Write-Step "Deteniendo servicio existente antes de actualizar archivos..."
-    Stop-Service -Name $ServiceName -Force
-    $stoppedForUpdate = $true
-    Write-OK "Servicio detenido"
-}
-
-try {
-
-$pythonExe = Install-PythonIfNeeded
-
-try { Install-VcRuntimeIfNeeded } catch {
-    Write-Warn ('Visual C++ Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
-}
-$appCompatRestartNeeded = $false
-try {
-    $appCompatRestartNeeded = Install-ServerCoreAppCompatibilityIfNeeded
-} catch {
-    Write-Warn ('Server Core App Compatibility FOD: ' + $_.Exception.Message + '. Continua de todos modos.')
-    Write-Warn 'Si Windrose falla con OPENGL32.dll o ResampleDmo.dll, instala ServerCore.AppCompatibility manualmente.'
-}
-$mediaFoundationRestartNeeded = $false
-try {
-    $mediaFoundationRestartNeeded = Install-MediaFoundationIfNeeded
-} catch {
-    Write-Warn ('Media Foundation: ' + $_.Exception.Message + '. Continua de todos modos.')
-    Write-Warn 'Si Windrose falla con ResampleDmo.dll, instala Server-Media-Foundation manualmente.'
-}
-try { Install-DirectXIfNeeded } catch {
-    Write-Warn ('DirectX Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
-}
-
-Copy-Application -SourceRoot $sourceRoot -TargetDir $AppDir
-
-Set-Location $AppDir
-$venvPython = Join-Path $AppDir ".venv\Scripts\python.exe"
-Write-Step "Preparando entorno virtual..."
-if (-not (Test-Path -LiteralPath $venvPython)) {
-    & $pythonExe -m venv (Join-Path $AppDir ".venv")
-}
-if (-not (Test-Path -LiteralPath $venvPython)) {
-    throw "No se pudo crear el entorno virtual en $AppDir\.venv"
-}
-Write-OK "Venv listo"
-
-Write-Step "Instalando dependencias..."
-& $venvPython -m pip install --upgrade pip setuptools wheel
-if ($LASTEXITCODE -ne 0) {
-    throw "No se pudo actualizar pip/setuptools/wheel."
-}
-& $venvPython -m pip install -r (Join-Path $AppDir "requirements.txt")
-if ($LASTEXITCODE -ne 0) {
-    throw "No se pudieron instalar las dependencias de requirements.txt."
-}
-Write-OK "Dependencias instaladas"
-
-$port = Initialize-AppConfig -VenvPython $venvPython -ConfigPath (Join-Path $AppDir "config.yaml")
-Add-PanelFirewallRule -Port $port
-$winswExe = Install-WinSW
-Install-Service -WinSWExe $winswExe -Port $port
-} catch {
-    # Don't leave the panel down: bring the previous service back if we stopped it.
-    if ($stoppedForUpdate -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
-        Write-Warn "La instalacion fallo. Intentando volver a arrancar $ServiceName..."
-        try { Start-Service -Name $ServiceName; Write-Warn "Servicio arrancado de nuevo (revisa que funcione)." } catch {
-            Write-Warn ("No se pudo arrancar el servicio: " + $_.Exception.Message)
-        }
-    }
-    throw
-}
-
-if (-not $SkipServiceStart) {
-    Write-Step "Arrancando servicio..."
-    Start-Service -Name $ServiceName
-    Write-OK "Servicio arrancado"
-}
-
-$service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-$health = if ($SkipServiceStart) { "No verificado: se uso -SkipServiceStart" } else { Test-Panel -Port $port }
-
-Write-Host ''
-Write-Host '=== Instalacion completada ===' -ForegroundColor Green
-Write-Host ''
-Write-Host ('Base:             ' + $InstallRoot)                              -ForegroundColor Green
-Write-Host ('Aplicacion:       ' + $AppDir)                                  -ForegroundColor Green
-Write-Host ('Datos:            ' + (Join-Path $InstallRoot 'data'))           -ForegroundColor Green
-Write-Host ('Servidores:       ' + (Join-Path $InstallRoot 'gameservers'))    -ForegroundColor Green
-Write-Host ('Backups:          ' + (Join-Path $InstallRoot 'gameservers\backups')) -ForegroundColor Green
-Write-Host ('SteamCMD:         ' + (Join-Path $InstallRoot 'steamcmd'))      -ForegroundColor Green
-Write-Host ('Python:           ' + $venvPython)                              -ForegroundColor Green
-Write-Host ('Servicio:         ' + $ServiceName + ' (' + $service.Status + ')') -ForegroundColor Green
-Write-Host ('Puerto:           ' + $port)                                    -ForegroundColor Green
-Write-Host ('Panel local:      http://127.0.0.1:' + $port)                  -ForegroundColor Green
-Write-Host ('Panel red:        http://<IP_DEL_SERVIDOR>:' + $port)          -ForegroundColor Green
-Write-Host ('Health check:     ' + $health)                                  -ForegroundColor Green
-Write-Host ''
-Write-Host 'Logs:'                                                            -ForegroundColor Green
-Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.out.log'))) -ForegroundColor Green
-Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.err.log'))) -ForegroundColor Green
-Write-Host ''
-Write-Host 'Comandos utiles:'                                                 -ForegroundColor Green
-Write-Host ('  Get-Service '     + $ServiceName)                             -ForegroundColor Green
-Write-Host ('  Restart-Service ' + $ServiceName)                             -ForegroundColor Green
-Write-Host ('  Stop-Service '    + $ServiceName)                             -ForegroundColor Green
-Write-Host ''
-Write-Host 'Notas:'                                                           -ForegroundColor Green
-Write-Host '  El puerto se lee de config.yaml. Si estaba ocupado, se ha usado el siguiente libre.' -ForegroundColor Green
-Write-Host ('  Cambia secret_key y default_admin_password en ' + $AppDir + '\config.yaml antes de exponer el panel.') -ForegroundColor Green
-if ($appCompatRestartNeeded) {
-    Write-Host '  Reinicia Windows para completar Server Core App Compatibility FOD antes de arrancar Windrose.' -ForegroundColor Yellow
-}
-if ($mediaFoundationRestartNeeded) {
-    Write-Host '  Reinicia Windows para completar Media Foundation antes de arrancar Windrose.' -ForegroundColor Yellow
-}
-Write-Host ''
+Invoke-ServerSetup

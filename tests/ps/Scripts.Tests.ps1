@@ -9,27 +9,12 @@ param()
 BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
-    $script:SideEffectCommands = @(
-        'Start-Process', 'Read-Host', 'New-PSSession', 'Invoke-Command', 'Stop-Service', 'Start-Service',
-        'Install-WindowsFeature', 'Get-WindowsFeature', 'Add-WindowsCapability', 'New-NetFirewallRule',
-        'Invoke-WebRequest'
-    )
-
-    function Register-SideEffectMock {
-        foreach ($name in $script:SideEffectCommands) {
-            if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
-                # Server-only cmdlets (e.g. Install-WindowsFeature) do not exist on a Windows client;
-                # Pester can only mock existing commands, so provide a stub first.
-                Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create("throw 'main program ran: $name'"))
-            }
-            Mock $name ([scriptblock]::Create("throw 'main program ran: $name'"))
-        }
-    }
+    . (Join-Path $PSScriptRoot 'TestHelpers.ps1')
 }
 
 Describe 'deploy.ps1 can be loaded without running its main program' {
     BeforeAll {
-        Register-SideEffectMock
+        Register-SideEffectBarrier
         . (Join-Path $script:RepoRoot 'setup\deploy.ps1')
     }
 
@@ -48,7 +33,7 @@ Describe 'deploy.ps1 can be loaded without running its main program' {
 
 Describe 'setup-server.ps1 can be loaded without running its main program' {
     BeforeAll {
-        Register-SideEffectMock
+        Register-SideEffectBarrier
         . (Join-Path $script:RepoRoot 'setup\setup-server.ps1')
     }
 

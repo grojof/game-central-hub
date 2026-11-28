@@ -46,7 +46,7 @@ configuration, data and game servers SHALL NOT be modified by this.
 - **THEN** it reuses it without recreating it
 
 #### Scenario: Damaged virtual environment
-- **GIVEN** the virtual environment folder exists but its Python executable is missing
+- **GIVEN** the virtual environment folder exists but its Python executable or its `pyvenv.cfg` is missing, or the Python it was built from no longer exists
 - **WHEN** the installer runs
 - **THEN** it recreates it
 
@@ -85,6 +85,12 @@ installation scripts, caches or local environments.
 - **WHEN** the installer runs
 - **THEN** none of those folders appear in the application folder
 - **AND** the code, templates, static files, `manage.py`, `run.py` and the locked dependency file are present
+
+#### Scenario: Development leftovers removed
+- **GIVEN** an earlier installation left `openspec/`, `tests/` or `analysis/` in the application folder
+- **WHEN** the installer updates it
+- **THEN** those folders are removed
+- **AND** the virtual environment, `config.yaml` and the deployed version stamp are kept
 
 ### Requirement: Configuration preserved on updates
 If the application folder already has a `config.yaml`, the installer SHALL keep it and SHALL NOT

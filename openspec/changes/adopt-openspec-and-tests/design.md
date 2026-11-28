@@ -113,15 +113,31 @@ by recompiling and comparing.
 ### D7. Python 3.14 everywhere
 `.python-version` = `3.14`; `pyproject.toml` with `requires-python = ">=3.14,<3.15"` and the
 pytest/coverage configuration; the installer's `PythonInstallerVersion` defaults to 3.14.10. For
-the venv, the installer reads `pyvenv.cfg` (`version = 3.14.x`) and recreates it when the minor
-version differs or `Scripts\python.exe` is missing (data lives outside the venv). The development
-`.venv` is recreated with 3.14.10.
+the venv, the installer reads `pyvenv.cfg` (`version = 3.14.x`, `home = <base Python>`) and
+recreates it when the minor version differs, `Scripts\python.exe` or `pyvenv.cfg` is missing, or the
+base Python in `home` no longer exists (only `.venv` is removed: configuration, data and games live
+elsewhere). The development `.venv` is recreated with 3.14.10. When no Python 3.14 is present the
+installer always downloads the pinned 3.14.10 from python.org.
+- *Rejected*: installing Python with `winget` (what the installer did before). It installs the
+  newest 3.14.x instead of the pinned version and is unreliable in non-interactive and WinRM
+  sessions. Verifying the download (hash or signature) is part of `prerequisites-cache`.
+
+The installer's main program is a function, `Invoke-ServerSetup`, called after the dot-sourcing
+guard, and every external effect goes through a mockable function (`Invoke-Python` for python and
+pip, `Invoke-Download`, the service cmdlets). The Pester files register a side-effect barrier
+(`tests/ps/TestHelpers.ps1`) that makes `winget`, `msiexec`, `Start-Process`, downloads, services,
+firewall, Windows features and remote sessions throw unless a test mocks them: a red-phase test
+once reached the real `winget` and tried to install Python on the development machine (it was
+rolled back; nothing changed).
 
 ### D8. Shared exclusion list
 `setup/runtime-exclude.txt`: one name per line (folder or file, matched at any depth), `#`
 comments. Both `Copy-ProjectItem` (installer) and `New-DeployPackage` (deploy tool) read it. The
 installer adds in code only `setup` and `DEPLOYED_VERSION.txt`; the deploy tool only `config.yaml`
-on updates. A Pester test builds both outputs from the same temporary tree and compares them.
+on updates. A Pester test builds both outputs from the same temporary tree and compares them. On an
+update the installer also removes top-level entries of the application folder that the list names
+(leftovers of earlier installers, such as `openspec/` or `analysis/`), never `.venv`, `config.yaml`
+or `DEPLOYED_VERSION.txt`.
 
 ### D9. CI on GitHub Actions
 `.github/workflows/ci.yml`, `permissions: contents: read`, actions pinned by commit SHA,

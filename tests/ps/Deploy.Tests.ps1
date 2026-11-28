@@ -10,6 +10,8 @@ param()
 
 BeforeAll {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    . (Join-Path $PSScriptRoot 'TestHelpers.ps1')
+    Register-SideEffectBarrier
     . (Join-Path $repoRoot 'setup\deploy.ps1')
 
     function Find-TestPython {

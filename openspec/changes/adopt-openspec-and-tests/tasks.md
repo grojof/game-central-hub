@@ -35,12 +35,12 @@
 
 ## 5. Installer (`panel-installer`)
 
-- [ ] 5.1 Write the failing Pester tests for choosing Python (scenarios "Python 3.14 already installed", "Only another Python version present", "No Python 3.14 and Python installation disabled") and for the venv ("Virtual environment from another version", "Correct virtual environment", "Damaged virtual environment") with temporary folders and `Mock`; verify they fail for the expected reason.
-- [ ] 5.2 Implement in `setup-server.ps1` the 3.14.10 default, reading `pyvenv.cfg` and recreating the venv without touching configuration, data or games (D7); verify the tests from 5.1 pass.
-- [ ] 5.3 Write the failing tests for verified installation (pip is invoked with `--require-hashes --only-binary=:all: -r requirements.txt` and without upgrading `pip/setuptools/wheel`; scenario "Failure after stopping the service" tries to start the service); verify they fail.
-- [ ] 5.4 Implement the verified dependency installation (D6); verify the tests from 5.3 pass.
-- [ ] 5.5 Write the failing tests for runtime-only copying and configuration preservation (scenarios "Development folders excluded", "Update with existing configuration", "Fresh installation") on a temporary tree; verify they fail.
-- [ ] 5.6 Create `setup/runtime-exclude.txt` and make `Copy-ProjectItem` read it (D8); verify the tests from 5.5 pass.
+- [x] 5.1 Write the failing Pester tests for choosing Python (scenarios "Python 3.14 already installed", "Only another Python version present", "No Python 3.14 and Python installation disabled") and for the venv ("Virtual environment from another version", "Correct virtual environment", "Damaged virtual environment") with temporary folders and `Mock`; verify they fail for the expected reason.
+- [x] 5.2 Implement in `setup-server.ps1` the 3.14.10 default, reading `pyvenv.cfg` and recreating the venv without touching configuration, data or games (D7); verify the tests from 5.1 pass.
+- [x] 5.3 Write the failing tests for verified installation (pip is invoked with `--require-hashes --only-binary=:all: -r requirements.txt` and without upgrading `pip/setuptools/wheel`; scenario "Failure after stopping the service" tries to start the service); verify they fail.
+- [x] 5.4 Implement the verified dependency installation (D6); verify the tests from 5.3 pass.
+- [x] 5.5 Write the failing tests for runtime-only copying and configuration preservation (scenarios "Development folders excluded", "Update with existing configuration", "Fresh installation") on a temporary tree; verify they fail.
+- [x] 5.6 Create `setup/runtime-exclude.txt` and make `Copy-ProjectItem` read it (D8); verify the tests from 5.5 pass.
 - [ ] 5.7 An `integration`-marked test that creates a real venv with Python 3.14 and installs `requirements.txt` with `--require-hashes --only-binary=:all:`, and that fails naming the package with a copy of the lock that has one hash altered (scenarios "Intact locked set" and "Hash mismatch"); verify it passes on Windows.
 - [ ] 5.8 Update `docs/setup-production.md` (Python 3.14.10, venv recreation, verified installation) and `docs/dependencies.md` (edit `.in`, regenerate with `uv`, `pip-audit`); verify `docs-check` passes.
 

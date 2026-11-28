@@ -1,0 +1,8 @@
+Collecting idna==3.20 (from -r C:\gamehub\app\requirements.txt (line 223))
+  Using cached idna-3.20-py3-none-any.whl (69 kB)
+ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE. If you have updated the package versions, please update the hashes. Otherwise, examine the package contents carefully; someone may have tampered with them.
+    idna==3.20 from https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl (from -r C:\gamehub\app\requirements.txt (line 223)):
+        Expected sha256 0000000025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44
+        Expected     or 000000002974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+             Got        ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+
