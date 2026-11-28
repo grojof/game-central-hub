@@ -660,7 +660,7 @@ function Invoke-InstallOrUpdate($Conn) {
 
     if (-not $isUpdate) {
         Write-Host ""
-        Write-Host "Primera instalacion: el login es admin / admin." -ForegroundColor Yellow
+        Write-Host "Primera instalacion: el login es admin / admin y el panel pide una contrasena nueva al entrar." -ForegroundColor Yellow
         if (Confirm-Action "Asegurar el panel ahora (contrasena nueva + secret_key)?" $true) { Invoke-Secure $Conn }
         if ($Conn.Local -and (Confirm-Action "Permitir actualizar este servidor desde otro PC por red (WinRM)?" $true)) { Invoke-EnableRemote $Conn }
         if (Confirm-Action "Instalar un juego ahora (SteamCMD + servidor + copia de partida)?" $true) { Invoke-GameSetup $Conn }

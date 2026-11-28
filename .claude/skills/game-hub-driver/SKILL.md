@@ -59,8 +59,8 @@ Optional hooks:
 | `get_ports(path)` | `[]` | Ports players need, e.g. `["UDP 15637"]` (shown by the deploy tool) |
 | `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs, firewall rules |
 | `restore_fallback_path(path, member)` | `None` | Place ZIP entries that don't match `get_backup_paths()` (e.g. loose save files) |
-| `pre_restore(path, destinations)` | `None` | Move the current save aside, only if `destinations` touch it; return a message |
-| `post_restore(path)` | `None` | Fix values from another machine (bind IP, absolute paths); return a message |
+| `pre_restore(path, destinations)` | `None` | Move the current save aside, only if `destinations` touch it; return `message(key, ...)` |
+| `post_restore(path)` | `None` | Fix values from another machine (bind IP, absolute paths); return `message(key, ...)` |
 
 Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard kill (implement
 `_rocksdb_root()` and `_process_name_fragment()`). A driver that defines `list_mods`,
@@ -73,10 +73,24 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 |--------|--------------|-------|
 | `text` | text input | |
 | `password` | password input | never echoed back; empty keeps the current value |
-| `number` | number input | converted to `int` by the router |
+| `number` | number input | integer or decimal (point or comma); anything else is refused with 422 |
 | `checkbox` | checkbox | boolean |
 | `select` | select | needs `options=[("value", "Label"), ...]` |
 | `textarea` | textarea | multi-line text |
+
+## Texts and errors
+
+- Write the driver's texts (`display_name`, `description`, field `label`, `help_text`,
+  `placeholder`, option labels) **in English, ASCII**: they are the source. Their translations go in
+  `locales/es.toml` (and every other language file) under derived keys:
+  `driver.<driver_name>.name`, `.description`, `driver.<driver_name>.field.<key>.label|help|placeholder`
+  and `driver.<driver_name>.field.<key>.option.<value>` (keys lower-cased, other characters `_`).
+  `tests/unit/test_driver_texts.py` fails until every one is translated.
+- Errors and notes the operator reads are catalog messages: raise
+  `core.messages.MessageError(message("game.…", ...))` (or `MissingPathError` for a missing file or
+  folder) with the English text added to `locales/en.toml` under `game.*` and translated. A
+  `MessageError` from `get_start_command` becomes the crash reason; elsewhere it is shown as a 422
+  refusal.
 
 ## Reference drivers
 

@@ -74,8 +74,9 @@ powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1
 ```
 
 The panel then runs as the `gamehub_service` Windows service at `http://SERVER_IP:9090`. The first
-login is `admin / admin`: change the password and `secret_key` before exposing it
-(`deploy.bat` → **2**, secure the panel). The panel is meant for a local network or VPN, not the
+login is `admin / admin`, and the panel then asks for a new password (`deploy.bat` can set it and a
+new `secret_key` during the install). The interface is in English or Spanish, following the
+browser, with a selector in the sidebar. The panel is meant for a local network or VPN, not the
 open internet.
 
 **Local development** (Windows 11):

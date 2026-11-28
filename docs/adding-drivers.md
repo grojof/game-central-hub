@@ -47,15 +47,23 @@ DRIVER = MyGameDriver()
 
 Restart the panel — the driver shows up in the drop-down when you add a server.
 
+## Texts in two languages
+
+Write every text of the driver in English: the name, the description and each field's label, help,
+placeholder and option names. The panel shows them translated through `locales/es.toml`, under
+keys built from the driver and field names (for example `driver.enshrouded.field.slotcount.label`);
+a test lists any text still missing a translation. Errors the operator reads are catalog messages
+too. Details: [translating.md](translating.md).
+
 ## ConfigField types
 
 | `type` | HTML control |
 |--------|-------------|
 | `text` | `<input type="text">` |
 | `password` | `<input type="password">` |
-| `number` | `<input type="number">` |
+| `number` | `<input type="number">`: integer or decimal; any other value is refused and nothing is saved |
 | `checkbox` | `<input type="checkbox">` |
-| `select` | `<select>` — requires `options=[("valor","Label"), ...]` |
+| `select` | `<select>` — requires `options=[("value", "Label"), ...]`; a value not in the list is refused |
 | `textarea` | `<textarea>` |
 
 ## Read and write the game's configuration file
@@ -97,7 +105,7 @@ changes made while the server is running are lost.
 | `get_log_path(path)` | `None` | File that the panel console follows with *tail* |
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
-| `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a message for the UI |
+| `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a catalog message (`message("game.…", ...)`) for the UI |
 
 Mixins and extras:
 

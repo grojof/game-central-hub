@@ -54,9 +54,9 @@
 
 ## 7. Documentation and release notes
 
-- [ ] 7.1 Update `docs/architecture.md` (catalogs and `t()`, language resolution, the refusal path and `#alerts`, session versions, limiter), `docs/setup-production.md` (first login asks for a new password, everyone logs in again after this update, rollback with `hub.db.0002.bak`), `docs/deploy.md` if affected, and the one ASCII line of `setup/deploy.ps1` about the first login; run the Pester suite and `docs-check`; verify both pass.
-- [ ] 7.2 Update the `hub-core` skill (texts go to `locales/en.toml` + `es.toml`, refuse with `Refused`, background request shapes) and the `game-hub-driver` skill (driver texts in English, Spanish under derived keys, the driver-texts test), and `AGENTS.md` if a rule changes (htmx Context7 ID kept); verify `docs-check`.
-- [ ] 7.3 Add the user-visible effects to `CHANGELOG.md` (English/Spanish UI and selector, errors shown where you act, forced password change, login lockout, one re-login after the update); verify `docs-check` and `openspec validate --all --strict`.
+- [x] 7.1 Update `docs/architecture.md` (catalogs and `t()`, language resolution, the refusal path and `#alerts`, session versions, limiter), `docs/setup-production.md` (first login asks for a new password, everyone logs in again after this update, rollback with `hub.db.0002.bak`), `docs/deploy.md` if affected, and the one ASCII line of `setup/deploy.ps1` about the first login; run the Pester suite and `docs-check`; verify both pass.
+- [x] 7.2 Update the `hub-core` skill (texts go to `locales/en.toml` + `es.toml`, refuse with `Refused`, background request shapes) and the `game-hub-driver` skill (driver texts in English, Spanish under derived keys, the driver-texts test), and `AGENTS.md` if a rule changes (htmx Context7 ID kept); verify `docs-check`.
+- [x] 7.3 Add the user-visible effects to `CHANGELOG.md` (English/Spanish UI and selector, errors shown where you act, forced password change, login lockout, one re-login after the update); verify `docs-check` and `openspec validate --all --strict`.
 
 ## 8. Final checks
 

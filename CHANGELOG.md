@@ -19,9 +19,22 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   [#4](https://github.com/grojof/game-central-hub/pull/4).)
 - Every dependency is installed from a hashed lock file, binary packages only; `pip-audit` checks
   both lock files. ([#4](https://github.com/grojof/game-central-hub/pull/4))
+- While the panel still uses the default password, the first login asks for a new one before
+  anything else is reachable; the password can be changed in **Settings → Security**, and changing
+  it logs out every other browser. After 5 failed logins for a username from one computer (or 20
+  from one computer in total) that computer waits 15 minutes. ([#9](https://github.com/grojof/game-central-hub/pull/9))
 
 ### Added
 
+- The interface speaks English or Spanish: Spanish when the browser prefers it, English otherwise,
+  with a language selector on every page (and on the login page) that is remembered for your
+  account. Dates, sizes and numbers follow the language; game and SteamCMD output is shown as it
+  was printed. Adding a language is translating one file (`docs/translating.md`).
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
+- When an action is refused or fails (restoring while the game runs, deleting a server during an
+  install, a wrong configuration value, a network problem...), the page says why in a message at
+  the bottom of the screen that stays until you close it; the buttons are usable again.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
 - Each game server has a stored state (not installed, installing, stopped, starting, running,
   stopping, crashed) that survives panel restarts and is shown everywhere.
   ([#6](https://github.com/grojof/game-central-hub/pull/6))
@@ -44,6 +57,14 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Changed
 
+- **Every browser has to log in once more after this update** (the session format changed). The
+  database upgrades itself and keeps a copy as `data\hub.db.0002.bak`.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
+- When the session expires, the whole page goes to the login page and returns to where you were
+  after logging in, instead of the login form appearing inside a status badge.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
+- htmx updated from 1.9.12 to 4.0.1, pinned by its published SHA-256.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
 - An install only counts as done when SteamCMD reports success, the game's manifest says it is fully
   installed and its server program exists; SteamCMD's exit code alone no longer decides it. Updates
   no longer validate every file (that is **Repair**). ([#6](https://github.com/grojof/game-central-hub/pull/6))
@@ -61,6 +82,16 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Fixed
 
+- A configuration value the game cannot use (text in a number field, an empty required field, an
+  option that does not exist) is refused with the field named, instead of silently becoming the
+  default; decimal values such as Conan's XP rate `1.5` are kept. Nothing is saved when a value is
+  wrong, and the game's file is written before the panel's copy.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
+- Opening or acting on a server that no longer exists shows a "not found" page or message instead of
+  an internal error; deleting a server only leaves its page when the delete really happened.
+  ([#9](https://github.com/grojof/game-central-hub/pull/9))
+- Mod names are shown as text (never interpreted as HTML), and a Workshop ID that is not a number is
+  refused before SteamCMD runs. ([#9](https://github.com/grojof/game-central-hub/pull/9))
 - A server could be reported as installed when SteamCMD downloaded nothing, started in the middle of
   an install, or shown offline (and started twice) after a panel restart; a game's output was
   discarded, so a crash left no explanation. ([#6](https://github.com/grojof/game-central-hub/pull/6))
