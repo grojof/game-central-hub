@@ -17,7 +17,6 @@ pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "integration: starts real processes (slower; e.g. tools/mock_server.py)",
-    "windows: needs a real Windows host (venv/pip on Windows, netsh, services)",
 ]
 xfail_strict = true
 # Warnings are errors. Third-party warnings that cannot be fixed here are ignored one by one
@@ -41,6 +40,6 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# Ratchet: the floor measured when the test harness landed (52% with -m "not windows").
+# Ratchet: the floor measured when the test harness landed (52%).
 # Raise it as coverage grows; never lower it.
 fail_under = 52

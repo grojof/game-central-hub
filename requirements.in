@@ -1,8 +1,8 @@
 # Direct runtime dependencies of Game Central Hub.
 #
 # Edit this file, never requirements.txt. Then regenerate the lock from the repo root:
-#   uv pip compile requirements.in --universal --generate-hashes --python-version 3.14 -o requirements.txt
-# The lock pins the whole tree with hashes for Windows and Linux; the installer uses
+#   uv pip compile requirements.in --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes -o requirements.txt
+# The lock pins the whole tree with hashes for Windows x64 (the only platform); the installer uses
 #   pip install --require-hashes --only-binary=:all: -r requirements.txt
 
 fastapi==0.136.1

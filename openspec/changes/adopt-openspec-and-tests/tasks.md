@@ -3,8 +3,8 @@
 ## 1. Environment and scaffolding
 
 - [x] 1.1 Install Python 3.14.10 on the development machine and recreate `.venv` with it (design D7); verify `.venv\Scripts\python.exe --version` prints `Python 3.14.10`.
-- [x] 1.2 Create `.python-version` and `pyproject.toml` with `requires-python = ">=3.14,<3.15"`, pytest (`testpaths`, `--strict-markers`, `--strict-config`, markers `integration` and `windows`, `filterwarnings = error`) and coverage (D3, D7); verify `pytest --collect-only` finishes with no errors or configuration warnings.
-- [x] 1.3 Create `requirements.in` (the direct dependencies with change 0's patched set: `python-multipart` 0.0.34, no `apscheduler`, plus lower bounds `starlette>=1.10.0`, `anyio>=4.16.0`, `idna>=3.20`) and `requirements-dev.in` (pytest, httpx2, pytest-cov, pip-audit, uv) and generate `requirements.txt` and `requirements-dev.txt` with `uv pip compile --universal --generate-hashes --python-version 3.14` (D6); verify in a clean venv that `pip install --require-hashes --only-binary=:all: -r requirements-dev.txt` and `pip check` succeed.
+- [x] 1.2 Create `.python-version` and `pyproject.toml` with `requires-python = ">=3.14,<3.15"`, pytest (`testpaths`, `--strict-markers`, `--strict-config`, markers `integration` and `windows`, `filterwarnings = error`) and coverage (D3, D7); verify `pytest --collect-only` finishes with no errors or configuration warnings. (The `windows` marker was dropped later, when development and CI became Windows only.)
+- [x] 1.3 Create `requirements.in` (the direct dependencies with change 0's patched set: `python-multipart` 0.0.34, no `apscheduler`, plus lower bounds `starlette>=1.10.0`, `anyio>=4.16.0`, `idna>=3.20`) and `requirements-dev.in` (pytest, httpx2, pytest-cov, pip-audit, uv) and generate `requirements.txt` and `requirements-dev.txt` with `uv pip compile --universal --generate-hashes --python-version 3.14` (D6); verify in a clean venv that `pip install --require-hashes --only-binary=:all: -r requirements-dev.txt` and `pip check` succeed. (Later re-locked for Windows x64 only with `--python-platform x86_64-pc-windows-msvc`; verified again in a clean venv with `pip check` and `pip-audit`.)
 - [x] 1.4 Create `tests/` (unit, api, cli, integration, ps), `tests/conftest.py` with the fixtures `config_file` (temporary YAML with temporary paths, exported as `GAMEHUB_CONFIG`), `db` and `reset_runtime`, a session guard that fails the run if the repository `config.yaml` changes, and `tests/helpers.py` with `wait_until` (D2, D3); verify with unit tests of `wait_until` (returns as soon as the condition holds, raises on timeout without sleeping the full timeout first) and of `config_file`, and that task 1.2's `pytest --collect-only` now runs with no errors or warnings. The app fixtures (`app_client`, `logged_in_client`) depend on `GAMEHUB_CONFIG` and are added in 2.4.
 
 ## 2. Single configuration (`panel-config`)
@@ -41,7 +41,7 @@
 - [ ] 5.4 Implement the verified dependency installation (D6); verify the tests from 5.3 pass.
 - [ ] 5.5 Write the failing tests for runtime-only copying and configuration preservation (scenarios "Development folders excluded", "Update with existing configuration", "Fresh installation") on a temporary tree; verify they fail.
 - [ ] 5.6 Create `setup/runtime-exclude.txt` and make `Copy-ProjectItem` read it (D8); verify the tests from 5.5 pass.
-- [ ] 5.7 A `windows`-marked test that creates a real venv with Python 3.14 and installs `requirements.txt` with `--require-hashes --only-binary=:all:`, and that fails naming the package with a copy of the lock that has one hash altered (scenarios "Intact locked set" and "Hash mismatch"); verify it passes on Windows.
+- [ ] 5.7 An `integration`-marked test that creates a real venv with Python 3.14 and installs `requirements.txt` with `--require-hashes --only-binary=:all:`, and that fails naming the package with a copy of the lock that has one hash altered (scenarios "Intact locked set" and "Hash mismatch"); verify it passes on Windows.
 - [ ] 5.8 Update `docs/setup-production.md` (Python 3.14.10, venv recreation, verified installation) and `docs/dependencies.md` (edit `.in`, regenerate with `uv`, `pip-audit`); verify `docs-check` passes.
 
 ## 6. Deploy tool (`deploy-tool`)
@@ -64,7 +64,7 @@
 
 ## 9. Integration check
 
-- [ ] 9.1 Run locally the full suite (`pytest` including `integration` and `windows`), Pester, PSScriptAnalyzer, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify everything passes and the repository `config.yaml` has not changed.
+- [ ] 9.1 Run locally the full suite (`pytest` including `integration`), Pester, PSScriptAnalyzer, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify everything passes and the repository `config.yaml` has not changed.
 
 ## Workflow follow-up
 

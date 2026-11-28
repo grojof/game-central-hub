@@ -49,3 +49,5 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 ### Removed
 
 - The unused `apscheduler` dependency. ([#4](https://github.com/grojof/game-central-hub/pull/4))
+- The WSL/Linux/macOS development guide and `setup/setup-dev.sh`: the panel is Windows only and
+  is developed on Windows 11. ([#4](https://github.com/grojof/game-central-hub/pull/4))

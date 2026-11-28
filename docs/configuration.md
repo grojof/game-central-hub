@@ -79,7 +79,6 @@ paths:
 
   data: "C:/gamehub/data"
   # Folder for the SQLite database (hub.db). Service logs go to C:/gamehub/logs.
-  # For WSL/Linux development change it to a local path, e.g. "./data".
 
 steamcmd:
   installation_guide: "https://developer.valvesoftware.com/wiki/SteamCMD"

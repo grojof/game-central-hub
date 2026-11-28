@@ -78,8 +78,6 @@ def test_a_process_that_exits_on_its_own_is_no_longer_tracked(tmp_path):
     assert pm.get_stats(4) == {"running": False}
 
 
-@pytest.mark.windows
-@pytest.mark.skipif(sys.platform != "win32", reason="NTSTATUS exit codes are Windows-specific")
 def test_a_missing_dll_exit_code_is_explained_in_the_panel_log(tmp_path, caplog):
     # Current behaviour: the reason is logged by the panel (the per-instance buffer is discarded
     # when the process ends; the redesign keeps it — see analysis §2.1).

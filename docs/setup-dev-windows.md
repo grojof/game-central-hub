@@ -4,7 +4,7 @@ title: "Development environment on Windows 11"
 description: "Set up the development environment on Windows 11, run the Python and PowerShell tests, test with the mock server and simulate a production installation."
 tags: [development, windows, testing]
 audience: developer
-related: [setup-dev.md, setup-production.md, configuration.md]
+related: [setup-production.md, configuration.md]
 ---
 
 # Development environment (Windows 11)
@@ -43,8 +43,8 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest --cov          # with coverage and the minimum (ratchet)
 ```
 
-- Markers: `integration` (real child processes) and `windows` (only meaningful on Windows; the
-  suite still runs elsewhere with `-m "not windows"`).
+- Marker `integration`: tests that start real child processes (slower). The product and CI are
+  Windows only, so there is no platform marker: every test runs on Windows.
 - Warnings are errors (`filterwarnings = error` in `pyproject.toml`): fix the cause, don't ignore it.
 - The tests never read or write the repository's `config.yaml` or real folders such as
   `C:\gamehub`: each test gets a temporary configuration through `GAMEHUB_CONFIG` and the suite
