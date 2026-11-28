@@ -13,7 +13,7 @@ bcrypt==5.0.0
 itsdangerous==2.2.0
 psutil==7.2.2
 python-multipart==0.0.34
-pyyaml==6.0.2
+pyyaml==6.0.3
 
 # Security floors for transitive dependencies: a re-lock can never fall back to a version with
 # the advisories fixed here (see docs/dependencies.md and openspec specs panel-security).
