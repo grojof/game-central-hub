@@ -629,6 +629,9 @@ function Test-Panel([int]$Port) {
     }
 }
 
+# Dot-sourced (e.g. by Pester tests): define the functions above, run nothing.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
 Assert-Admin
 $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 

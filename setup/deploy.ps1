@@ -902,6 +902,9 @@ function Invoke-Rollback($Conn, [switch]$Latest) {
 
 # ---------------------------------------------------------------- main --
 
+# Dot-sourced (e.g. by Pester tests): define the functions above, run nothing.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
 Invoke-SelfElevate $PSBoundParameters
 Unblock-Project
 
