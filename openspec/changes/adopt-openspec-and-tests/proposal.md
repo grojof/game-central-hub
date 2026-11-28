@@ -36,9 +36,9 @@ This change builds the quality baseline every later change relies on
   environment if it was built with another version**.
 - **Runtime-only package and installation**: one shared exclusion list (tests, specs, skills,
   analysis, docs, development tools) used by both the installer and the deploy tool.
-- **GitHub Actions CI**: Python tests on Linux; Windows tests, Pester and PSScriptAnalyzer on
-  Windows PowerShell 5.1; an end-to-end installer run on Windows; `pip-audit` and
-  `openspec validate --strict`. The required checks are added to the `main` ruleset.
+- **GitHub Actions CI, all on Windows** (the only platform the product runs on): the whole pytest
+  suite, Pester and PSScriptAnalyzer on Windows PowerShell 5.1, an end-to-end installer run,
+  `pip-audit` and `openspec validate --strict`. The required checks are added to the `main` ruleset.
 - **Repository governance**: a "Spec-driven workflow and quality bar" section in `AGENTS.md` and a
   `CHANGELOG.md`.
 

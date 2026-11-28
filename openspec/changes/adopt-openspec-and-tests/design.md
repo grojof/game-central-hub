@@ -16,9 +16,9 @@ Motivation is in `proposal.md` (Why); requirements are in `specs/panel-config`,
   upgrades `pip/setuptools/wheel` unpinned.
 - Development runs Python 3.12, the server 3.14; there is no CI; `requirements.txt` pins only the
   direct dependencies (plus three transitive ones from change 0).
-- Constraints: PowerShell 5.1 and ASCII-only scripts; public repository (GitHub Actions minutes are
-  free, including Windows runners); `main` is protected by a ruleset; Context7 is not available,
-  official docs are used.
+- Constraints: the product runs only on Windows; PowerShell 5.1 and ASCII-only scripts; public
+  repository (GitHub Actions minutes are free, including Windows runners); `main` is protected by
+  a ruleset; Context7 is not available, official docs are used.
 
 ## Goals / Non-Goals
 
@@ -103,9 +103,8 @@ installs with `pip install --require-hashes --only-binary=:all: -r requirements.
 `pip` bundled with Python 3.14.10 (the unpinned `pip/setuptools/wheel` upgrade is removed; no
 dependency needs compiling). `uv` is only used to compile the locks; CI checks they are up to date
 by recompiling and comparing.
-- *Rejected*: `pip-tools` (resolves only for the platform it runs on: a lock generated on Windows
-  breaks Linux CI because of `uvloop`/`colorama`). *Rejected*: running Python CI only on Windows
-  (slower and makes the lock platform-specific).
+- *Rejected*: `pip-tools` (resolves only for the platform it runs on, so a lock generated on
+  Windows would not install on a WSL/Linux development machine because of `uvloop`/`colorama`).
 
 ### D7. Python 3.14 everywhere
 `.python-version` = `3.14`; `pyproject.toml` with `requires-python = ">=3.14,<3.15"` and the
@@ -122,21 +121,25 @@ on updates. A Pester test builds both outputs from the same temporary tree and c
 
 ### D9. CI on GitHub Actions
 `.github/workflows/ci.yml`, `permissions: contents: read`, actions pinned by commit SHA,
-`concurrency` cancelling older runs of the same branch:
-1. `python` (ubuntu-latest, Python 3.14): installs `requirements-dev.txt` with `--require-hashes`,
-   runs `pytest -m "not windows"` with coverage, `pip-audit` on both locks, and the lock freshness
-   check.
-2. `windows` (windows-latest, `shell: powershell` = 5.1): PSScriptAnalyzer, Pester and
-   `pytest -m windows`.
-3. `installer-e2e` (windows-latest, path-filtered to `setup/**` and the locks): runs
-   `setup-server.ps1` into a temporary root with a test service name and without Server Core
-   features, checks `/login` and the venv version, runs it a second time and checks that
-   `config.yaml` is preserved.
-4. `specs` (ubuntu): `openspec validate --all --strict` with the CLI pinned to 2.2.0.
+`concurrency` cancelling older runs of the same branch. **Every job runs on `windows-latest`**:
+the product only runs on Windows, the repository is public (Actions minutes are free, Windows
+included) and some tests are only meaningful there (UNC paths, NTSTATUS exit codes, PowerShell 5.1).
+1. `python` (Python 3.14): installs `requirements-dev.txt` with `--require-hashes
+   --only-binary=:all:`, runs the whole pytest suite (including `integration` and `windows`) with
+   the coverage ratchet, `pip-audit` on both locks, and the lock freshness check.
+2. `powershell` (`shell: powershell` = Windows PowerShell 5.1): PSScriptAnalyzer and Pester.
+3. `installer-e2e` (path-filtered to `setup/**` and the locks): runs `setup-server.ps1` into a
+   temporary root with a test service name and without Server Core features, checks `/login` and
+   the venv version, runs it a second time and checks that `config.yaml` is preserved.
+4. `specs`: `openspec validate --all --strict` with the CLI pinned to 2.2.0.
 
-The required checks (`python`, `windows`, `specs`) are added to the `main` ruleset once they pass.
-Coverage uses a ratchet: `fail_under` is set to the value measured at the end of this change
-(rounded down) and may only go up.
+The required checks (`python`, `powershell`, `specs`) are added to the `main` ruleset once they
+pass. Coverage uses a ratchet: `fail_under` is set to the value measured when the harness landed
+(52% without the Windows-only tests, so it also holds on a non-Windows dev machine) and may only
+go up. The `windows` marker stays so the suite can still run on WSL/Linux for web development,
+and the lock stays universal for the same reason at no cost; production and CI are Windows only.
+- *Rejected*: Python tests on Linux runners — chosen earlier only to save private-repo Windows
+  minutes, which no longer applies, and it would test on a platform the product never runs on.
 
 ### D10. Repository governance
 `AGENTS.md` gains "Spec-driven workflow and quality bar" (propose → specs → design → tasks → apply
@@ -147,8 +150,8 @@ deployed (D8). License, security policy and third-party notices already landed i
 ## Risks / Trade-offs
 
 - [The universal lock includes a wheel that is missing for win_amd64/cp314 and the server cannot
-  install] → the Windows CI jobs install the lock with `--only-binary=:all:` on every dependency
-  change; the earlier analysis confirmed cp314 wheels for every direct dependency.
+  install] → every CI job installs the lock on Windows with `--only-binary=:all:`; the earlier
+  analysis confirmed cp314 wheels for every direct dependency.
 - [Recreating the venv on the first update takes longer and needs internet] → clear installer
   message; `deploy.bat` rollback stays available; the offline cache arrives with
   `prerequisites-cache`.

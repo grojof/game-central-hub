@@ -41,4 +41,6 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# fail_under is set by task 3.6 (ratchet: only goes up).
+# Ratchet: the floor measured when the test harness landed (52% with -m "not windows").
+# Raise it as coverage grows; never lower it.
+fail_under = 52

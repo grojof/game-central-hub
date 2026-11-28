@@ -24,7 +24,7 @@
 - [x] 3.4 `manage.py` tests: `create-server` (new, reused, same name with another driver), `restore` (registers the backup, restores, returns notes), `ports`, `secure` (password through the environment variable, minimum length) and error exit codes; verify they pass.
 - [x] 3.5 Process manager integration test with the generic driver and `tools/mock_server.py`: start, output reaches the buffer, stopping kills the process tree and the exit code is recorded, waiting with `wait_until`; verify it passes with `-m integration`.
 - [x] 3.6 Write the `panel-security` regression tests (scenarios "Normal static file", "Traversal attempt", "UNC path attempt", "Forged Host header", "Forwarded headers", "Valid backup upload", "Oversized multipart part header", "Pathological url-encoded form"); verify they pass on the locked versions and, in a throwaway venv with the old `starlette` 1.0.0 and `python-multipart` 0.0.26, that the UNC, Host-header, multipart-header and url-encoded tests fail — proving they guard the advisories.
-- [ ] 3.7 Measure coverage and set `fail_under` to the measured value rounded down (D9); verify that artificially lowering coverage makes `pytest --cov` fail.
+- [x] 3.7 Measure coverage and set `fail_under` to the measured value rounded down (D9); verify that artificially lowering coverage makes `pytest --cov` fail.
 
 ## 4. Testable PowerShell
 
@@ -51,10 +51,10 @@
 
 ## 7. Continuous integration
 
-- [ ] 7.1 Create `.github/workflows/ci.yml` with the `python`, `windows` and `specs` jobs (D9): actions pinned by SHA, `permissions: contents: read`, `concurrency` with cancellation; verify on this change's PR that the three jobs pass.
+- [ ] 7.1 Create `.github/workflows/ci.yml` with the `python`, `powershell` and `specs` jobs, all on `windows-latest` (D9): actions pinned by SHA, `permissions: contents: read`, `concurrency` with cancellation; verify on this change's PR that the three jobs pass.
 - [ ] 7.2 Add the lock freshness check and `pip-audit` on both locks; verify on a throwaway branch that an edited `requirements.in` without regenerating, and a deliberately failing test, turn CI red; delete that branch.
 - [ ] 7.3 Add the `installer-e2e` job (Windows, path-filtered to `setup/**` and the locks) described in D9; verify it passes on the PR.
-- [ ] 7.4 Add `python`, `windows` and `specs` as required status checks to the `main` ruleset; verify with the ruleset API that they are listed and that a PR with a failing check cannot be merged.
+- [ ] 7.4 Add `python`, `powershell` and `specs` as required status checks to the `main` ruleset; verify with the ruleset API that they are listed and that a PR with a failing check cannot be merged.
 
 ## 8. Repository governance
 
