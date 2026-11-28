@@ -60,7 +60,7 @@
 
 - [x] 8.1 Add the "Spec-driven workflow and quality bar" section to `AGENTS.md` (D10) and a `CONTRIBUTING.md` that points to it (docs-check requires the community-health file); verify `docs-check` passes and the links to `openspec/` and `analysis/` work.
 - [x] 8.2 Create `CHANGELOG.md` (Keep a Changelog) with `Unreleased` entries for PR #2, PR #3 and this change (including the security fixes absorbed from change 0); verify it links to the PRs.
-- [ ] 8.3 Complete `.gitignore` (`.coverage`, `htmlcov/`, `coverage.xml`, `cache/`, `*.db-wal`, `*.db-shm`, `.env`) and `.gitattributes` (`*.psm1`/`*.psd1` CRLF, minified files as `linguist-vendored -diff`, `tailwind.css` as generated); verify `git status` is clean after running the suite and `git check-attr` on one file of each type.
+- [x] 8.3 Complete `.gitignore` (`.coverage`, `htmlcov/`, `coverage.xml`, `cache/`, `*.db-wal`, `*.db-shm`, `.env`) and `.gitattributes` (`*.psm1`/`*.psd1` CRLF, minified files as `linguist-vendored -diff`, `tailwind.css` as generated); verify `git status` is clean after running the suite and `git check-attr` on one file of each type.
 
 ## 9. Integration check
 
