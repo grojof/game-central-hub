@@ -48,10 +48,13 @@ apply → archive**. The project context and the per-artifact rules live in
 - **Isolated, deterministic tests.** Temporary config, database and folders per test; never the
   repository `config.yaml` or `C:\gamehub` (the suite enforces this); no network; no fixed sleeps
   (`tests/helpers.py` `wait_until`); external tools faked with recorded real output.
-- **A task is done** when the whole pytest suite passes (warnings are errors, coverage ratchet
-  in `pyproject.toml`), the Pester suite passes (`tests\ps\Invoke-Tests.ps1`, which includes
-  PSScriptAnalyzer and the ASCII check), `pip-audit` reports nothing on both locks, and docs touched
-  by the change pass `docs-check`. How to run each one: [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
+- **Test in tiers, without repeating work.** While developing, run only the tests of the code you
+  change. Once before each commit that changes code, run the whole pytest suite (warnings are
+  errors, coverage ratchet in `pyproject.toml`); add the Pester suite (`tests\ps\Invoke-Tests.ps1`,
+  with PSScriptAnalyzer and the ASCII check) when PowerShell changed and `pip-audit` when the locks
+  changed. A commit that touches only docs, specs or a merge without code needs `docs-check` and
+  `openspec validate` only. CI runs everything on every push and is the final gate. How to run each
+  one: [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
 - **A change is archived** only when `openspec validate --all --strict`, the full suites, CI and
   `docs-check` pass, and its user-visible effects are in [CHANGELOG.md](CHANGELOG.md).
 - **Dependencies** are edited in `requirements*.in` and locked with hashes; never edit the
