@@ -103,3 +103,8 @@ other = "The game was not downloaded: SteamCMD ended {count} times without repor
 [job.failed.stalled]
 one = "SteamCMD stopped working for a minute (no output, no log entries, no files written), so it was stopped. Start the install again."
 other = "SteamCMD stopped working for {count} minutes (no output, no log entries, no files written), so it was stopped. Start the install again."
+
+[ui.language]
+label = "Language"
+change = "Change"
+invalid = "That language is not available."

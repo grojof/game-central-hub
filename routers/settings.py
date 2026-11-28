@@ -1,17 +1,14 @@
 import copy
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from core.web import templates
 
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
 from core.steamcmd_manager import detect_steamcmd
 
 router = APIRouter()
-BASE_DIR = Path(__file__).parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 def _cfg(request: Request) -> dict:

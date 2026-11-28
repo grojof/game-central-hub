@@ -1,16 +1,13 @@
-from pathlib import Path
 
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
+from core.web import templates
 
 import database
 import auth_utils
 from auth_utils import verify_password, create_session_token
 
 router = APIRouter()
-BASE_DIR = Path(__file__).parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @router.get("/login", response_class=HTMLResponse)

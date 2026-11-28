@@ -15,9 +15,9 @@
 
 ## 3. Language resolution and the selector
 
-- [ ] 3.1 Write failing tests for the safe return address of D9 (`/servers/1` kept; `//evil`, `/\evil`, `http://x`, control characters and empty become `/`) and implement it; verify they pass (scenario "Return address stays inside the panel", used again in 6.x).
-- [ ] 3.2 Write migration `0003` (D13) with failing tests: upgrade from a `0002` database keeps users and passwords, adds `language`, `must_change_password`, `session_version` with defaults, `.bak` copy made; implement it and the database functions to read and set them; verify `test_database_migrations.py` passes.
-- [ ] 3.3 Write failing API tests for language resolution (scenarios "First visit with a Spanish browser", "Unsupported browser language", "Saved choice wins over the browser") and for `POST /language` (scenarios "Changing the language", "Invalid language requested", cookie set before login); implement the per-request resolution, `<html lang>`, the endpoint and the selector in the sidebar and on the login page (D5); verify they pass.
+- [x] 3.1 Write failing tests for the safe return address of D9 (`/servers/1` kept; `//evil`, `/\evil`, `http://x`, control characters and empty become `/`) and implement it; verify they pass (scenario "Return address stays inside the panel", used again in 6.x).
+- [x] 3.2 Write migration `0003` (D13) with failing tests: upgrade from a `0002` database keeps users and passwords, adds `language`, `must_change_password`, `session_version` with defaults, `.bak` copy made; implement it and the database functions to read and set them; verify `test_database_migrations.py` passes.
+- [x] 3.3 Write failing API tests for language resolution (scenarios "First visit with a Spanish browser", "Unsupported browser language", "Saved choice wins over the browser") and for `POST /language` (scenarios "Changing the language", "Invalid language requested", cookie set before login); implement the per-request resolution, `<html lang>`, the endpoint and the selector in the sidebar and on the login page (D5); verify they pass.
 
 ## 4. Translating every page
 

@@ -14,6 +14,7 @@ from core.config import ConfigError, load_config, resolve_config_path
 from core import game_runs, logsetup, reconcile
 from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
+from routers import language as language_router
 from routers import dashboard as dashboard_router
 from routers import servers as servers_router
 from routers import backups as backups_router
@@ -80,7 +81,7 @@ app = FastAPI(title="Game Central Hub", lifespan=lifespan)
 # ── Auth middleware ───────────────────────────────────────────────────────────
 
 class AuthMiddleware(BaseHTTPMiddleware):
-    _public = {"/login", "/logout"}
+    _public = {"/login", "/logout", "/language"}
     _public_prefixes = ("/static", "/ws/")
 
     async def dispatch(self, request: Request, call_next):
@@ -111,6 +112,7 @@ static_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.include_router(auth_router.router)
+app.include_router(language_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(servers_router.router, prefix="/servers")
 app.include_router(backups_router.router)

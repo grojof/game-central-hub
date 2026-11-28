@@ -102,3 +102,8 @@ other = "El juego no se descargó: SteamCMD terminó {count} veces sin informar 
 [job.failed.stalled]
 one = "SteamCMD dejó de trabajar durante un minuto (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."
 other = "SteamCMD dejó de trabajar durante {count} minutos (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."
+
+[ui.language]
+label = "Idioma"
+change = "Cambiar"
+invalid = "Ese idioma no está disponible."

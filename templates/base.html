@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="{{ page_language(request) }}" class="h-full">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -75,6 +75,7 @@
       </nav>
 
       <div class="p-3 border-t border-slate-700">
+        <div class="mb-3">{% include "partials/language.html" %}</div>
         <div class="text-xs text-slate-500 px-3 mb-2">{{ user.username }}</div>
         <form action="/logout" method="post">
           <button type="submit"

@@ -17,6 +17,9 @@ users = Table(
     Column("username", Text, unique=True, nullable=False),
     Column("hashed_password", Text, nullable=False),
     Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
+    Column("language", Text),                                   # chosen UI language, or None
+    Column("must_change_password", Integer, nullable=False, server_default=text("0")),
+    Column("session_version", Integer, nullable=False, server_default=text("0")),  # bumped on password change
 )
 
 server_instances = Table(

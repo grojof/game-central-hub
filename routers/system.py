@@ -1,15 +1,12 @@
-from pathlib import Path
 
 import psutil
 from fastapi import APIRouter, Request, Depends
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.templating import Jinja2Templates
+from core.web import templates
 
 from auth_utils import get_current_user
 
 router = APIRouter()
-BASE_DIR = Path(__file__).parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @router.get("", response_class=HTMLResponse)
