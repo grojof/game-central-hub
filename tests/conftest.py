@@ -201,4 +201,5 @@ def reset_runtime():
         runs_module.reset()  # detached games are not our children: kill them explicitly
     servers_module = sys.modules.get("routers.servers")
     if servers_module is not None:
-        servers_module._install_state.clear()
+        for task in list(servers_module._job_tasks):   # install jobs still running in a thread
+            task.cancel()

@@ -61,6 +61,24 @@ CATALOG: dict[str, str] = {
     "server.start.not_installed": "The game is not installed yet. Install it first.",
     "server.start.already_running": "The server is already starting or running.",
 
+    # Installing (core/server_service.py, routers/servers.py)
+    "server.install.not_supported": "This game has no automatic install.",
+    "server.install.bad_kind": "Unknown kind of install.",
+    "server.install.stop_first": "Stop the server before installing, updating or repairing it.",
+    "job.status.idle": "No install has run yet.",
+    "job.phase.starting": "Starting SteamCMD",
+    "job.phase.checking": "Checking the installed files",
+    "job.phase.preparing": "Preparing the update",
+    "job.phase.downloading": "Downloading",
+    "job.phase.verifying": "Verifying the download",
+    "job.phase.committing": "Installing the files",
+    "job.phase.finished": "Finishing",
+    "job.cancel": "Cancel",
+    "job.cancel.requested": "Cancelling...",
+    "job.cancel.nothing": "There is no install to cancel.",
+    "job.cancel.not_here": (
+        "This install is running from another program (manage.py) and cannot be cancelled from the panel."),
+
     # Jobs: refusals while another job runs (core/jobs.py)
     "job.busy.install": "An install is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
     "job.busy.update": "An update is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
