@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Form, Depends
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 import database
@@ -110,6 +110,9 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "stats": stats,
             "runtime": row,
             "crash_reason": messages.render(row.get("last_reason")) if row.get("last_reason") else "",
+            "install_fragment": await _install_fragment_for(instance_id),
+            "ui": {key.removeprefix("ui."): messages.render(messages.message(key))
+                   for key in messages.CATALOG if key.startswith("ui.")},
             "config": config,
             "config_schema": schema,
             "backups": backups,
@@ -208,13 +211,14 @@ def _controls_fragment(row: dict) -> str:
     dot, colour = _STATE_STYLE.get(state, ("bg-slate-600", "text-slate-500"))
     label = escape(messages.render(messages.message(f"state.{state}")))
     running = "1" if state in ACTIVE_STATES else "0"
+    busy = "1" if state == "installing" else "0"
     reason = ""
     if state == "crashed" and row.get("last_reason"):
         reason = (f'<span class="text-red-400 text-xs ml-2" data-crash-reason="1">'
                   f'{escape(messages.render(row["last_reason"]))}</span>')
     return (f'<span class="w-2 h-2 rounded-full {dot} inline-block"></span>'
             f'<span class="{colour} text-xs font-medium ml-1" data-state="{state}">{label}</span>'
-            f'<span class="hidden" data-running="{running}"></span>{reason}')
+            f'<span class="hidden" data-running="{running}" data-busy="{busy}"></span>{reason}')
 
 # ── Install / Update / Repair via SteamCMD (jobs) ─────────────────────────────
 
@@ -305,7 +309,12 @@ def _job_html(instance_id: int, job: dict | None) -> str:
         )
     colour = {"succeeded": "text-emerald-400", "failed": "text-red-400"}.get(job["status"], "text-amber-300")
     text = escape(messages.render(job.get("result"))).replace("\n", "<br>")
-    return f'<div class="text-xs {colour}" data-job-status="{job["status"]}">{text}</div>'
+    link = ""
+    if job.get("log_path"):
+        label = escape(messages.render(messages.message("ui.job_log")))
+        link = (f' <a class="underline text-slate-400" target="_blank" '
+                f'href="/servers/{instance_id}/jobs/{job["id"]}/log">{label}</a>')
+    return f'<div class="text-xs {colour}" data-job-status="{job["status"]}">{text}{link}</div>'
 
 
 def _install_progress_fragment(instance_id: int, html: str, polling: bool) -> str:
@@ -319,6 +328,50 @@ def _install_progress_fragment(instance_id: int, html: str, polling: bool) -> st
             f'</div>'
         )
     return f'<div id="install-progress">{html}</div>'
+
+async def _install_fragment_for(instance_id: int) -> str:
+    """What the install area shows when the page loads: the active job (polling) or the last one."""
+    active = await asyncio.to_thread(jobs.active_job, instance_id)
+    job = active or await asyncio.to_thread(jobs.last_job, instance_id)
+    if job is None:
+        return ""
+    return _install_progress_fragment(instance_id, _job_html(instance_id, job), polling=active is not None)
+
+
+def _log_inside(path: str | None, folder: Path) -> Path | None:
+    """The log file only if it really is inside the panel's own log folder (never any other path)."""
+    if not path:
+        return None
+    try:
+        resolved = Path(path).resolve()
+        if resolved.is_file() and resolved.is_relative_to(folder.resolve()):
+            return resolved
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _log_response(path: Path | None) -> PlainTextResponse:
+    if path is None:
+        return PlainTextResponse("Log not found.", status_code=404)
+    return PlainTextResponse(path.read_text(encoding="utf-8", errors="replace"))
+
+
+@router.get("/{instance_id}/runs/latest", response_class=PlainTextResponse)
+async def latest_run_log(request: Request, instance_id: int, user=Depends(get_current_user)):
+    inst = await _get_instance_or_404(instance_id)
+    row = await _row(inst, get_driver(inst["driver_name"]))
+    folder = Path(_cfg(request)["paths"]["data"]) / "runs" / str(instance_id)
+    return _log_response(_log_inside(row.get("run_log"), folder))
+
+
+@router.get("/{instance_id}/jobs/{job_id}/log", response_class=PlainTextResponse)
+async def job_log(request: Request, instance_id: int, job_id: int, user=Depends(get_current_user)):
+    job = await asyncio.to_thread(jobs.get_job, job_id)
+    if not job or job["server_id"] != instance_id:
+        return _log_response(None)
+    return _log_response(_log_inside(job.get("log_path"), Path(_cfg(request)["paths"]["data"]) / "jobs"))
+
 
 # ── Worlds (driver-specific) ─────────────────────────────────────────────────
 

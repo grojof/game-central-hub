@@ -91,8 +91,22 @@
   </div>
 </div>
 
-<!-- Install progress -->
-<div id="install-progress-container" class="mb-4"></div>
+<!-- Install progress (the active job, or the result of the last one) -->
+<div id="install-progress-container" class="mb-4">{{ install_fragment|safe }}</div>
+
+{% if runtime.state == 'crashed' and crash_reason %}
+<!-- Why the server stopped: reason and last lines stored when the game ended -->
+<div id="crash-report" class="bg-red-950/40 border border-red-900 rounded-xl p-4 mb-4 text-sm">
+  <div class="text-red-300 font-medium mb-1">{{ ui['crash.title'] }}</div>
+  <p class="text-red-200 mb-2">{{ crash_reason }}</p>
+  {% if runtime.last_lines %}
+  <div class="text-slate-400 text-xs mb-1">{{ ui['crash.last_lines'] }}</div>
+  <pre class="bg-slate-950 text-slate-300 text-xs rounded-lg p-2 overflow-x-auto max-h-60">{% for line in runtime.last_lines %}{{ line }}
+{% endfor %}</pre>
+  {% endif %}
+  <a class="text-xs underline text-slate-400" target="_blank" href="/servers/{{ server.id }}/runs/latest">{{ ui['run_log'] }}</a>
+</div>
+{% endif %}
 
 <!-- Tabs -->
 <div class="space-y-0">
@@ -576,7 +590,12 @@
   }
 
   const ACTION_BTNS = ['btn-start', 'btn-stop', 'btn-restart'];
-  let _installing = false;
+  // A job may already be running when the page loads (it lives on the server, not in the page).
+  let _installing = !!document.querySelector('#install-progress[hx-get]');
+
+  function serverBusy() {
+    return !!document.querySelector('#server-status [data-busy="1"]');
+  }
 
   function setActionBtns(running) {
     const start   = document.getElementById('btn-start');
@@ -584,7 +603,7 @@
     const restart = document.getElementById('btn-restart');
     const install = document.getElementById('btn-install');
     if (!start) return;
-    if (_installing) {
+    if (_installing || serverBusy()) {
       start.disabled = stop.disabled = restart.disabled = true;
       if (install) install.disabled = true;
       return;
@@ -596,11 +615,8 @@
   }
 
   async function confirmInstall() {
-    const isRunning = !!document.querySelector('#server-status [data-running="1"]');
-    const msg = isRunning
-      ? '⚠ El servidor está activo y se detendrá automáticamente antes de actualizar.\n\n¿Confirmas el Install / Update?'
-      : '¿Confirmas el Install / Update?';
-    if (!confirm(msg)) return;
+    // The server refuses (and says why) if the game is running or another job is active.
+    if (!confirm({{ ui['install.confirm']|tojson }})) return;
 
     _installing = true;
     // Lock all buttons immediately
@@ -617,6 +633,11 @@
         container.innerHTML = html;
         // HTMX won't process dynamically injected HTML — trigger it manually
         htmx.process(container);
+      }
+      if (!res.ok) {   // refused (e.g. the game is running or a job is active): the message is shown above
+        _installing = false;
+        const marker = document.querySelector('#server-status [data-running]');
+        setActionBtns(marker ? marker.dataset.running === '1' : false);
       }
     } catch (_) {
       const container = document.getElementById('install-progress-container');

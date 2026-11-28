@@ -57,6 +57,13 @@ CATALOG: dict[str, str] = {
         "last lines below."),
     "exit.launch_failed": "The game could not be launched: {detail}",
 
+    # Server page labels (templates/server_detail.html)
+    "ui.crash.title": "Why the server stopped",
+    "ui.crash.last_lines": "Last lines it printed",
+    "ui.run_log": "View the run log",
+    "ui.job_log": "View the job log",
+    "ui.install.confirm": "Start the install, update or repair of this game with SteamCMD?",
+
     # Starting a server (core/game_runs.py)
     "server.start.not_installed": "The game is not installed yet. Install it first.",
     "server.start.already_running": "The server is already starting or running.",
