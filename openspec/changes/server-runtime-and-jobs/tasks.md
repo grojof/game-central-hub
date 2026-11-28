@@ -44,8 +44,8 @@
 
 ## 7. Reconciliation on start
 
-- [ ] 7.1 Write failing tests for reconciliation: "Game still running after a panel restart" (re-attached, stoppable, new output in the run log), "Game ended while the panel was down", "Process id reused by another program", "Panel restarted during an install" (job interrupted, fake SteamCMD killed, state recomputed), "Install from manage.py still running" (owner alive, job kept); verify they fail.
-- [ ] 7.2 Implement reconciliation in the lifespan before serving requests (D11); verify the tests from 7.1 pass and that the panel starts normally on an empty database.
+- [x] 7.1 Write failing tests for reconciliation: "Game still running after a panel restart" (re-attached, stoppable, new output in the run log), "Game ended while the panel was down", "Process id reused by another program", "Panel restarted during an install" (job interrupted, fake SteamCMD killed, state recomputed), "Install from manage.py still running" (owner alive, job kept); verify they fail.
+- [x] 7.2 Implement reconciliation in the lifespan before serving requests (D11); verify the tests from 7.1 pass and that the panel starts normally on an empty database.
 
 ## 8. Panel and manage.py integration
 

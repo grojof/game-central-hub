@@ -95,6 +95,7 @@ CATALOG: dict[str, str] = {
         "SteamCMD stopped working for {minutes} minute(s) (no output, no log entries, no files "
         "written), so it was stopped. Start the install again."),
     "job.cancelled": "The install was cancelled.",
+    "job.interrupted": "The install was interrupted because the panel stopped while it ran. Start it again.",
 }
 
 

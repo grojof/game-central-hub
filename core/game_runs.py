@@ -75,6 +75,7 @@ class _Run:
                  tails: list[tuple[str, _Tail]]):
         self.server_id, self.identity, self.handle, self.log, self.tails = server_id, identity, handle, log, tails
         self.last: collections.deque[str] = collections.deque(maxlen=LAST_LINES)
+        self.abandon = threading.Event()   # set by forget(): stop watching, record nothing
         self.thread = threading.Thread(target=self._watch, name=f"game-run-{server_id}", daemon=True)
 
     def _pump(self, final: bool = False) -> None:
@@ -86,6 +87,8 @@ class _Run:
     def _watch(self) -> None:
         try:
             while not self.handle.wait(POLL_S):
+                if self.abandon.is_set():
+                    return
                 self._pump()
             self._pump()
             self._pump(final=True)  # drain: a game that fails at once still leaves its lines
@@ -213,6 +216,42 @@ def reset() -> None:
             kill_tree(run.identity.pid, timeout=5)
         except Exception:
             pass
+        run.thread.join(timeout=10)
+    with _registry_lock:
+        _runs.clear()
+
+
+def reattach(server_id: int, row: dict[str, Any], driver: Any, install_path: str) -> bool:
+    """Follow a game that kept running while the panel was down; False if it is not ours any more."""
+    if not row.get("pid") or row.get("pid_create_time") is None:
+        return False
+    identity = Identity(row["pid"], row["pid_create_time"], row.get("exe") or "")
+    handle = process_watch.open_verified(identity)
+    if handle is None:
+        return False
+    log = LogWriter(row["run_log"]) if row.get("run_log") else LogWriter(
+        run_log_path(Path(install_path), server_id, datetime.now()))
+    log.write("Re-attached after a panel restart")
+    tails = []
+    if row.get("console_log"):
+        tails.append(("console", _Tail(Path(row["console_log"]), from_start=False)))
+    game_log = driver.get_log_path(install_path) if driver is not None and hasattr(driver, "get_log_path") else None
+    if game_log:
+        tails.append(("game-log", _Tail(Path(game_log), from_start=False)))
+    run = _Run(server_id, identity, handle, log, tails)
+    with _registry_lock:
+        _runs[server_id] = run
+    run.thread.start()
+    return True
+
+
+def forget() -> None:
+    """Stop watching every game without touching it, as when the panel process ends."""
+    with _registry_lock:
+        runs = list(_runs.values())
+    for run in runs:
+        run.abandon.set()
+    for run in runs:
         run.thread.join(timeout=10)
     with _registry_lock:
         _runs.clear()

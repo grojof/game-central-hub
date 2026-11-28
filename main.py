@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,7 +11,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 import database
 from auth_utils import hash_password, init_auth, verify_session_token
 from core.config import ConfigError, load_config, resolve_config_path
-from core.driver_loader import load_drivers
+from core import game_runs, reconcile
+from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
 from routers import dashboard as dashboard_router
 from routers import servers as servers_router
@@ -57,7 +59,19 @@ async def lifespan(app: FastAPI):
         )
 
     load_drivers()
-    yield
+
+    # Before serving requests: re-attach to games that kept running, record the ones that ended,
+    # mark jobs whose owner died as interrupted and delete old logs (design D11).
+    report = await asyncio.to_thread(reconcile.reconcile, cfg["paths"]["data"],
+                                     lambda inst: get_driver(inst["driver_name"]))
+    logger.info("Reconciled: %d re-attached, %d ended while the panel was down, %d jobs interrupted, "
+                "%d old logs removed", len(report.reattached), len(report.ended), len(report.interrupted),
+                len(report.logs_removed))
+    try:
+        yield
+    finally:
+        # The games keep running (decision 1): only stop watching them; the next start re-attaches.
+        game_runs.forget()
 
 
 app = FastAPI(title="Game Central Hub", lifespan=lifespan)

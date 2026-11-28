@@ -70,6 +70,13 @@ def active_job(server_id: int) -> dict[str, Any] | None:
         return _decode(row)
 
 
+def active_jobs() -> list[dict[str, Any]]:
+    """Every queued or running job, of every server."""
+    with get_engine().connect() as conn:
+        rows = conn.execute(select(jobs).where(jobs.c.status.in_(ACTIVE_JOB_STATUSES))).mappings()
+        return [_decode(row) for row in rows]
+
+
 def last_job(server_id: int) -> dict[str, Any] | None:
     with get_engine().connect() as conn:
         row = conn.execute(select(jobs).where(jobs.c.server_id == server_id)
