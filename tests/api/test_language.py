@@ -8,6 +8,7 @@ import re
 import pytest
 
 import database
+from tests.helpers import ADMIN_PASSWORD
 
 HTML_LANG = re.compile(r'<html lang="([a-z]+)"')
 
@@ -21,7 +22,7 @@ def _lang(response) -> str:
 def _login(client, config_data, **headers):
     response = client.post("/login", headers=headers, follow_redirects=False,
                            data={"username": config_data["app"]["default_admin_username"],
-                                 "password": config_data["app"]["default_admin_password"]})
+                                 "password": ADMIN_PASSWORD})
     assert response.status_code == 303
 
 

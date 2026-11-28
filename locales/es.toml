@@ -578,3 +578,32 @@ failed = "No se pudo crear la copia: {reason}"
 [backup.restore.done]
 one = "Restaurado {count} archivo. Ya puedes arrancar el servidor."
 other = "Restaurados {count} archivos. Ya puedes arrancar el servidor."
+
+[password]
+same_as_default = "La contraseña nueva no puede ser la contraseña por defecto. Elige otra."
+same_as_current = "La contraseña nueva es igual que la actual. Elige otra."
+mismatch = "Las dos contraseñas nuevas no coinciden. Escribe la misma contraseña dos veces."
+
+current_wrong = "La contraseña actual no es correcta."
+changed = "Contraseña cambiada. Los demás navegadores que usaban la anterior tendrán que volver a iniciar sesión."
+
+[password.too_short]
+one = "La contraseña nueva debe tener al menos {count} carácter."
+other = "La contraseña nueva debe tener al menos {count} caracteres."
+
+[account.password]
+title = "Elige una contraseña nueva"
+forced = "Este panel sigue usando la contraseña por defecto. Elige tu propia contraseña para continuar."
+new = "Contraseña nueva"
+again = "Repite la contraseña nueva"
+rules = "Al menos 8 caracteres, y que no sea la contraseña por defecto."
+save = "Guardar la contraseña nueva"
+
+[settings.security]
+title = "Seguridad"
+current = "Contraseña actual"
+change = "Cambiar la contraseña"
+
+[login.locked]
+one = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minuto."
+other = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minutos."

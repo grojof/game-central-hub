@@ -389,3 +389,32 @@ failed = "The backup could not be created: {reason}"
 [backup.restore.done]
 one = "Restored {count} file. You can start the server."
 other = "Restored {count} files. You can start the server."
+
+[password]
+same_as_default = "The new password cannot be the default password. Choose another one."
+same_as_current = "The new password is the same as the current one. Choose another one."
+mismatch = "The two new passwords are different. Type the same password twice."
+
+current_wrong = "The current password is not correct."
+changed = "Password changed. Other browsers logged in with the old one have to log in again."
+
+[password.too_short]
+one = "The new password must have at least {count} character."
+other = "The new password must have at least {count} characters."
+
+[account.password]
+title = "Choose a new password"
+forced = "This panel still uses the default password. Choose your own password to continue."
+new = "New password"
+again = "New password again"
+rules = "At least 8 characters, and not the default password."
+save = "Save the new password"
+
+[settings.security]
+title = "Security"
+current = "Current password"
+change = "Change password"
+
+[login.locked]
+one = "Too many failed login attempts. Try again in {count} minute."
+other = "Too many failed login attempts. Try again in {count} minutes."

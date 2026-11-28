@@ -154,6 +154,16 @@ def test_alert_fragment(client):
     _check("alert", _html_texts(response.text), set())
 
 
+def test_password_change_page(client):
+    import database
+
+    user = database.get_user_by_username_sync("admin")
+    database.set_must_change_password_sync(user["id"], True)
+    response = client.get("/account/password")
+    assert response.status_code == 200
+    _check("password_page", _html_texts(response.text), set())
+
+
 def test_login_page(pseudo, app_client):
     app_client.cookies.set("lang", PSEUDO)
     response = app_client.get("/login")

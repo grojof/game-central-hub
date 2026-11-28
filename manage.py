@@ -40,7 +40,7 @@ BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
 import database  # noqa: E402
-from auth_utils import hash_password  # noqa: E402
+from auth_utils import check_new_password, hash_password  # noqa: E402
 from core import config as panel_config  # noqa: E402
 from core.backup_manager import apply_restore, plan_restore, safe_name  # noqa: E402
 from core.driver_loader import get_driver, list_drivers, load_drivers  # noqa: E402
@@ -112,14 +112,18 @@ async def cmd_secure(args, cfg) -> None:
     if not raw:
         raise CliError("Falta GAMEHUB_NEW_PASSWORD_B64.")
     password = base64.b64decode(raw).decode("utf-8")
-    if len(password) < 8:
-        raise CliError("La contrasena debe tener al menos 8 caracteres.")
+    # The panel's rules (length, not the default). Not "same as current": deploy.bat may set the
+    # same password again on an update.
+    problem = check_new_password(password, password, current_hash=None,
+                                 default_password=cfg["app"].get("default_admin_password", "admin"))
+    if problem:
+        raise CliError(messages.render(problem))
 
     await open_db(cfg)
     username = cfg["app"].get("default_admin_username", "admin")
     user = await database.get_user_by_username(username)
     if user:
-        await database.update_user_password(user["id"], hash_password(password))
+        await database.change_user_password(user["id"], hash_password(password))   # ends old sessions
     else:
         await database.create_user(username, hash_password(password))
     out(f"Contrasena de '{username}' actualizada.")

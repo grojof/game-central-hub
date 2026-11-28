@@ -2,14 +2,15 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 import database
-from auth_utils import hash_password, init_auth, verify_session_token
+from auth_utils import hash_password, init_auth, safe_next, session_user
 from core.config import ConfigError, load_config, resolve_config_path
 from core import game_runs, logsetup, reconcile
 from core.driver_loader import get_driver, load_drivers
@@ -52,10 +53,12 @@ async def lifespan(app: FastAPI):
 
     existing = await database.get_user_by_username(cfg["app"]["default_admin_username"])
     if not existing:
-        await database.create_user(
+        user_id = await database.create_user(
             cfg["app"]["default_admin_username"],
             hash_password(cfg["app"]["default_admin_password"]),
         )
+        # The default password only opens the page that replaces it (design D11).
+        await database.set_must_change_password(user_id, True)
         logging.getLogger(__name__).info(
             "Created default admin user: %s", cfg["app"]["default_admin_username"]
         )
@@ -92,18 +95,41 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if path in self._public or any(path.startswith(p) for p in self._public_prefixes):
             return await call_next(request)
 
-        token = request.cookies.get("session")
-        user_id = verify_session_token(token) if token else None
-
-        if not user_id:
-            return RedirectResponse(url="/login", status_code=302)
-
-        user = await database.get_user_by_id(user_id)
+        user = await session_user(request.cookies.get("session"))
         if not user:
-            return RedirectResponse(url="/login", status_code=302)
+            return _to_login(request)
 
         request.state.user = user
+        if user["must_change_password"] and path != PASSWORD_PAGE:
+            return _to_password_change(request)
         return await call_next(request)
+
+
+PASSWORD_PAGE = "/account/password"
+
+
+def _to_password_change(request: Request) -> Response:
+    """While the default password is in use, everything leads to the page that replaces it."""
+    if request.headers.get("hx-request") == "true":
+        return Response(status_code=403, headers={"HX-Redirect": PASSWORD_PAGE})
+    return RedirectResponse(url=PASSWORD_PAGE, status_code=303)
+
+
+def _to_login(request: Request) -> Response:
+    """Without a valid session: the whole page goes to the login page, which then returns to
+    where the operator was (design D8). A background request (htmx or the page's act()) gets 401
+    with HX-Redirect, never the login page itself, which would end up inside part of the page."""
+    if request.headers.get("hx-request") == "true":
+        current = urlsplit(request.headers.get("hx-current-url", ""))
+        same_site = not current.netloc or current.netloc == request.url.netloc
+        page = current.path + (f"?{current.query}" if current.query else "") if current.path and same_site else ""
+        target = safe_next(page)
+        location = "/login" + (f"?{urlencode({'next': target})}" if target != "/" else "")
+        return Response(status_code=401, headers={"HX-Redirect": location})
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    target = safe_next(here)
+    return RedirectResponse(url="/login" + (f"?{urlencode({'next': target})}" if target != "/" else ""),
+                            status_code=302)
 
 
 app.add_middleware(AuthMiddleware)

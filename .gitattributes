@@ -12,7 +12,8 @@
 *.png  binary
 *.ico  binary
 # third-party and generated assets: not reviewed in diffs, not counted as project code
-*.min.js                linguist-vendored -diff
+# vendored scripts are pinned by SHA-256 (static/js/vendor.json): exact bytes, never converted
+*.min.js                -text linguist-vendored -diff
 *.min.css               linguist-vendored -diff
 static/css/tailwind.css linguist-generated -diff
 # recorded tool output: exact bytes, never converted (tests compare them byte for byte)

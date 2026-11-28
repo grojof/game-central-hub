@@ -157,6 +157,44 @@
     </div>
 
   </form>
+
+  <!-- ── Security: change the admin password ─────────────────────── -->
+  <section id="security" class="mt-6 bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
+    <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
+      <span class="w-1.5 h-4 bg-rose-500 rounded-full inline-block"></span>
+      {{ t('settings.security.title') }}
+    </h2>
+    <form hx-post="/account/password" hx-target="#password-msg" hx-swap="innerHTML"
+          hx-on:htmx:after:request="if (event.detail.ctx.response && event.detail.ctx.response.status === 200) this.reset()"
+          class="space-y-4">
+      <div>
+        <label for="current-password" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.security.current') }}</label>
+        <input id="current-password" name="current" type="password" autocomplete="current-password" required
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+      <div>
+        <label for="settings-new-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.new') }}</label>
+        <input id="settings-new-password" name="new" type="password" autocomplete="new-password" required minlength="8"
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+        <p class="text-xs text-slate-500 mt-1">{{ t('account.password.rules') }}</p>
+      </div>
+      <div>
+        <label for="settings-again-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.again') }}</label>
+        <input id="settings-again-password" name="again" type="password" autocomplete="new-password" required
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button type="submit"
+                class="bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
+          {{ t('settings.security.change') }}
+        </button>
+        <span id="password-msg" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
 </div>
 
 <script>

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 import database
 from core import i18n
+from tests.helpers import ADMIN_PASSWORD, secure_admin
 
 
 @pytest.fixture
@@ -18,8 +19,9 @@ def client(config_file, config_data, guard_real_paths):
 
     # raise_server_exceptions=False: see the response the browser gets, as in production.
     with TestClient(main.app, raise_server_exceptions=False) as client:
+        secure_admin()
         response = client.post("/login", data={"username": "admin",
-                                               "password": config_data["app"]["default_admin_password"]},
+                                               "password": ADMIN_PASSWORD},
                                follow_redirects=False)
         assert response.status_code == 303
         yield client

@@ -78,8 +78,8 @@ def test_a_forged_host_header_cannot_make_a_protected_page_public(app_client, ho
     # Scenario: Forged Host header
     response = app_client.get("/settings", headers={"Host": host}, follow_redirects=False)
     assert response.status_code in (302, 400)
-    if response.status_code == 302:
-        assert response.headers["location"] == "/login"
+    if response.status_code == 302:   # to the login page, returning to /settings afterwards
+        assert response.headers["location"] == "/login?next=%2Fsettings"
 
 
 @pytest.mark.parametrize("headers", [
@@ -90,7 +90,7 @@ def test_a_forged_host_header_cannot_make_a_protected_page_public(app_client, ho
 def test_forwarded_headers_cannot_make_a_protected_page_public(app_client, headers):
     # Scenario: Forwarded headers
     response = app_client.get("/settings", headers=headers, follow_redirects=False)
-    assert response.status_code == 302 and response.headers["location"] == "/login"
+    assert response.status_code == 302 and response.headers["location"] == "/login?next=%2Fsettings"
 
 
 # --- Requirement: Multipart uploads are bounded -------------------------------------------

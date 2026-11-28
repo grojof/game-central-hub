@@ -26,6 +26,7 @@
       {% endif %}
 
       <form method="POST" action="/login" class="space-y-5">
+        <input type="hidden" name="next" value="{{ next or '/' }}">
         <div>
           <label for="login-username" class="block text-sm text-slate-300 mb-1.5">{{ t('login.username') }}</label>
           <input id="login-username" name="username" type="text" autocomplete="username" required
