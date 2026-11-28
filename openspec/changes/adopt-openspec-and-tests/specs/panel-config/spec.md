@@ -2,99 +2,98 @@
 
 ## Purpose
 
-Define dónde vive la configuración del panel (`config.yaml`), cómo la localizan todos sus
-componentes y cómo se lee y se escribe sin perder ni corromper datos.
+Define where the panel's configuration (`config.yaml`) lives, how all of its components find it,
+and how it is read and written without losing or corrupting data.
 
 ## ADDED Requirements
 
-### Requirement: Ubicación única de la configuración
-El panel SHALL usar un único archivo de configuración: el indicado por la variable de entorno
-`GAMEHUB_CONFIG` si está definida y no vacía, o `config.yaml` en la carpeta de la aplicación en
-caso contrario. La ruta SHALL resolverse a absoluta una vez al arrancar.
+### Requirement: Single configuration location
+The panel SHALL use exactly one configuration file: the one named by the `GAMEHUB_CONFIG`
+environment variable when it is set and not empty, otherwise `config.yaml` in the application
+folder. The path SHALL be resolved to an absolute path once at startup.
 
-#### Scenario: Sin variable de entorno
-- **GIVEN** `GAMEHUB_CONFIG` no está definida
-- **WHEN** el panel arranca
-- **THEN** lee `config.yaml` de la carpeta de la aplicación
+#### Scenario: No environment variable
+- **GIVEN** `GAMEHUB_CONFIG` is not set
+- **WHEN** the panel starts
+- **THEN** it reads `config.yaml` from the application folder
 
-#### Scenario: Con variable de entorno
-- **GIVEN** `GAMEHUB_CONFIG` apunta a un archivo de configuración válido fuera de la carpeta de la aplicación
-- **WHEN** el panel arranca
-- **THEN** usa los valores de ese archivo
-- **AND** no lee ni modifica el `config.yaml` de la carpeta de la aplicación
+#### Scenario: Environment variable set
+- **GIVEN** `GAMEHUB_CONFIG` points to a valid configuration file outside the application folder
+- **WHEN** the panel starts
+- **THEN** it uses the values from that file
+- **AND** it neither reads nor modifies the `config.yaml` in the application folder
 
-#### Scenario: El registro indica qué archivo se usa
-- **WHEN** el panel arranca
-- **THEN** su registro de arranque indica la ruta absoluta del archivo de configuración en uso
+#### Scenario: The log names the file in use
+- **WHEN** the panel starts
+- **THEN** its startup log states the absolute path of the configuration file in use
 
-### Requirement: Todos los componentes usan la misma configuración
-El servidor web, su lanzador, la página Ajustes, la persistencia de la ruta de SteamCMD y la CLI
-de administración (`manage.py`) SHALL leer y escribir exactamente el archivo resuelto según
-"Ubicación única de la configuración".
+### Requirement: Every component uses the same configuration
+The web server, its launcher, the settings page, SteamCMD path persistence and the admin CLI
+(`manage.py`) SHALL read and write exactly the file resolved by "Single configuration location".
 
-#### Scenario: Guardar Ajustes con configuración inyectada
-- **GIVEN** `GAMEHUB_CONFIG` apunta a un archivo temporal
-- **WHEN** un administrador guarda la página Ajustes
-- **THEN** el cambio queda en ese archivo temporal
-- **AND** el `config.yaml` de la carpeta de la aplicación no cambia
+#### Scenario: Saving settings with an injected configuration
+- **GIVEN** `GAMEHUB_CONFIG` points to a temporary file
+- **WHEN** an administrator saves the settings page
+- **THEN** the change is stored in that temporary file
+- **AND** the `config.yaml` in the application folder does not change
 
-#### Scenario: Instalar SteamCMD con configuración inyectada
-- **GIVEN** `GAMEHUB_CONFIG` apunta a un archivo temporal
-- **WHEN** la instalación de SteamCMD desde el panel termina bien y se guarda su ruta
-- **THEN** la ruta queda en ese archivo temporal y en ningún otro
+#### Scenario: Installing SteamCMD with an injected configuration
+- **GIVEN** `GAMEHUB_CONFIG` points to a temporary file
+- **WHEN** a SteamCMD installation started from the panel succeeds and its path is saved
+- **THEN** the path is stored in that temporary file and in no other file
 
-#### Scenario: La CLI respeta la configuración inyectada
-- **GIVEN** `GAMEHUB_CONFIG` apunta a un archivo temporal
-- **WHEN** se ejecuta `manage.py secure`
-- **THEN** la nueva `secret_key` se escribe en ese archivo temporal
+#### Scenario: The CLI honours the injected configuration
+- **GIVEN** `GAMEHUB_CONFIG` points to a temporary file
+- **WHEN** `manage.py secure` runs
+- **THEN** the new `secret_key` is written to that temporary file
 
-#### Scenario: El lanzador respeta la configuración inyectada
-- **GIVEN** `GAMEHUB_CONFIG` apunta a un archivo con `app.port` distinto del de la carpeta de la aplicación
-- **WHEN** se arranca el panel con el lanzador sin indicar puerto
-- **THEN** escucha en el puerto de ese archivo
+#### Scenario: The launcher honours the injected configuration
+- **GIVEN** `GAMEHUB_CONFIG` points to a file whose `app.port` differs from the application folder's file
+- **WHEN** the panel is started with the launcher without a port argument
+- **THEN** it listens on the port from that file
 
-### Requirement: Arranque con configuración ausente o inválida
-Si el archivo de configuración no existe, no se puede leer o no es YAML válido, el panel y la CLI
-SHALL negarse a arrancar con un mensaje que indique la ruta, qué ocurre y qué hacer, y SHALL
-terminar con código distinto de cero, sin traza de error como único mensaje.
+### Requirement: Startup with a missing or invalid configuration
+If the configuration file does not exist, cannot be read or is not valid YAML, the panel and the
+CLI SHALL refuse to start with a message that states the path, what is wrong and what to do, and
+SHALL exit with a non-zero code; a traceback SHALL NOT be the only message.
 
-#### Scenario: Archivo inexistente
-- **GIVEN** la ruta resuelta no existe
-- **WHEN** el panel arranca
-- **THEN** termina con código distinto de cero
-- **AND** el mensaje indica la ruta buscada y que se cree el archivo o se corrija `GAMEHUB_CONFIG`
+#### Scenario: File does not exist
+- **GIVEN** the resolved path does not exist
+- **WHEN** the panel starts
+- **THEN** it exits with a non-zero code
+- **AND** the message states the path searched and to create the file or fix `GAMEHUB_CONFIG`
 
-#### Scenario: YAML inválido
-- **GIVEN** el archivo existe pero su contenido no es YAML válido
-- **WHEN** el panel o `manage.py` arrancan
-- **THEN** terminan con código distinto de cero
-- **AND** el mensaje indica la ruta y la línea del error
+#### Scenario: Invalid YAML
+- **GIVEN** the file exists but its content is not valid YAML
+- **WHEN** the panel or `manage.py` starts
+- **THEN** it exits with a non-zero code
+- **AND** the message states the path and the line of the error
 
-#### Scenario: Contenido que no es un mapa
-- **GIVEN** el archivo es YAML válido pero vacío o con una lista en la raíz
-- **WHEN** el panel arranca
-- **THEN** termina con código distinto de cero con un mensaje que indica que el archivo no tiene el formato esperado
+#### Scenario: Content is not a mapping
+- **GIVEN** the file is valid YAML but empty or with a list at the root
+- **WHEN** the panel starts
+- **THEN** it exits with a non-zero code with a message saying the file does not have the expected format
 
-### Requirement: Escritura segura de la configuración
-Cada escritura del archivo de configuración SHALL ser atómica: el archivo queda con el contenido
-anterior completo o con el nuevo completo, nunca a medias. Si la escritura falla, el contenido
-anterior SHALL conservarse y la acción que la pidió SHALL informar del fallo al usuario.
+### Requirement: Safe configuration writes
+Every write of the configuration file SHALL be atomic: the file holds either the complete previous
+content or the complete new content, never a partial one. If a write fails, the previous content
+SHALL be kept and the action that requested the write SHALL report the failure to the user.
 
-#### Scenario: Fallo al escribir
-- **GIVEN** la escritura del archivo nuevo falla (por ejemplo, disco lleno o sin permiso)
-- **WHEN** un administrador guarda la página Ajustes
-- **THEN** el archivo de configuración conserva íntegro su contenido anterior
-- **AND** la página informa de que no se pudo guardar y de qué comprobar, en lugar de confirmar el guardado
+#### Scenario: Write failure
+- **GIVEN** writing the new file fails (for example, disk full or no permission)
+- **WHEN** an administrator saves the settings page
+- **THEN** the configuration file keeps its previous content intact
+- **AND** the page reports that the settings could not be saved and what to check, instead of confirming the save
 
-#### Scenario: Sin archivos temporales residuales
-- **WHEN** una escritura termina, con éxito o con fallo
-- **THEN** no queda ningún archivo temporal junto al archivo de configuración
+#### Scenario: No leftover temporary files
+- **WHEN** a write finishes, successfully or not
+- **THEN** no temporary file remains next to the configuration file
 
-### Requirement: Conservación de claves no gestionadas
-Guardar la configuración desde cualquier componente SHALL conservar las claves y valores que ese
-componente no modifica, incluidas claves desconocidas para el panel.
+### Requirement: Unmanaged keys are preserved
+Saving the configuration from any component SHALL keep the keys and values that component does not
+change, including keys unknown to the panel.
 
-#### Scenario: Claves ajenas conservadas
-- **GIVEN** el archivo contiene una clave que el panel no conoce
-- **WHEN** un administrador guarda la página Ajustes
-- **THEN** la clave desconocida y su valor siguen en el archivo
+#### Scenario: Foreign keys preserved
+- **GIVEN** the file contains a key the panel does not know
+- **WHEN** an administrator saves the settings page
+- **THEN** the unknown key and its value are still in the file

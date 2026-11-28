@@ -1,14 +1,14 @@
 schema: spec-driven
 
 context: |
-  Language: es
-  All artifacts must be written in es.
-  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Language: en
+  All artifacts must be written in English. The project language is English (code, comments,
+  commits, docs, specs); only the user interface is bilingual (English by default, Spanish).
 
   Product: Game Central Hub, a web panel (FastAPI + Jinja2 + HTMX) to install, run, configure and
   back up Steam dedicated game servers (SteamCMD) on ONE Windows Server box, including Server Core
   (no desktop). Users are non-technical: every state, action and error must be explained in plain
-  Spanish with what to do next.
+  language, in the user's UI language, with what to do next.
 
   Runtime and layout:
   - Python 3.14 in production, running as the Windows service gamehub_service (WinSW, LocalSystem).
@@ -20,7 +20,8 @@ context: |
   - PowerShell scripts MUST run on Windows PowerShell 5.1 and stay ASCII-only.
   - User docs live in docs/ (eunomai living docs, frontmatter, docs-check). Normative behaviour lives
     in openspec/specs. Design rationale lives in each change's design.md.
-  - Baseline analysis and plan: analysis/2026-11-28-rediseno.md.
+  - Baseline analysis and plan: analysis/2026-11-28-redesign.md.
+  - Public repository (MIT). Commits carry no AI co-author trailer; AI assistance is disclosed in PRs.
 
   Decisions already taken (analysis section 5):
   - Game processes survive a panel restart; the panel re-attaches to them.
@@ -32,19 +33,19 @@ context: |
   - Single admin user, forced password change on first login; panel is LAN/VPN only, with login
     rate limiting.
   - UE5 on Server Core: verify dsound.dll on a clean VM; never redistribute OS DLLs.
-  - Migrate to htmx 2.x.
+  - Migrate to htmx 2.x. UI translated with English as default and Spanish (capability panel-i18n).
   - No baseline specs of current behaviour: each change writes the target requirements.
-  - Stay on Python; ship the embeddable Python distribution to remove the system Python install.
-  - License MIT. Never commit or release third-party binaries (VC++/DirectX installers, SteamCMD,
-    OS DLLs, tool executables); they are downloaded from official sources at install time and cached.
-  - No public release until the redesign is complete. Final distribution: the server installs or
-    updates itself by downloading a GitHub release (source + checksums) or cloning the repo; the
-    deploy tool remains for remote management. While the repo is private this needs a read-only token.
+  - Stay on Python 3.14; ship the embeddable Python distribution to remove the system Python install.
+  - Never commit or release third-party binaries (VC++/DirectX installers, SteamCMD, OS DLLs, tool
+    executables); they are downloaded from official sources at install time and cached.
+  - No release until the redesign is complete. Final distribution: the server installs or updates
+    itself by downloading a GitHub release (source + checksums) or cloning the repo; the deploy
+    tool remains for remote management.
 
 rules:
   proposal:
     - State explicitly what is out of scope.
-    - Name every affected capability and link the relevant section of analysis/2026-11-28-rediseno.md.
+    - Name every affected capability and link the relevant section of analysis/2026-11-28-redesign.md.
     - Describe user-visible impact for a non-technical operator.
   specs:
     - Every requirement has at least one scenario with explicit WHEN and THEN steps.
@@ -52,7 +53,7 @@ rules:
     - Cover failure paths (bad input, missing files, interrupted SteamCMD, concurrent actions,
       expired session) as scenarios, not only the happy path.
     - Specify user-facing messages by meaning and required content (what happened + what to do),
-      not by literal wording.
+      not by literal wording; they must exist in every supported UI language.
   design:
     - List the alternatives considered and why they were rejected.
     - Describe the impact on Windows Server Core, PowerShell 5.1 and existing installations

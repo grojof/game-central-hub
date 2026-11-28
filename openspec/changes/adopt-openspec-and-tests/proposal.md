@@ -2,87 +2,82 @@
 
 ## Why
 
-El proyecto no tiene ni un test, y el rediseño que viene (estados, trabajos, nueva interfaz) toca
-el núcleo del panel: sin una red de seguridad automática cada cambio puede romper en silencio lo que
-ya funciona en el servidor de producción. Además, hoy no es posible probar el panel sin tocar el
-`config.yaml` real del repositorio, las dependencias transitivas se instalan sin fijar ni verificar
-(así llegaron a producción `starlette` y `python-multipart` con vulnerabilidades) y desarrollo
-(Python 3.12), CI (inexistente) y servidor (Python 3.14) no usan el mismo entorno. Este cambio
-crea la base de calidad sobre la que se construyen todos los demás
-(`analysis/2026-11-28-rediseno.md`, §2.5, §4.5, §5 decisiones 11–13 y §6 cambio 1).
+The project has no tests at all, and the coming redesign (states, jobs, new UI) touches the core
+of the panel: without an automatic safety net every change can silently break what already works
+on the production server. Today the panel cannot even be tested without touching the repository's
+`config.yaml`, transitive dependencies are installed unpinned and unverified (that is how
+`starlette` and `python-multipart` with known vulnerabilities reached production), and
+development (Python 3.12), CI (none) and the server (Python 3.14) do not share one environment.
+This change builds the quality baseline every later change relies on
+(`analysis/2026-11-28-redesign.md`, §2.5, §4.5, §5 decisions 11–13 and §6 change 1).
 
 ## What Changes
 
-- **Configuración con ubicación única e inyectable.** Una sola función resuelve dónde está
-  `config.yaml` (variable de entorno `GAMEHUB_CONFIG` o, si no existe, la carpeta de la
-  aplicación) y la usan el panel, el lanzador, la página Ajustes, la persistencia de SteamCMD y
-  `manage.py`. Las escrituras pasan a ser atómicas. Si la configuración no existe o no se puede
-  leer, el arranque falla con un mensaje claro en lugar de una traza.
-- **Arnés de tests Python**: pytest + `TestClient`, capas unidad / API / CLI / integración con
-  marcadores, fixtures con configuración, base de datos y carpetas temporales, utilidad de espera
-  por condición (sin `sleep`) y pruebas de caracterización de los módulos que el rediseño va a
-  tocar (restauración de backups, E/S de configuración de los drivers, autenticación, `manage.py`).
-- **PowerShell comprobable**: `deploy.ps1` y `setup-server.ps1` se pueden cargar sin ejecutar su
-  programa principal; Pester 5 y PSScriptAnalyzer con reglas para PowerShell 5.1 y una
-  comprobación de que los scripts son ASCII.
-- **Dependencias bloqueadas y verificadas**: `requirements.in` (directas) → `requirements.txt`
-  generado con todo el árbol fijado y con hashes, válido para Windows y Linux; el instalador
-  instala con `--require-hashes` y solo paquetes binarios. Dependencias de desarrollo aparte.
-  `pip-audit` en CI.
-- **Python 3.14 como única versión soportada**: declarada en el proyecto, usada en CI y en el
-  entorno de desarrollo; el instalador usa 3.14.10 por defecto y **recrea el entorno virtual si
-  fue creado con otra versión**.
-- **Paquete e instalación solo con archivos de ejecución**: una lista única de exclusiones (tests,
-  specs, skills, análisis, docs, herramientas de desarrollo) compartida por el instalador y la
-  herramienta de deploy.
-- **CI en GitHub Actions**: tests Python en Linux, tests de Windows + Pester + PSScriptAnalyzer
-  en Windows PowerShell 5.1 (filtrado por rutas), `pip-audit` y `openspec validate --strict`.
-- **Gobierno del repo**: sección "flujo con specs y nivel de calidad" en `AGENTS.md`,
-  `CHANGELOG.md`, `LICENSE` **MIT** y `THIRD_PARTY_NOTICES.md`; las skills propias, que declaraban
-  Apache-2.0, pasan a MIT como el resto del proyecto. El repositorio sigue siendo privado; la
-  licencia no obliga a publicarlo.
+- **One, injectable configuration location.** A single function resolves where `config.yaml` is
+  (environment variable `GAMEHUB_CONFIG`, otherwise the application folder) and it is used by the
+  panel, the launcher, the settings page, SteamCMD path persistence and `manage.py`. Writes become
+  atomic. A missing or unreadable configuration stops startup with a clear message instead of a
+  traceback.
+- **Python test harness**: pytest + `TestClient`, unit / API / CLI / integration layers with
+  markers, fixtures with temporary configuration, database and folders, a wait-for-condition
+  helper (no `sleep`), and characterization tests for the modules the redesign will touch (backup
+  restore, driver config I/O, authentication, `manage.py`).
+- **Testable PowerShell**: `deploy.ps1` and `setup-server.ps1` can be loaded without running their
+  main program; Pester 5 and PSScriptAnalyzer with Windows PowerShell 5.1 rules and an ASCII check.
+- **Locked, verified dependencies**: `requirements.in` (direct) → generated `requirements.txt`
+  with the whole tree pinned and hashed, valid for Windows and Linux; the installer installs with
+  `--require-hashes` and binary packages only. Separate development dependencies. `pip-audit` in CI.
+- **Python 3.14 as the only supported version**: declared in the project, used in CI and in the
+  development environment; the installer defaults to 3.14.10 and **recreates the virtual
+  environment if it was built with another version**.
+- **Runtime-only package and installation**: one shared exclusion list (tests, specs, skills,
+  analysis, docs, development tools) used by both the installer and the deploy tool.
+- **GitHub Actions CI**: Python tests on Linux; Windows tests, Pester and PSScriptAnalyzer on
+  Windows PowerShell 5.1; an end-to-end installer run on Windows; `pip-audit` and
+  `openspec validate --strict`. The required checks are added to the `main` ruleset.
+- **Repository governance**: a "Spec-driven workflow and quality bar" section in `AGENTS.md` and a
+  `CHANGELOG.md`.
 
-**Fuera de alcance**: cualquier cambio de funcionalidad, interfaz o ciclo de vida de los
-servidores de juego; actualizar `fastapi`/`uvicorn` (va con su propio cambio, ya con tests); la
-caché de prerequisitos y la verificación de descargas del instalador (cambio
-`prerequisites-cache`); dividir los scripts PowerShell en módulos; protección de ramas en GitHub
-(depende del plan de la cuenta). El cambio 0 (PR #1) se rebasa después sobre este y añade sus
-propios tests de regresión.
+**Out of scope**: any change to game-server functionality, UI or lifecycle; UI translation
+(`panel-i18n`, part of the UI redesign); upgrading `fastapi`/`uvicorn` (own change, with tests);
+the prerequisites cache and download verification in the installer (`prerequisites-cache`);
+splitting the PowerShell scripts into modules. License, security policy and third-party notices
+already landed in PR #2. Change 0 (PR #1) is rebased on this change afterwards and adds its own
+regression tests.
 
-**Impacto para el operador**: ninguno visible en el uso diario. En la siguiente actualización el
-instalador verifica cada paquete por hash, puede recrear el entorno virtual (tarda un poco más
-esa vez) y deja de copiar al servidor archivos que no hacen falta para ejecutar el panel. Si la
-configuración falta o está dañada, el servicio lo dice claramente en su log.
+**Operator impact**: nothing visible in daily use. On the next update the installer verifies
+every package by hash, may recreate the virtual environment (that update takes a little longer)
+and stops copying files the panel does not need to run. If the configuration is missing or
+damaged, the service says so clearly in its log.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `panel-config`: dónde vive la configuración del panel, cómo la localizan todos los componentes
-  y cómo se lee y se escribe de forma segura.
-- `panel-installer`: comportamiento de `setup-server.ps1` al instalar o actualizar — versión de
-  Python, entorno virtual, instalación verificada de dependencias y qué archivos se copian.
-- `deploy-tool`: comportamiento de `deploy.ps1`/`manage.py` — en este cambio, qué contiene el
-  paquete que se envía al servidor.
+- `panel-config`: where the panel's configuration lives, how every component finds it and how it
+  is read and written safely.
+- `panel-installer`: behaviour of `setup-server.ps1` when installing or updating — Python
+  version, virtual environment, verified dependency installation and which files are copied.
+- `deploy-tool`: behaviour of `deploy.ps1`/`manage.py` — in this change, what the package sent to
+  the server contains.
 
 ### Modified Capabilities
 
-Ninguna (no existen specs previas en `openspec/specs/`).
+None (there are no specs under `openspec/specs/` yet).
 
 ## Impact
 
-- **Código**: nuevo `core/config.py`; `main.py`, `run.py`, `manage.py`, `routers/settings.py` y
-  `routers/dashboard.py` pasan a usarlo. `setup/setup-server.ps1` (versión de Python, recreación
-  del venv, `pip --require-hashes --only-binary`, exclusiones) y `setup/deploy.ps1` (exclusiones)
-  ganan una guarda para poder cargarse sin ejecutarse. Nuevo `setup/runtime-exclude.txt`.
-- **Dependencias**: `requirements.in`, `requirements.txt` (generado con hashes),
-  `requirements-dev.in`/`requirements-dev.txt`; `uv` como herramienta de desarrollo solo para
-  generar los bloqueos. Pester 5 y PSScriptAnalyzer como herramientas de desarrollo.
-- **Archivos nuevos**: `pyproject.toml` (metadatos y configuración de pytest/coverage),
+- **Code**: new `core/config.py`; `main.py`, `run.py`, `manage.py`, `routers/settings.py` and
+  `routers/dashboard.py` use it. `setup/setup-server.ps1` (Python version, venv recreation,
+  `pip --require-hashes --only-binary`, exclusions) and `setup/deploy.ps1` (exclusions) gain a
+  guard so they can be loaded without running. New `setup/runtime-exclude.txt`.
+- **Dependencies**: `requirements.in`, `requirements.txt` (generated, hashed),
+  `requirements-dev.in`/`requirements-dev.txt`; `uv` as a development-only tool to compile the
+  locks. Pester 5 and PSScriptAnalyzer as development tools.
+- **New files**: `pyproject.toml` (metadata and pytest/coverage configuration),
   `.python-version`, `tests/**`, `.github/workflows/ci.yml`, `PSScriptAnalyzerSettings.psd1`,
-  `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
-- **Documentación**: `AGENTS.md`, `docs/setup-dev-windows.md`, `docs/setup-dev.md`,
-  `docs/dependencies.md`, `docs/configuration.md`, `docs/setup-production.md`; skills
-  `hub-core` y `game-hub-driver`.
-- **Servidores ya instalados**: la primera actualización tras este cambio recrea el `.venv` si no
-  es de Python 3.14 y reinstala dependencias verificadas; `config.yaml`, datos y juegos no se tocan.
+  `CHANGELOG.md`.
+- **Docs**: `AGENTS.md`, `docs/setup-dev-windows.md`, `docs/setup-dev.md`, `docs/dependencies.md`,
+  `docs/configuration.md`, `docs/setup-production.md`; skills `hub-core` and `game-hub-driver`.
+- **Existing installations**: the first update after this change recreates `.venv` if it is not
+  Python 3.14 and reinstalls verified dependencies; `config.yaml`, data and games are untouched.

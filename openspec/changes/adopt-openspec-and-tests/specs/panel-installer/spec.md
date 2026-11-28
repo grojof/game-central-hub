@@ -2,100 +2,100 @@
 
 ## Purpose
 
-Define cómo `setup-server.ps1` instala o actualiza el panel en el servidor: qué versión de Python
-usa, cómo prepara el entorno virtual, cómo instala dependencias verificadas y qué archivos copia.
+Define how `setup-server.ps1` installs or updates the panel on the server: which Python version it
+uses, how it prepares the virtual environment, how it installs verified dependencies and which
+files it copies.
 
 ## ADDED Requirements
 
-### Requirement: Versión de Python soportada
-El instalador SHALL ejecutar el panel con CPython 3.14. Si ya hay un Python 3.14.x en el
-servidor SHALL usarlo; si no, SHALL instalar la versión de parche configurada por defecto
-(3.14.10). Nunca SHALL usar otra versión menor de Python.
+### Requirement: Supported Python version
+The installer SHALL run the panel with CPython 3.14. If a Python 3.14.x is already present on the
+server it SHALL use it; otherwise it SHALL install the configured default patch version (3.14.10).
+It SHALL never use another minor version of Python.
 
-#### Scenario: Python 3.14 ya instalado
-- **GIVEN** el servidor tiene Python 3.14.x
-- **WHEN** se ejecuta el instalador
-- **THEN** usa ese Python sin instalar otro
+#### Scenario: Python 3.14 already installed
+- **GIVEN** the server has Python 3.14.x
+- **WHEN** the installer runs
+- **THEN** it uses that Python without installing another
 
-#### Scenario: Solo hay otra versión de Python
-- **GIVEN** el servidor solo tiene Python 3.12
-- **WHEN** se ejecuta el instalador
-- **THEN** instala Python 3.14.10 y lo usa para el panel
+#### Scenario: Only another Python version present
+- **GIVEN** the server only has Python 3.12
+- **WHEN** the installer runs
+- **THEN** it installs Python 3.14.10 and uses it for the panel
 
-#### Scenario: Sin Python 3.14 y con instalación de Python desactivada
-- **GIVEN** el servidor no tiene Python 3.14 y se indica no instalar Python
-- **WHEN** se ejecuta el instalador
-- **THEN** termina con error indicando que falta Python 3.14 y cómo instalarlo
-- **AND** no modifica la aplicación instalada
+#### Scenario: No Python 3.14 and Python installation disabled
+- **GIVEN** the server has no Python 3.14 and the installer is told not to install Python
+- **WHEN** the installer runs
+- **THEN** it exits with an error saying Python 3.14 is missing and how to install it
+- **AND** it does not modify the installed application
 
-### Requirement: Entorno virtual acorde a la versión de Python
-El entorno virtual de la aplicación SHALL estar creado con el Python 3.14 en uso. Si existe uno
-creado con otra versión menor, o está incompleto, el instalador SHALL recrearlo; la configuración,
-los datos y los servidores de juego no SHALL modificarse por ello.
+### Requirement: Virtual environment matches the Python version
+The application's virtual environment SHALL be built with the Python 3.14 in use. If an existing
+one was built with another minor version, or is incomplete, the installer SHALL recreate it; the
+configuration, data and game servers SHALL NOT be modified by this.
 
-#### Scenario: Entorno virtual de otra versión
-- **GIVEN** el entorno virtual existente fue creado con Python 3.12
-- **WHEN** se ejecuta el instalador
-- **THEN** el entorno virtual queda recreado con Python 3.14
-- **AND** `config.yaml`, la carpeta de datos y la de servidores de juego quedan intactos
+#### Scenario: Virtual environment from another version
+- **GIVEN** the existing virtual environment was built with Python 3.12
+- **WHEN** the installer runs
+- **THEN** the virtual environment is recreated with Python 3.14
+- **AND** `config.yaml`, the data folder and the game servers folder are left intact
 
-#### Scenario: Entorno virtual correcto
-- **GIVEN** el entorno virtual existente es de Python 3.14
-- **WHEN** se ejecuta el instalador
-- **THEN** lo reutiliza sin recrearlo
+#### Scenario: Correct virtual environment
+- **GIVEN** the existing virtual environment is Python 3.14
+- **WHEN** the installer runs
+- **THEN** it reuses it without recreating it
 
-#### Scenario: Entorno virtual dañado
-- **GIVEN** la carpeta del entorno virtual existe pero le falta el ejecutable de Python
-- **WHEN** se ejecuta el instalador
-- **THEN** lo recrea
+#### Scenario: Damaged virtual environment
+- **GIVEN** the virtual environment folder exists but its Python executable is missing
+- **WHEN** the installer runs
+- **THEN** it recreates it
 
-### Requirement: Instalación verificada de dependencias
-El instalador SHALL instalar exactamente el conjunto de dependencias bloqueado del proyecto,
-comprobando el hash de cada paquete y usando solo paquetes precompilados. Si un paquete no
-coincide, falta o necesitaría compilarse, SHALL detenerse con un mensaje que nombre el paquete y
-qué hacer.
+### Requirement: Verified dependency installation
+The installer SHALL install exactly the project's locked dependency set, checking the hash of
+every package and using prebuilt packages only. If a package does not match, is missing or would
+need to be compiled, it SHALL stop with a message that names the package and what to do.
 
-#### Scenario: Conjunto bloqueado íntegro
-- **WHEN** se ejecuta el instalador con el archivo de dependencias bloqueado del proyecto
-- **THEN** el entorno virtual contiene exactamente las versiones bloqueadas
+#### Scenario: Intact locked set
+- **WHEN** the installer runs with the project's locked dependency file
+- **THEN** the virtual environment contains exactly the locked versions
 
-#### Scenario: Hash que no coincide
-- **GIVEN** un paquete descargado no coincide con su hash bloqueado
-- **WHEN** se ejecuta el instalador
-- **THEN** termina con error nombrando el paquete
-- **AND** no da la instalación por completada
+#### Scenario: Hash mismatch
+- **GIVEN** a downloaded package does not match its locked hash
+- **WHEN** the installer runs
+- **THEN** it exits with an error naming the package
+- **AND** it does not report the installation as complete
 
-#### Scenario: Paquete que necesitaría compilarse
-- **GIVEN** para un paquete bloqueado no hay versión precompilada para el servidor
-- **WHEN** se ejecuta el instalador
-- **THEN** termina con error nombrando el paquete en lugar de intentar compilarlo
+#### Scenario: Package that would need compiling
+- **GIVEN** there is no prebuilt package for the server for a locked dependency
+- **WHEN** the installer runs
+- **THEN** it exits with an error naming the package instead of trying to compile it
 
-#### Scenario: Fallo tras detener el servicio
-- **GIVEN** el servicio del panel estaba en marcha y el instalador lo detuvo para actualizar
-- **WHEN** la instalación de dependencias falla
-- **THEN** el instalador intenta arrancar de nuevo el servicio antes de terminar con error
+#### Scenario: Failure after stopping the service
+- **GIVEN** the panel service was running and the installer stopped it to update
+- **WHEN** installing the dependencies fails
+- **THEN** the installer tries to start the service again before exiting with an error
 
-### Requirement: Solo archivos de ejecución en la aplicación instalada
-El instalador SHALL copiar a la carpeta de la aplicación únicamente los archivos necesarios para
-ejecutar el panel. No SHALL copiar tests, specs, skills de asistentes, análisis, documentación,
-herramientas de desarrollo, scripts de instalación ni cachés o entornos locales.
+### Requirement: Only runtime files in the installed application
+The installer SHALL copy into the application folder only the files needed to run the panel. It
+SHALL NOT copy tests, specs, assistant skills, analysis, documentation, development tools,
+installation scripts, caches or local environments.
 
-#### Scenario: Carpetas de desarrollo excluidas
-- **GIVEN** el origen contiene `tests/`, `openspec/`, `.agents/`, `.claude/`, `analysis/`, `docs/`, `tools/` y `setup/`
-- **WHEN** se ejecuta el instalador
-- **THEN** ninguna de esas carpetas aparece en la carpeta de la aplicación
-- **AND** sí aparecen el código, las plantillas, los estáticos, `manage.py`, `run.py` y el archivo de dependencias bloqueado
+#### Scenario: Development folders excluded
+- **GIVEN** the source contains `tests/`, `openspec/`, `.agents/`, `.claude/`, `analysis/`, `docs/`, `tools/` and `setup/`
+- **WHEN** the installer runs
+- **THEN** none of those folders appear in the application folder
+- **AND** the code, templates, static files, `manage.py`, `run.py` and the locked dependency file are present
 
-### Requirement: Conservación de la configuración en actualizaciones
-Si la carpeta de la aplicación ya tiene `config.yaml`, el instalador SHALL conservarlo y no
-sobrescribirlo con el del origen. En una instalación nueva SHALL copiar el del origen.
+### Requirement: Configuration preserved on updates
+If the application folder already has a `config.yaml`, the installer SHALL keep it and SHALL NOT
+overwrite it with the source's. On a fresh installation it SHALL copy the source's.
 
-#### Scenario: Actualización con configuración existente
-- **GIVEN** la aplicación instalada tiene un `config.yaml` con una `secret_key` propia
-- **WHEN** se ejecuta el instalador desde un origen que trae otro `config.yaml`
-- **THEN** la `secret_key` instalada no cambia
+#### Scenario: Update with existing configuration
+- **GIVEN** the installed application has a `config.yaml` with its own `secret_key`
+- **WHEN** the installer runs from a source that brings another `config.yaml`
+- **THEN** the installed `secret_key` does not change
 
-#### Scenario: Instalación nueva
-- **GIVEN** la carpeta de la aplicación no tiene `config.yaml`
-- **WHEN** se ejecuta el instalador
-- **THEN** queda copiado el `config.yaml` del origen
+#### Scenario: Fresh installation
+- **GIVEN** the application folder has no `config.yaml`
+- **WHEN** the installer runs
+- **THEN** the source's `config.yaml` is copied
