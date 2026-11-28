@@ -93,7 +93,10 @@ never silently go back to a vulnerable version. `requirements.in` (direct, `==`)
 `uv pip compile --universal --generate-hashes --python-version 3.14` (platform markers and hashes
 of every wheel: valid on Windows and on Linux/CI). The name `requirements.txt` is kept so the
 installer, docs and `setup-dev.sh` do not break. Development: `requirements-dev.in` (pytest,
-httpx, pytest-cov, pip-audit, uv) with `-c requirements.txt` → `requirements-dev.txt`. The server
+httpx2, pytest-cov, pip-audit, uv) with `-c requirements.txt` → `requirements-dev.txt`. `httpx2`
+rather than `httpx`: Starlette 1.x's `TestClient` (used by FastAPI's) deprecates plain `httpx` and
+ships `httpx2` in its `full` extra; with warnings as errors the deprecated client would fail every
+API test. The server
 installs with `pip install --require-hashes --only-binary=:all: -r requirements.txt` using the
 `pip` bundled with Python 3.14.10 (the unpinned `pip/setuptools/wheel` upgrade is removed; no
 dependency needs compiling). `uv` is only used to compile the locks; CI checks they are up to date

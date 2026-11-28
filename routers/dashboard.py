@@ -8,8 +8,8 @@ from fastapi.templating import Jinja2Templates
 
 import database
 from auth_utils import get_current_user
+from core.config import ConfigError, save_config
 from core.process_manager import process_manager
-import yaml
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd
 
 router = APIRouter()
@@ -76,12 +76,10 @@ async def steamcmd_install(request: Request, user=Depends(get_current_user)):
         None, partial(install_steamcmd, request.app.state.config, install_dir)
     )
     if result.get("ok"):
-        _persist_config(request.app.state.config)
+        try:
+            save_config(request.app.state.config, request.app.state.config_path)
+        except ConfigError as exc:
+            result = {**result, "ok": False, "message": "SteamCMD se instaló, pero no se pudo guardar su ruta.", "error": str(exc)}
+            return JSONResponse(result, status_code=500)
     status_code = 200 if result.get("ok") else 400
     return JSONResponse(result, status_code=status_code)
-
-
-def _persist_config(config: dict):
-    path = BASE_DIR / "config.yaml"
-    with open(path, "w", encoding="utf-8") as f:
-        yaml.dump(config, f, allow_unicode=True, default_flow_style=False, sort_keys=False)

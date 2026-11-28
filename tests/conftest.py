@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
+import shutil
+import stat
 import sys
 from pathlib import Path
 
@@ -38,6 +41,32 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             red=True,
         )
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+@pytest.fixture(scope="session", autouse=True)
+def repo_config_read_only():
+    """Make the repository config.yaml read-only for the whole run.
+
+    Barrier that does not depend on the code under test being right: even a test written before
+    the implementation (TDD red phase) cannot modify the real configuration.
+    """
+    if not REPO_CONFIG.exists():
+        yield
+        return
+    original_mode = REPO_CONFIG.stat().st_mode
+    os.chmod(REPO_CONFIG, stat.S_IREAD)
+    try:
+        yield
+    finally:
+        os.chmod(REPO_CONFIG, original_mode | stat.S_IWRITE)
+
+
+@pytest.fixture(autouse=True)
+def repo_config_unchanged():
+    """Fail the offending test immediately if the repository config.yaml changed."""
+    before = _hash(REPO_CONFIG)
+    yield
+    assert _hash(REPO_CONFIG) == before, "this test modified the repository config.yaml"
 
 
 @pytest.fixture(autouse=True)
@@ -87,6 +116,72 @@ def db(config_data: dict, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = Path(config_data["paths"]["data"]) / "hub.db"
     asyncio.run(database.init_db(str(path)))
     return path
+
+
+@pytest.fixture(autouse=True)
+def guard_real_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail before touching disk if any code opens a database outside the test folder.
+
+    Applies to every test (app, CLI, unit). Permanent safety net: whatever the configuration
+    wiring does, a test can never create or open the operator's real database
+    (e.g. C:\\gamehub\\data\\hub.db).
+    """
+    import database
+
+    real_init_db = database.init_db
+
+    async def guarded_init_db(path: str):
+        if not Path(path).resolve().is_relative_to(tmp_path.resolve()):
+            pytest.fail(f"The app tried to open a database outside the test folder: {path}")
+        return await real_init_db(path)
+
+    monkeypatch.setattr(database, "init_db", guarded_init_db)
+    monkeypatch.setattr(database, "_db_path", database._db_path)  # restored after the test
+
+
+RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py",
+                 "core", "routers", "drivers", "templates", "static")
+
+
+@pytest.fixture(scope="session")
+def app_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A throwaway copy of the application's runtime files, without any config.yaml.
+
+    Tests that start the real entry points as subprocesses (run.py, manage.py) run this copy, so
+    by construction they cannot reach the repository's configuration or data.
+    """
+    target = tmp_path_factory.mktemp("app-copy")
+    for name in RUNTIME_ITEMS:
+        source = REPO_ROOT / name
+        if source.is_dir():
+            shutil.copytree(source, target / name, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy2(source, target / name)
+    return target
+
+
+@pytest.fixture
+def app_client(config_file: Path, guard_real_paths: None):
+    """The real FastAPI app (lifespan included) running on the temporary configuration."""
+    from fastapi.testclient import TestClient
+
+    import main
+
+    with TestClient(main.app) as client:
+        yield client
+
+
+@pytest.fixture
+def logged_in_client(app_client, config_data: dict):
+    """``app_client`` with an authenticated admin session cookie."""
+    response = app_client.post(
+        "/login",
+        data={"username": config_data["app"]["default_admin_username"],
+              "password": config_data["app"]["default_admin_password"]},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303, response.text
+    return app_client
 
 
 @pytest.fixture(autouse=True)

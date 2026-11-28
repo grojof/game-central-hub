@@ -9,6 +9,7 @@
 
 pytest==9.2.0
 pytest-cov==7.1.0
-httpx==0.29.0
+# starlette.testclient (used by FastAPI's TestClient) uses httpx2; plain httpx is deprecated there.
+httpx2==2.16.2
 pip-audit==2.10.1
 uv==0.13.10
