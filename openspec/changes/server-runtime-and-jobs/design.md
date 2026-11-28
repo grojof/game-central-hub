@@ -188,8 +188,8 @@ hexadecimal. Reason keys map to messages through the catalog of D15.
 ### D10. State machine (`core/runtime.py`)
 States and allowed transitions:
 `not_installed → installing`, `installing → stopped | not_installed`, `stopped|crashed → starting`,
-`starting → running | crashed`, `running → stopping | crashed`, `stopping → stopped`,
-`stopped|crashed → installing` (update/repair). Any other transition is a bug and raises. A job
+`starting → running | crashed | stopping`, `running → stopping | crashed`, `stopping → stopped`,
+`stopped|crashed → installing` (update/repair), `stopped → not_installed` (reconciliation finds the game files gone). Any other transition raises `InvalidTransition`. Transitions are a single `UPDATE … WHERE state IN (<allowed origins>)`, so concurrent requests from the panel and `manage.py` cannot both succeed. A job
 puts the server in `installing` and, when it ends, the manifest check decides `stopped` or
 `not_installed`. The generic driver has no Steam app: its servers start in `stopped` and never
 enter `installing`.
