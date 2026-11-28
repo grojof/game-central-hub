@@ -1,81 +1,81 @@
 ---
 type: how-to
-title: "Entorno de desarrollo en WSL / Linux / macOS"
-description: "Desarrollar y probar el panel sin Windows Server usando el mock server."
-tags: [desarrollo, wsl, linux]
-audience: desarrollador
+title: "Development environment on WSL / Linux / macOS"
+description: "Develop and test the panel without Windows Server using the mock server."
+tags: [development, wsl, linux]
+audience: developer
 related: [setup-dev-windows.md]
 ---
 
-# Entorno de desarrollo (WSL / Linux / macOS)
+# Development environment (WSL / Linux / macOS)
 
-Guía para desarrollar y probar el panel sin necesitar Windows Server.
+Guide to developing and testing the panel without needing Windows Server.
 
-Para desarrollo en Windows 11, ver [docs/setup-dev-windows.md](setup-dev-windows.md).
-Para producción en Windows Server, ver [docs/setup-production.md](setup-production.md).
+For development on Windows 11, see [docs/setup-dev-windows.md](setup-dev-windows.md).
+For production on Windows Server, see [docs/setup-production.md](setup-production.md).
 
-## Requisitos
+## Requirements
 
-- Windows 10/11 con WSL2, o cualquier Linux, o macOS
-- Python 3.11 o superior
+- Windows 10/11 with WSL2, or any Linux, or macOS
+- Python 3.11 or later
 
-## Instalación en WSL (Ubuntu)
+## Installation on WSL (Ubuntu)
 
 ```bash
-# 1. Instalar Python si no está
+# 1. Install Python if it isn't installed
 sudo apt update && sudo apt install python3 python3-pip python3-venv -y
 
-# 2. Clonar / abrir la carpeta del proyecto
-cd /ruta/al/proyecto
+# 2. Clone / open the project folder
+cd /path/to/project
 
-# 3. Ejecutar el script de setup
+# 3. Run the setup script
 bash setup/setup-dev.sh
 
-# 4. Activar el entorno
+# 4. Activate the environment
 source .venv/bin/activate
 
-# 5. Usar rutas locales: config.yaml apunta paths.* a C:\gamehub, que en Linux no existe.
-#    Edita config.yaml y pon, por ejemplo:  data: ./data   servers_base: ./gameservers
+# 5. Use local paths: config.yaml points paths.* to C:\gamehub, which doesn't exist on Linux.
+#    Edit config.yaml and set, for example:  data: ./data   servers_base: ./gameservers
 #    backups: ./gameservers/backups
 
-# 6. Arrancar con recarga automática (host/puerto de config.yaml)
+# 6. Start with automatic reload (host/port from config.yaml)
 python run.py --reload
 ```
 
-Accede en `http://localhost:9090` desde Windows.
+Open `http://localhost:9090` from Windows.
 
-## Probar sin juegos reales
+## Test without real games
 
-Los servidores Windows-only (Windrose, etc.) no arrancan en WSL.  
-Usa el mock server para probar la gestión de procesos y logs:
+Windows-only servers (Windrose, etc.) don't start on WSL.  
+Use the mock server to test process management and logs:
 
-1. Añade un servidor en el panel con driver `generic`
+1. Add a server in the panel with the `generic` driver
 2. Config:
-   - **Executable**: `/ruta/al/proyecto/.venv/bin/python`
-   - **Arguments**: `/ruta/al/proyecto/tools/mock_server.py --name TestServer`
-   (rutas absolutas: el proceso arranca en la carpeta del servidor; los argumentos no admiten comillas)
-3. Dale a Start — verás logs en tiempo real en la consola
+   - **Executable**: `/path/to/project/.venv/bin/python`
+   - **Arguments**: `/path/to/project/tools/mock_server.py --name TestServer`
+   (absolute paths: the process starts in the server's folder; arguments don't support quotes)
+3. Click Start — you will see logs in real time in the console
 
-El mock simula conexiones de jugadores, autosaves y eventos aleatorios.
+The mock simulates player connections, autosaves and random events.
 
-## Desarrollo con recarga automática
+## Development with automatic reload
 
-El flag `--reload` de uvicorn detecta cambios en archivos Python y recarga el servidor automáticamente. Los cambios en templates HTML se reflejan al refrescar el navegador (sin recarga del servidor).
+uvicorn's `--reload` flag detects changes in Python files and reloads the server automatically. Changes in HTML templates show up when you refresh the browser (without reloading the server).
 
-## Estructura de datos en desarrollo
+## Data layout in development
 
-La base de datos es `<paths.data>/hub.db` (con el paso 5, `./data/hub.db`). Para empezar limpio:
+The database is `<paths.data>/hub.db` (with step 5, `./data/hub.db`). To start clean:
 ```bash
 rm data/hub.db
 ```
-Se regenera automáticamente al arrancar.
+It is recreated automatically on startup.
 
-## Limitaciones en WSL vs Windows Server
+## Limitations on WSL vs Windows Server
 
-| Función | WSL/Linux | Windows Server |
+| Feature | WSL/Linux | Windows Server |
 |---------|-----------|---------------|
-| Panel web | ✅ | ✅ |
+| Web panel | ✅ | ✅ |
 | Mock server | ✅ | ✅ |
 | Enshrouded / Windrose / Conan (Windows-only) | ❌ | ✅ |
-| SteamCMD install | ❌ (descarga la versión Windows) | ✅ |
-| Servicio Windows | ❌ | ✅ |
+| SteamCMD install | ❌ (downloads the Windows version) | ✅ |
+| Windows service | ❌ | ✅ |

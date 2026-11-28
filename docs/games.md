@@ -1,61 +1,61 @@
 ---
 type: reference
-title: "Juegos soportados"
-description: "Referencia por driver — App IDs de SteamCMD, puertos, archivos de configuración, rutas de backup y problemas conocidos en Windows Server."
-tags: [drivers, enshrouded, windrose, conan-exiles, steamcmd, puertos]
-audience: operador
+title: "Supported games"
+description: "Per-driver reference — SteamCMD App IDs, ports, configuration files, backup paths and known issues on Windows Server."
+tags: [drivers, enshrouded, windrose, conan-exiles, steamcmd, ports]
+audience: operator
 related: [adding-drivers.md, backups.md, setup-production.md]
 ---
 
-# Juegos soportados
+# Supported games
 
-| Driver | Juego | App ID servidor | Puertos | Config editable en el panel |
+| Driver | Game | Server App ID | Ports | Config editable in the panel |
 |--------|-------|-----------------|---------|-----------------------------|
-| `enshrouded` | Enshrouded | 2278520 | `queryPort` UDP (15637 por defecto) | `enshrouded_server.json` |
-| `windrose` | Windrose | 4129620 | P2P (sin puerto fijo) | `R5/ServerDescription.json` |
-| `conan_exiles_enhanced` | Conan Exiles Enhanced | 443030 | 7777 UDP juego, 27015 UDP query | `ConanSandbox/Saved/Config/WindowsServer/*.ini` |
-| `generic` | Cualquier ejecutable | — | Los del juego | Ruta del `.exe` y argumentos |
+| `enshrouded` | Enshrouded | 2278520 | `queryPort` UDP (15637 by default) | `enshrouded_server.json` |
+| `windrose` | Windrose | 4129620 | P2P (no fixed port) | `R5/ServerDescription.json` |
+| `conan_exiles_enhanced` | Conan Exiles Enhanced | 443030 | 7777 UDP game, 27015 UDP query | `ConanSandbox/Saved/Config/WindowsServer/*.ini` |
+| `generic` | Any executable | — | The game's own | `.exe` path and arguments |
 
-Todos los drivers Steam se instalan y actualizan con **Install / Update** (SteamCMD anónimo).
-Ninguno tiene RCON ni parada limpia: **Stop** termina el proceso (los juegos guardan con su
-autosave). Haz un backup antes de parar si acabas de hacer cambios importantes.
+All Steam drivers are installed and updated with **Install / Update** (anonymous SteamCMD).
+None of them has RCON or a clean shutdown: **Stop** terminates the process (the games save with their
+autosave). Make a backup before stopping if you have just made important changes.
 
-El firewall de Windows del panel solo abre el puerto web. Los puertos de juego hay que abrirlos
-(salvo Enshrouded, que lo hace el driver) y redirigirlos en el router.
+The panel's Windows firewall rule only opens the web port. You have to open the game ports
+(except for Enshrouded, whose driver does it) and forward them on the router.
 
 ## Enshrouded
 
-- **Ejecutable:** `enshrouded_server.exe`, con `cwd` en la carpeta de instalación. Solo Windows.
-- **Config:** `enshrouded_server.json`, que genera el servidor en el primer arranque. El panel
-  edita nombre, jugadores (1-16), `queryPort`, IP de bind, preset de dificultad, chat y las
-  contraseñas de los grupos *Admin*, *Friend* y *Guest*. Conserva el resto (`gameSettings`,
-  `tags`, `bannedAccounts`, otros grupos).
-  - Contraseña vacía = conservar la actual. Un grupo que no existe solo se crea si le pones contraseña.
-  - Desde Content Update #2 ya no existen `password` ni `gamePort` globales: el acceso va por
-    `userGroups` y el único puerto es `queryPort`.
-  - `gameSettings` solo se aplica con el preset `Custom`; se edita a mano en el JSON.
-  - El servidor reescribe el JSON al apagarse: **edita la config con el servidor parado**.
-- **Firewall:** al arrancar, el driver crea la regla `GameHub Enshrouded UDP <puerto>` si no existe.
-- **Logs:** `logs/enshrouded_server.log` (consola del panel por *tail*).
-- **Backup:** `savegame/` + `enshrouded_server.json`. Restaurar copias antiguas: [backups.md](backups.md).
+- **Executable:** `enshrouded_server.exe`, with `cwd` in the installation folder. Windows only.
+- **Config:** `enshrouded_server.json`, which the server generates on first startup. The panel
+  edits the name, players (1-16), `queryPort`, bind IP, difficulty preset, chat and the
+  passwords of the *Admin*, *Friend* and *Guest* groups. It keeps everything else (`gameSettings`,
+  `tags`, `bannedAccounts`, other groups).
+  - Empty password = keep the current one. A group that doesn't exist is only created if you give it a password.
+  - Since Content Update #2 there is no global `password` or `gamePort`: access goes through
+    `userGroups` and the only port is `queryPort`.
+  - `gameSettings` only applies with the `Custom` preset; you edit it by hand in the JSON.
+  - The server rewrites the JSON when it shuts down: **edit the config with the server stopped**.
+- **Firewall:** on startup, the driver creates the `GameHub Enshrouded UDP <port>` rule if it doesn't exist.
+- **Logs:** `logs/enshrouded_server.log` (panel console via *tail*).
+- **Backup:** `savegame/` + `enshrouded_server.json`. Restoring old backups: [backups.md](backups.md).
 
 ## Windrose
 
-- **Ejecutable:** `R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe -log`. El wrapper
-  `WindroseServer.exe` lanza otro proceso y termina, lo que rompe el seguimiento de estado, así
-  que solo se usa como último recurso.
-- **Antes de arrancar:** escribe `steam_appid.txt`, copia las DLL de Steamworks desde SteamCMD y
-  limpia los `LOCK` de RocksDB que deja un kill duro.
-- **Config:** `R5/ServerDescription.json`. El selector de mundo lee
+- **Executable:** `R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe -log`. The
+  `WindroseServer.exe` wrapper launches another process and exits, which breaks status tracking, so
+  it is only used as a last resort.
+- **Before starting:** writes `steam_appid.txt`, copies the Steamworks DLLs from SteamCMD and
+  clears the RocksDB `LOCK` files left behind by a hard kill.
+- **Config:** `R5/ServerDescription.json`. The world selector reads
   `R5/Saved/SaveProfiles/Default/RocksDB/<version>/Worlds/`.
 - **Logs:** `R5/Saved/Logs/R5.log`.
 - **Backup:** `ServerDescription.json`, `Saved/SaveProfiles`, `Saved/Config/WindowsServer`.
 
-### Windrose se cierra al arrancar con `rc=3221225781`
+### Windrose closes on startup with `rc=3221225781`
 
-Ese código es `0xC0000135`: falta una DLL o un runtime. En orden:
+That code is `0xC0000135`: a DLL or a runtime is missing. In order:
 
-1. **Visual C++ Redistributable x64.** `setup-server.ps1` lo instala; para hacerlo a mano:
+1. **Visual C++ Redistributable x64.** `setup-server.ps1` installs it; to do it by hand:
 
    ```powershell
    $vc = "$env:TEMP\VC_redist.x64.exe"
@@ -64,24 +64,24 @@ Ese código es `0xC0000135`: falta una DLL o un runtime. En orden:
    Restart-Service gamehub_service
    ```
 
-2. **Server Core App Compatibility** (`OPENGL32.dll`) y **Media Foundation**
-   (`ResampleDmo.dll`). `setup-server.ps1` los instala; puede pedir reiniciar Windows.
+2. **Server Core App Compatibility** (`OPENGL32.dll`) and **Media Foundation**
+   (`ResampleDmo.dll`). `setup-server.ps1` installs them; it may ask you to restart Windows.
 3. **DirectX End-User Runtime** (`dsound.dll`, `d3dx9_43.dll`, `xinput1_3.dll`).
-   `setup-server.ps1` lo instala desde `setup\redist\` y copia `dsound.dll`, que no viene en
+   `setup-server.ps1` installs it from `setup\redist\` and copies `dsound.dll`, which doesn't ship with
    Windows Server.
-4. Si sigue fallando, identifica la DLL: ejecuta el servidor a mano desde su carpeta, o usa
-   Process Monitor (filtro `Result is NAME NOT FOUND`, `Path ends with .dll`) o
-   [Dependencies](https://github.com/lucasg/Dependencies) contra el ejecutable.
+4. If it still fails, identify the DLL: run the server by hand from its folder, or use
+   Process Monitor (filter `Result is NAME NOT FOUND`, `Path ends with .dll`) or
+   [Dependencies](https://github.com/lucasg/Dependencies) against the executable.
 
 ## Conan Exiles Enhanced
 
-- **Ejecutable:** `ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe -log -Port -QueryPort -MaxPlayers`.
-- **Config:** `Engine.ini` (puertos, nombre, contraseña), `ServerSettings.ini` (admin, PvP,
-  región…), `Game.ini` (multiplicadores).
-- **Mods:** pestaña *Mods* del panel. Descarga desde Workshop (app 440900) y copia `.pak` +
-  `.ucas`/`.utoc` a `ConanSandbox/Mods/` y los referencia en `modlist.txt` como `*<archivo>.pak`.
+- **Executable:** `ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe -log -Port -QueryPort -MaxPlayers`.
+- **Config:** `Engine.ini` (ports, name, password), `ServerSettings.ini` (admin, PvP,
+  region…), `Game.ini` (multipliers).
+- **Mods:** the panel's *Mods* tab. It downloads from the Workshop (app 440900), copies `.pak` +
+  `.ucas`/`.utoc` to `ConanSandbox/Mods/` and references them in `modlist.txt` as `*<file>.pak`.
 - **Backup:** `Saved/game.db`, `Saved/Config/WindowsServer`, `Saved/Mods`.
 
-## Añadir otro juego
+## Add another game
 
-Ver [adding-drivers.md](adding-drivers.md).
+See [adding-drivers.md](adding-drivers.md).

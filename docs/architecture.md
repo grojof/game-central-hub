@@ -1,26 +1,26 @@
 ---
 type: explanation
-title: "Arquitectura"
-description: "Cómo funciona Game Central Hub por dentro: FastAPI, process manager, drivers, base de datos, autenticación y frontend."
-tags: [arquitectura, fastapi, htmx, process-manager]
-audience: desarrollador
+title: "Architecture"
+description: "How Game Central Hub works inside: FastAPI, process manager, drivers, database, authentication and frontend."
+tags: [architecture, fastapi, htmx, process-manager]
+audience: developer
 related: [adding-drivers.md, configuration.md]
 ---
 
-# Arquitectura
+# Architecture
 
-## Visión general
+## Overview
 
 ```mermaid
 flowchart TB
-    B["Navegador<br/>HTMX + WebSocket"] --> MW["AuthMiddleware<br/>cookie de sesión firmada"]
+    B["Browser<br/>HTMX + WebSocket"] --> MW["AuthMiddleware<br/>signed session cookie"]
     MW --> R["routers/<br/>dashboard · servers · backups · logs · settings · system"]
-    R --> PM["core/process_manager<br/>Popen + hilos, buffer de logs"]
-    R --> BM["core/backup_manager<br/>crear · importar · plan_restore"]
-    R --> DL["core/driver_loader<br/>autodescubre drivers/"]
+    R --> PM["core/process_manager<br/>Popen + threads, log buffer"]
+    R --> BM["core/backup_manager<br/>create · import · plan_restore"]
+    R --> DL["core/driver_loader<br/>auto-discovers drivers/"]
     R --> DB[("database.py<br/>SQLite · paths.data/hub.db")]
     DL --> DRV["drivers/<br/>enshrouded · windrose · conan_exiles_enhanced · generic"]
-    PM --> GP["Procesos de juego<br/>y de SteamCMD"]
+    PM --> GP["Game processes<br/>and SteamCMD processes"]
 
     classDef action fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef safeguard fill:#dcfce7,stroke:#16a34a,color:#14532d
@@ -32,30 +32,30 @@ flowchart TB
     class B,GP ext
 ```
 
-En producción todo corre como el servicio Windows `gamehub_service` (WinSW → `python run.py`).
-`manage.py` es un CLI de administración que reutiliza los mismos módulos (BD, drivers,
-backups, SteamCMD); lo usa `setup/deploy.ps1` para asegurar el panel, crear e instalar
-servidores de juego y restaurar partidas sin pasar por la web.
+In production everything runs as the `gamehub_service` Windows service (WinSW → `python run.py`).
+`manage.py` is an administration CLI that reuses the same modules (DB, drivers,
+backups, SteamCMD); `setup/deploy.ps1` uses it to secure the panel, create and install
+game servers and restore saves without going through the web.
 
-## Componentes
+## Components
 
 ### ProcessManager (`core/process_manager.py`)
 
-Es el corazón del sistema. Para cada servidor gestionado mantiene:
-- El `subprocess.Popen` del juego y un hilo *watcher* que detecta cuándo termina
-- Un hilo lector de stdout, o un hilo *tail* del fichero de log si el driver indica `uses_stdout() = False`
-- Un buffer circular de 500 líneas de log
-- Un set de colas (`asyncio.Queue`) — una por cliente WebSocket conectado
+It is the heart of the system. For each managed server it keeps:
+- The game's `subprocess.Popen` and a *watcher* thread that detects when it exits
+- A stdout reader thread, or a *tail* thread on the log file if the driver sets `uses_stdout() = False`
+- A circular buffer of 500 log lines
+- A set of queues (`asyncio.Queue`) — one per connected WebSocket client
 
-Cada línea nueva se añade al buffer y se publica en las colas con `loop.call_soon_threadsafe`; los WebSockets la envían al navegador en tiempo real. Usar `Popen` + hilos en vez de `asyncio.create_subprocess_exec` hace que funcione con cualquier event loop en Windows (asyncio, winloop o `--reload`).
+Each new line is added to the buffer and published to the queues with `loop.call_soon_threadsafe`; the WebSockets send it to the browser in real time. Using `Popen` + threads instead of `asyncio.create_subprocess_exec` makes it work with any event loop on Windows (asyncio, winloop or `--reload`).
 
-**Parar** = `terminate()` del árbol de procesos y `kill()` a los 10 s. No hay parada limpia por stdin (`get_stop_input()` existe en la interfaz pero aún no se usa).
+**Stop** = `terminate()` of the process tree and `kill()` after 10 s. There is no clean shutdown via stdin (`get_stop_input()` exists in the interface but is not used yet).
 
-Los procesos de instalación (SteamCMD) usan un ID virtual = `100000 + instance_id` para no mezclar logs con el servidor real.
+Installation processes (SteamCMD) use a virtual ID = `100000 + instance_id` so their logs don't mix with the actual server.
 
-### Sistema de drivers (`drivers/`)
+### Driver system (`drivers/`)
 
-Cada driver implementa `GameDriver` (ver `drivers/base.py`):
+Each driver implements `GameDriver` (see `drivers/base.py`):
 
 ```
 get_start_command(install_path, config) → list[str]
@@ -66,46 +66,46 @@ read_config_file(install_path)          → dict
 write_config_file(install_path, config) → None
 ```
 
-Hooks opcionales: `uses_stdout`, `get_log_path`, `pre_start`, `pre_update`, `restore_fallback_path`, `pre_restore`, `post_restore`. Lista completa en [adding-drivers.md](adding-drivers.md).
+Optional hooks: `uses_stdout`, `get_log_path`, `pre_start`, `pre_update`, `restore_fallback_path`, `pre_restore`, `post_restore`. Full list in [adding-drivers.md](adding-drivers.md).
 
 ### Backups (`core/backup_manager.py`, `routers/backups.py`)
 
-Crear, subir, importar (carpeta o ZIP del servidor) y restaurar. La restauración planifica primero el destino de cada archivo (solo dentro de `get_backup_paths()`), rechaza duplicados y ZIPs sin contenido reconocible, y después ejecuta los hooks `pre_restore` / `post_restore` del driver. Uso: [backups.md](backups.md).
+Create, upload, import (a folder or ZIP on the server) and restore. The restore first plans the destination of each file (only inside `get_backup_paths()`), rejects duplicates and ZIPs with no recognizable content, and then runs the driver's `pre_restore` / `post_restore` hooks. Usage: [backups.md](backups.md).
 
-El `driver_loader` escanea `drivers/` al arrancar e importa cualquier módulo que tenga `DRIVER = UnDriver()`. No hay registro manual.
+The `driver_loader` scans `drivers/` at startup and imports any module that has `DRIVER = YourDriver()`. There is no manual registration.
 
-### Base de datos (`database.py`)
+### Database (`database.py`)
 
-SQLite con tres tablas:
-- `users` — credenciales de acceso al panel
-- `server_instances` — servidores registrados (nombre, driver, ruta, config JSON)
-- `backups` — registro de backups creados
+SQLite with three tables:
+- `users` — panel login credentials
+- `server_instances` — registered servers (name, driver, path, JSON config)
+- `backups` — record of the backups created
 
-La DB es `<paths.data>/hub.db` (`C:\gamehub\data\hub.db` en producción).
+The DB is `<paths.data>/hub.db` (`C:\gamehub\data\hub.db` in production).
 
-### Autenticación
+### Authentication
 
-Cookie `session` firmada con `itsdangerous.URLSafeTimedSerializer` (HMAC-SHA1).  
-El `AuthMiddleware` en `main.py` valida la cookie en cada petición. Rutas públicas: `/login`, `/logout`, `/static/*`. Los WebSockets `/ws/*` se saltan el middleware pero validan la misma cookie antes de aceptar la conexión (`routers/logs.py`).
+`session` cookie signed with `itsdangerous.URLSafeTimedSerializer` (HMAC-SHA1).  
+The `AuthMiddleware` in `main.py` validates the cookie on every request. Public routes: `/login`, `/logout`, `/static/*`. The `/ws/*` WebSockets skip the middleware but validate the same cookie before accepting the connection (`routers/logs.py`).
 
-### Templates y frontend
+### Templates and frontend
 
-- **Jinja2** para renderizado server-side
-- **Tailwind CSS** compilado a `static/css/tailwind.css` con `tools/tailwindcss.exe` (sin CDN; funciona sin internet)
-- **HTMX** para interactividad (botones start/stop, polling del estado online/offline y de los controles); los backups usan `fetch` + `htmx.process`
-- **WebSocket nativo** para la consola de logs en tiempo real
+- **Jinja2** for server-side rendering
+- **Tailwind CSS** compiled to `static/css/tailwind.css` with `tools/tailwindcss.exe` (no CDN; works without internet)
+- **HTMX** for interactivity (start/stop buttons, polling of the online/offline status and of the controls); backups use `fetch` + `htmx.process`
+- **Native WebSocket** for the real-time log console
 
-## Flujo de una acción típica: Start
+## Flow of a typical action: Start
 
 ```
-Usuario → click "Start"
+User → click "Start"
   → HTMX POST /servers/{id}/start
-  → router lee la instancia de DB
-  → obtiene el driver por nombre
-  → driver.pre_start(path)                  (limpieza, DLLs, firewall…)
+  → router reads the instance from the DB
+  → gets the driver by name
+  → driver.pre_start(path)                  (cleanup, DLLs, firewall…)
   → driver.get_start_command(path, config) → ["...\enshrouded_server.exe"]
   → process_manager.start(id, cmd, cwd, log_path=driver.get_log_path(path))
-  → subprocess.Popen(...) + hilos lector/watcher/tail
-  → devuelve fragmento HTML con el nuevo estado
-  → HTMX reemplaza el indicador de estado en la página
+  → subprocess.Popen(...) + reader/watcher/tail threads
+  → returns an HTML fragment with the new status
+  → HTMX replaces the status indicator on the page
 ```

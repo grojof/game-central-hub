@@ -1,31 +1,42 @@
-# Agent Skills — Game Central Hub
+# Agent instructions — Game Central Hub
 
-Skills disponibles para asistir el desarrollo de este proyecto. Viven en `.claude/skills/`, donde Claude Code las descubre automáticamente.
+## Skills
 
-| Skill | Descripción | Archivo |
-|-------|-------------|---------|
-| `hub-core` | Modificar infraestructura base: rutas FastAPI, process manager, auth, WebSockets, asyncio, uvicorn, DB | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
-| `game-hub-driver` | Crear o modificar un driver de servidor de juego | [SKILL.md](.claude/skills/game-hub-driver/SKILL.md) |
+Project skills live in `.claude/skills/`, where Claude Code discovers them automatically.
 
-## Context7 — Library IDs del proyecto
+| Skill | Use it for | File |
+|-------|-----------|------|
+| `hub-core` | Panel core: FastAPI routes and middleware, auth, process manager, SteamCMD, backups, database, `run.py`, `manage.py` | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
+| `game-hub-driver` | Creating or changing a game server driver | [SKILL.md](.claude/skills/game-hub-driver/SKILL.md) |
 
-Consulta siempre la documentación actualizada antes de implementar cambios.
-Usa `mcp__context7__resolve-library-id` si necesitas una librería no listada aquí.
+## Language
 
-| Librería | Context7 ID | Uso en el proyecto |
-|----------|-------------|-------------------|
-| FastAPI | `/websites/fastapi_tiangolo` | Rutas, middleware, dependencias, lifespan |
-| Uvicorn | `/websites/uvicorn_dev` | Event loop, deployment, configuración Windows |
-| Starlette | `/encode/starlette` | WebSockets, Request/Response, middleware base |
-| aiosqlite | `/omnilib/aiosqlite` | Base de datos async (SQLite) |
-| HTMX | `/bigskysoftware/htmx` | UI reactiva sin framework JS |
+Everything in the repository is written in English: code, comments, commit messages, docs,
+OpenSpec artifacts. The only bilingual part is the user interface (English by default, Spanish
+as a translation).
 
-## Regla de uso
+## Library documentation (Context7)
 
-Requiere el servidor MCP `context7` activo (está en `.mcp.json`; actívalo si aparece en `disabledMcpjsonServers` de `.claude/settings.local.json`). Si no está disponible, básate en el código existente y dilo explícitamente.
+When the `context7` MCP server is enabled (it is declared in `.mcp.json`; enable it if it appears
+in `disabledMcpjsonServers` of your local `.claude/settings.local.json`), query current docs
+before writing or changing code that uses these libraries. If it is not available, use the
+official documentation and say so explicitly.
 
+| Library | Context7 ID | Used for |
+|---------|-------------|----------|
+| FastAPI | `/websites/fastapi_tiangolo` | Routes, middleware, dependencies, lifespan |
+| Uvicorn | `/websites/uvicorn_dev` | Event loop, deployment, Windows configuration |
+| Starlette | `/encode/starlette` | WebSockets, Request/Response, middleware |
+| aiosqlite | `/omnilib/aiosqlite` | Async SQLite |
+| htmx | `/bigskysoftware/htmx` | Reactive UI without a JS framework |
 
-Antes de escribir o modificar código que toque alguna de estas librerías:
-1. Llama `mcp__context7__query-docs` con el ID y una query específica
-2. Implementa basándote en la respuesta, no en training data
-3. Si la respuesta es insuficiente, reintenta con `researchMode: true`
+1. Call `mcp__context7__query-docs` with the ID and a specific question.
+2. Implement from the answer, not from memory.
+3. If the answer is not enough, retry with `researchMode: true`.
+
+## Repository rules
+
+- Never commit or release third-party binaries (Visual C++/DirectX installers, SteamCMD, system
+  DLLs, tool executables). The installer downloads them from their official sources.
+- Commit messages carry no AI co-author trailer; disclose AI assistance in the pull request.
+- Work happens on short-lived branches with a pull request per change.

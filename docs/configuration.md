@@ -1,99 +1,99 @@
 ---
 type: reference
-title: "Referencia de config.yaml"
-description: "Todas las claves de config.yaml (app, paths, steamcmd), cómo generar secret_key y cambiar la contraseña de admin."
-tags: [configuracion, seguridad]
-audience: operador
+title: "config.yaml reference"
+description: "Every config.yaml key (app, paths, steamcmd), how to generate secret_key and how to change the admin password."
+tags: [configuration, security]
+audience: operator
 related: [setup-production.md, deploy.md]
 ---
 
-# Referencia de config.yaml
+# config.yaml reference
 
-En producción el archivo es `C:\gamehub\app\config.yaml`. Antes de exponer el panel, cambia `secret_key` y `default_admin_password`.
+In production the file is `C:\gamehub\app\config.yaml`. Before exposing the panel, change `secret_key` and `default_admin_password`.
 
-Dos formas de editarlo:
+Two ways to edit it:
 
-- **Página Ajustes del panel** (`/settings`): `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` y `steamcmd_auto_detect`. Al guardar reescribe el YAML (los comentarios se pierden). `secret_key` y `paths.data` necesitan reiniciar el servicio.
-- **A mano** con un editor y `Restart-Service gamehub_service`.
+- **Panel's Configuración (settings) page** (`/settings`): `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost). `secret_key` and `paths.data` require restarting the service.
+- **By hand** with an editor and `Restart-Service gamehub_service`.
 
-Las actualizaciones (`setup-server.ps1` / `deploy.bat`) conservan el archivo.
+Updates (`setup-server.ps1` / `deploy.bat`) keep the file.
 
 ```yaml
 app:
   host: "0.0.0.0"
-  # IP en la que escucha el panel. 0.0.0.0 = todas las interfaces.
+  # IP the panel listens on. 0.0.0.0 = all interfaces.
 
   port: 9090
-  # Puerto del panel web. Lo leen run.py y el servicio; `uvicorn main:app` directo lo ignora.
-  # Si está ocupado al instalar, setup-server.ps1 usa el siguiente libre y lo guarda aquí.
+  # Web panel port. Read by run.py and the service; running `uvicorn main:app` directly ignores it.
+  # If it is taken during installation, setup-server.ps1 uses the next free one and saves it here.
 
-  secret_key: "cambia-esto"
-  # Clave para firmar las cookies de sesión. DEBE ser una cadena larga y aleatoria.
-  # Cambiarla invalida todas las sesiones activas.
-  # Genera una con: python -c "import secrets; print(secrets.token_hex(32))"
+  secret_key: "change-me"
+  # Key used to sign session cookies. It MUST be a long, random string.
+  # Changing it invalidates all active sessions.
+  # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
 
   session_expire_hours: 24
-  # Duración de la sesión de login en horas (firma del token y caducidad de la cookie).
+  # Login session length in hours (token signature and cookie expiry).
 
   default_admin_username: "admin"
   default_admin_password: "admin"
-  # Credenciales del usuario admin creado en el primer arranque.
-  # Una vez creado el usuario en la DB, cambiar estas líneas NO cambia la contraseña.
-  # (Aún no hay formulario de cambio de contraseña en la UI; ver más abajo)
+  # Credentials of the admin user created on first startup.
+  # Once the user exists in the DB, changing these lines does NOT change the password.
+  # (There is no password change form in the UI yet; see below)
 
 paths:
   steamcmd: "C:/gamehub/steamcmd"
-  # Ruta a la carpeta de SteamCMD. El ejecutable esperado es steamcmd.exe.
+  # Path to the SteamCMD folder. The expected executable is steamcmd.exe.
 
   steamcmd_auto_detect: true
-  # Si la ruta falla, prueba rutas comunes definidas en steamcmd.common_paths.
+  # If the path fails, tries common paths defined in steamcmd.common_paths.
 
   servers_base: "C:/gamehub/gameservers"
-  # Ruta base sugerida al añadir nuevos servidores (solo como valor por defecto en el formulario).
+  # Suggested base path when adding new servers (only as the default value in the form).
 
   backups: "C:/gamehub/gameservers/backups"
-  # Carpeta donde se guardan los archivos de backup (.zip).
+  # Folder where backup files (.zip) are stored.
 
   data: "C:/gamehub/data"
-  # Carpeta de la base de datos SQLite (hub.db). Los logs del servicio van a C:/gamehub/logs.
-  # En desarrollo WSL/Linux cámbiala a una ruta local, p. ej. "./data".
+  # Folder for the SQLite database (hub.db). Service logs go to C:/gamehub/logs.
+  # For WSL/Linux development change it to a local path, e.g. "./data".
 
 steamcmd:
   installation_guide: "https://developer.valvesoftware.com/wiki/SteamCMD"
-  # Guia oficial de SteamCMD.
+  # Official SteamCMD guide.
 
   common_paths:
     - "C:/gamehub/steamcmd"
     - "C:/steamcmd"
     - "C:/Program Files/SteamCMD"
     - "C:/Program Files (x86)/SteamCMD"
-  # Rutas comunes para la auto-deteccion.
+  # Common paths for auto-detection.
 ```
 
 ## SteamCMD
 
-- `paths.steamcmd`: ruta a la carpeta de SteamCMD (el ejecutable es `steamcmd.exe`).
-- `paths.steamcmd_auto_detect`: si es `true`, busca SteamCMD en rutas comunes.
-- `steamcmd.common_paths`: lista de rutas candidatas para la auto-deteccion.
-- `steamcmd.installation_guide`: URL de referencia para instalar SteamCMD.
+- `paths.steamcmd`: path to the SteamCMD folder (the executable is `steamcmd.exe`).
+- `paths.steamcmd_auto_detect`: if `true`, looks for SteamCMD in common paths.
+- `steamcmd.common_paths`: list of candidate paths for auto-detection.
+- `steamcmd.installation_guide`: reference URL for installing SteamCMD.
 
-## Generar una secret_key segura
+## Generate a secure secret_key
 
 ```bash
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Resultado ejemplo: `a3f8c2e1d4b7a09f3c2e8d1b4f7a0c3e8d2b5f9a1c4e7b0d3f6a9c2e5b8d1f4`
+Example output: `a3f8c2e1d4b7a09f3c2e8d1b4f7a0c3e8d2b5f9a1c4e7b0d3f6a9c2e5b8d1f4`
 
-## Cambiar la contraseña de admin
+## Change the admin password
 
-Actualmente: editar `config.yaml` → `default_admin_password` **solo funciona antes del primer arranque** (cuando la DB no existe aún).
+Currently: editing `config.yaml` → `default_admin_password` **only works before the first startup** (when the DB doesn't exist yet).
 
-Para cambiarla después, en el servidor (`C:\gamehub\app`), con la ruta de `paths.data`:
+To change it afterwards, on the server (`C:\gamehub\app`), with the `paths.data` path:
 
 ```powershell
 cd C:\gamehub\app
-.\.venv\Scripts\python.exe -c "import asyncio, database, auth_utils; asyncio.run(database.init_db(r'C:\gamehub\data\hub.db')); u = asyncio.run(database.get_user_by_username('admin')); asyncio.run(database.update_user_password(u['id'], auth_utils.hash_password('NUEVA_CONTRASENA'))); print('OK')"
+.\.venv\Scripts\python.exe -c "import asyncio, database, auth_utils; asyncio.run(database.init_db(r'C:\gamehub\data\hub.db')); u = asyncio.run(database.get_user_by_username('admin')); asyncio.run(database.update_user_password(u['id'], auth_utils.hash_password('NEW_PASSWORD'))); print('OK')"
 ```
 
-No hace falta reiniciar el servicio.
+You don't need to restart the service.

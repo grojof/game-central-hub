@@ -1,101 +1,101 @@
 ---
 type: how-to
-title: "Instalación en el servidor (manual)"
-description: "Instalar Game Central Hub directamente en la consola de Windows Server con setup-server.ps1: opciones, servicio, rutas y actualización."
-tags: [produccion, windows-server, instalador, servicio]
-audience: operador
+title: "Installation on the server (manual)"
+description: "Install Game Central Hub directly on the Windows Server console with setup-server.ps1: options, service, paths and updating."
+tags: [production, windows-server, installer, service]
+audience: operator
 related: [deploy.md, configuration.md, games.md]
 ---
 
-# Instalación en el servidor (manual)
+# Installation on the server (manual)
 
-Para instalar desde tu PC sin entrar al servidor, usa [deploy.md](deploy.md): ejecuta este mismo
-instalador por WinRM. Esta página es para hacerlo en la consola del servidor (Server Core o con
-escritorio) y como referencia del instalador.
+To install from your PC without logging on to the server, use [deploy.md](deploy.md): it runs this same
+installer over WinRM. This page is for doing it on the server console (Server Core or with a
+desktop) and as a reference for the installer.
 
-## Requisitos
+## Requirements
 
-- Windows Server 2019/2022/2025 con PowerShell 5.1+.
-- Consola **como Administrador**.
-- Internet en la primera instalación: `python.org` (Python), `aka.ms` / `download.microsoft.com`
-  (VC++ y DirectX, si no están en `setup\redist\`), `github.com` (WinSW, si no está en
-  `setup\redist\`), Windows Update (características de Server Core) y PyPI (dependencias).
-  `winget` es opcional.
+- Windows Server 2019/2022/2025 with PowerShell 5.1+.
+- Console **as Administrator**.
+- Internet access on the first installation: `python.org` (Python), `aka.ms` / `download.microsoft.com`
+  (VC++ and DirectX, if they aren't in `setup\redist\`), `github.com` (WinSW, if it isn't in
+  `setup\redist\`), Windows Update (Server Core features) and PyPI (dependencies).
+  `winget` is optional.
 
-## Instalar
+## Install
 
-En la carpeta del proyecto copiada al servidor:
+In the project folder copied to the server:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1
 ```
 
-o doble clic / ejecución de `install.bat`.
+or double-click / run `install.bat`.
 
-El instalador:
+The installer:
 
-1. Crea `C:\gamehub\{app,data,logs,steamcmd,gameservers,gameservers\backups}`.
-2. Para `gamehub_service` si existe.
-3. Instala lo que falte: Python (rama `3.14` por defecto), Visual C++ Redistributable x64,
-   *Server Core App Compatibility* (solo en Server Core), *Server-Media-Foundation* y DirectX
-   End-User Runtime (más `dsound.dll`). Los usan los servidores Unreal Engine; ver [games.md](games.md).
-   Usa primero los instaladores de `setup\redist\` si están.
-4. Copia la aplicación a `C:\gamehub\app`, sin `setup\`, `docs\`, `tools\`, `.claude\` ni archivos
-   de desarrollo. **Un `config.yaml` existente nunca se sobrescribe.**
-5. Crea `.venv`, actualiza `pip`/`setuptools`/`wheel` e instala `requirements.txt`.
-6. Ajusta `config.yaml`: puerto (el configurado o el siguiente libre) y `paths.*` bajo
-   `C:\gamehub`. En una actualización solo rellena las rutas que falten y respeta las que cambiaste.
-7. Abre el puerto del panel en el firewall (grupo *Game Central Hub*).
-8. Instala el servicio con WinSW (arranque automático, reinicio si falla) y lo arranca.
-9. Comprueba `http://127.0.0.1:<puerto>/login` y muestra un resumen.
+1. Creates `C:\gamehub\{app,data,logs,steamcmd,gameservers,gameservers\backups}`.
+2. Stops `gamehub_service` if it exists.
+3. Installs whatever is missing: Python (`3.14` branch by default), Visual C++ Redistributable x64,
+   *Server Core App Compatibility* (Server Core only), *Server-Media-Foundation* and DirectX
+   End-User Runtime (plus `dsound.dll`). Unreal Engine servers use them; see [games.md](games.md).
+   It uses the installers in `setup\redist\` first if they are there.
+4. Copies the application to `C:\gamehub\app`, without `setup\`, `docs\`, `tools\`, `.claude\` or development
+   files. **An existing `config.yaml` is never overwritten.**
+5. Creates `.venv`, upgrades `pip`/`setuptools`/`wheel` and installs `requirements.txt`.
+6. Adjusts `config.yaml`: port (the configured one or the next free one) and `paths.*` under
+   `C:\gamehub`. On an update it only fills in missing paths and respects the ones you changed.
+7. Opens the panel port in the firewall (*Game Central Hub* group).
+8. Installs the service with WinSW (automatic start, restart on failure) and starts it.
+9. Checks `http://127.0.0.1:<port>/login` and shows a summary.
 
-Si algo falla después de parar un servicio existente, el instalador intenta arrancarlo de nuevo
-antes de salir con error.
+If something fails after stopping an existing service, the installer tries to start it again
+before exiting with an error.
 
-Si pide reiniciar Windows (características de Server Core), reinicia antes de arrancar juegos
-Unreal Engine.
+If it asks you to restart Windows (Server Core features), restart before starting Unreal Engine
+games.
 
-Después: login `admin / admin`. El usuario ya existe, así que `default_admin_password` ya no
-cuenta: cambia la contraseña con el comando de [configuration.md](configuration.md), pon una
-`secret_key` nueva en **Ajustes** y reinicia el servicio.
+Afterwards: log in with `admin / admin`. The user already exists, so `default_admin_password` no longer
+applies: change the password with the command in [configuration.md](configuration.md), set a
+new `secret_key` in **Configuración** (settings) and restart the service.
 
-## Actualizar
+## Update
 
-Copia la versión nueva del proyecto y vuelve a ejecutar `setup-server.ps1`. Conserva
-`config.yaml`, `data\`, `gameservers\`, `steamcmd\` y `.venv`. Desde tu PC es más cómodo
-con `deploy.bat`, que además guarda una copia de la versión anterior para hacer rollback
+Copy the new version of the project and run `setup-server.ps1` again. It keeps
+`config.yaml`, `data\`, `gameservers\`, `steamcmd\` and `.venv`. From your PC it is more convenient
+with `deploy.bat`, which also saves a copy of the previous version so you can roll back
 ([deploy.md](deploy.md)).
 
-## Opciones del instalador
+## Installer options
 
-| Parámetro | Uso |
+| Parameter | Use |
 |-----------|-----|
-| `-InstallRoot "D:\gamehub"` | Ruta base (por defecto `C:\gamehub`) |
-| `-AppDir "D:\gamehub\app"` | Carpeta de la aplicación |
-| `-ServiceName gamehub_dev` | Nombre del servicio (útil para una segunda instancia) |
-| `-StartPort 9090` | Puerto inicial en lugar del de `config.yaml` |
-| `-PythonVersion "3.13"` | Rama de Python a buscar/instalar |
-| `-PythonInstallerVersion "3.14.4"` | Versión del instalador de python.org (sin `winget`) |
-| `-PythonInstallerUrl "https://MIRROR/python.exe"` | Instalador propio o mirror interno |
-| `-ServerCoreAppCompatSource "D:\..."` / ISO | Origen offline de la FOD App Compatibility |
-| `-MediaFoundationSource "D:\..."` | Origen offline de Media Foundation |
-| `-SkipPythonInstall`, `-SkipVcRuntimeInstall`, `-SkipServerCoreAppCompatInstall`, `-SkipMediaFoundationInstall` | No instalar ese prerequisito |
-| `-SkipServiceStart` | Dejar todo listo sin arrancar el servicio |
+| `-InstallRoot "D:\gamehub"` | Base path (default `C:\gamehub`) |
+| `-AppDir "D:\gamehub\app"` | Application folder |
+| `-ServiceName gamehub_dev` | Service name (useful for a second instance) |
+| `-StartPort 9090` | Starting port instead of the one in `config.yaml` |
+| `-PythonVersion "3.13"` | Python branch to look for/install |
+| `-PythonInstallerVersion "3.14.4"` | python.org installer version (without `winget`) |
+| `-PythonInstallerUrl "https://MIRROR/python.exe"` | Your own installer or an internal mirror |
+| `-ServerCoreAppCompatSource "D:\..."` / ISO | Offline source for the App Compatibility FOD |
+| `-MediaFoundationSource "D:\..."` | Offline source for Media Foundation |
+| `-SkipPythonInstall`, `-SkipVcRuntimeInstall`, `-SkipServerCoreAppCompatInstall`, `-SkipMediaFoundationInstall` | Don't install that prerequisite |
+| `-SkipServiceStart` | Leave everything ready without starting the service |
 
-## Rutas
+## Paths
 
-| Ruta | Uso |
+| Path | Use |
 |------|-----|
-| `C:\gamehub\app` | Aplicación y `config.yaml` |
-| `C:\gamehub\data` | `hub.db`: usuarios, servidores registrados, backups |
-| `C:\gamehub\gameservers` | Servidores de juego instalados |
-| `C:\gamehub\gameservers\backups` | Backups ZIP; `import\` para copias pendientes de importar |
-| `C:\gamehub\steamcmd` | SteamCMD (se instala desde el panel) |
-| `C:\gamehub\logs` | Logs del servicio: `gamehub_service.out.log`, `gamehub_service.err.log` |
+| `C:\gamehub\app` | Application and `config.yaml` |
+| `C:\gamehub\data` | `hub.db`: users, registered servers, backups |
+| `C:\gamehub\gameservers` | Installed game servers |
+| `C:\gamehub\gameservers\backups` | ZIP backups; `import\` for backups waiting to be imported |
+| `C:\gamehub\steamcmd` | SteamCMD (installed from the panel) |
+| `C:\gamehub\logs` | Service logs: `gamehub_service.out.log`, `gamehub_service.err.log` |
 | `C:\gamehub\tools` | WinSW (`gamehub_service.exe` + `gamehub_service.xml`) |
-| `C:\gamehub\deploy` | Solo con deploy remoto: staging y copias `backups\app-<fecha>.zip` |
+| `C:\gamehub\deploy` | Remote deploy only: staging and `backups\app-<date>.zip` copies |
 
-## Servicio
+## Service
 
 ```powershell
 Get-Service gamehub_service
@@ -105,14 +105,14 @@ Start-Service gamehub_service
 Get-Content C:\gamehub\logs\gamehub_service.err.log -Tail 50
 ```
 
-Al parar el servicio se paran también los servidores de juego que gestiona.
+Stopping the service also stops the game servers it manages.
 
 ## SteamCMD
 
-El instalador crea `C:\gamehub\steamcmd` pero no descarga SteamCMD. Instálalo desde el
-dashboard del panel (botón de SteamCMD) o a mano desde la
-[guía oficial de Valve](https://developer.valvesoftware.com/wiki/SteamCMD).
+The installer creates `C:\gamehub\steamcmd` but doesn't download SteamCMD. Install it from the
+panel's dashboard (SteamCMD button) or by hand from the
+[official Valve guide](https://developer.valvesoftware.com/wiki/SteamCMD).
 
-## Problemas con un juego
+## Problems with a game
 
-Códigos de salida, DLLs que faltan en Server Core y puertos: [games.md](games.md).
+Exit codes, DLLs missing on Server Core, and ports: [games.md](games.md).
