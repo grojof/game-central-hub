@@ -1,0 +1,31 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local data (dev runs)
+data/
+*.db
+*.log
+
+# Heavy third-party binaries: downloaded by the installer from their official
+# sources and cached on the server, never committed.
+setup/redist/*
+!setup/redist/COLOCA_AQUI.txt
+tools/*.exe
+
+# Build / packaging artefacts
+*.zip
+dist/
+
+# Editor / local tool settings
+.vscode/
+.claude/settings.local.json
+.idea/
+Thumbs.db
+desktop.ini

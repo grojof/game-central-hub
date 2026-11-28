@@ -1,0 +1,20 @@
+app:
+  host: 0.0.0.0
+  port: 9090
+  secret_key: change-this-to-a-long-random-string
+  session_expire_hours: 24
+  default_admin_username: admin
+  default_admin_password: admin
+paths:
+  steamcmd: C:\gamehub\steamcmd
+  steamcmd_auto_detect: true
+  servers_base: C:\gamehub\gameservers
+  backups: C:\gamehub\gameservers\backups
+  data: C:\gamehub\data
+steamcmd:
+  installation_guide: https://developer.valvesoftware.com/wiki/SteamCMD
+  common_paths:
+  - C:\gamehub\steamcmd
+  - C:\steamcmd
+  - C:\Program Files\SteamCMD
+  - C:\Program Files (x86)\SteamCMD

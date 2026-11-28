@@ -1,0 +1,13 @@
+* text=auto
+# cmd.exe mis-parses .bat files with LF line endings; PowerShell is happier with CRLF too
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+# bash requires LF
+*.sh   text eol=lf
+# binaries
+*.exe  binary
+*.dll  binary
+*.zip  binary
+*.png  binary
+*.ico  binary

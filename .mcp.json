@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "engram": {
+      "args": [
+        "mcp"
+      ],
+      "command": "engram"
+    }
+  }
+}

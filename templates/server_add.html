@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Añadir servidor — Game Central Hub{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-lg">
+  <div class="flex flex-wrap items-center gap-3 mb-6">
+    <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← Dashboard</a>
+    <span class="text-slate-600">/</span>
+    <h1 class="text-lg sm:text-xl font-semibold text-white">Añadir servidor</h1>
+  </div>
+
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6 space-y-5">
+
+    <form method="POST" action="/servers" class="space-y-5" id="add-form" onsubmit="document.getElementById('submit-btn').disabled=true;">
+
+      <div>
+        <label class="block text-sm text-slate-300 mb-1.5">Nombre del servidor</label>
+        <input name="name" type="text" required placeholder="Windrose — Servidor Principal"
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
+                      text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-300 mb-1.5">Tipo de servidor</label>
+        <select name="driver_name" id="driver-select" required
+                class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
+                       text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+          {% for driver in drivers %}
+          <option value="{{ driver.driver_name }}">{{ driver.display_name }}</option>
+          {% endfor %}
+        </select>
+        {% for driver in drivers %}
+        <p class="text-xs text-slate-500 mt-1 driver-desc hidden" data-driver="{{ driver.driver_name }}">
+          {{ driver.description }}
+        </p>
+        {% endfor %}
+      </div>
+
+      <!-- Requirements panel — shown/hidden per driver -->
+      <div id="req-panel" class="hidden rounded-lg border px-4 py-3 text-xs space-y-1"></div>
+      <div id="req-actions" class="hidden">
+        <button type="button" id="req-refresh"
+                class="text-xs text-sky-400 hover:text-sky-300 underline">
+          Revisar requisitos
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-300 mb-1.5">Ruta de instalación</label>
+        <input name="install_path" id="install-path" type="text" required readonly
+               value="{{ default_path }}\\nuevo-servidor"
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
+                      text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500
+                      read-only:opacity-60 read-only:cursor-default">
+        <p class="text-xs text-slate-500 mt-1">
+          Carpeta donde se instalará / ya está instalado el servidor.
+        </p>
+        <label class="flex items-center gap-2 mt-2 text-xs text-slate-400">
+          <input type="checkbox" id="manual-path-toggle" class="w-4 h-4 rounded accent-indigo-500">
+          Ajustar ruta manualmente
+        </label>
+      </div>
+
+      <div class="pt-2">
+        <button type="submit" id="submit-btn"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg text-sm transition-colors
+                       disabled:opacity-40 disabled:cursor-not-allowed">
+          Crear servidor
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+<script>
+  const driverRequires = {{ driver_requires | tojson }};
+  let steamcmdDetected = false;
+
+  const select = document.getElementById('driver-select');
+  const reqPanel = document.getElementById('req-panel');
+  const submitBtn = document.getElementById('submit-btn');
+  const descs = document.querySelectorAll('.driver-desc');
+  const reqActions = document.getElementById('req-actions');
+  const reqRefresh = document.getElementById('req-refresh');
+  const nameInput = document.querySelector('input[name="name"]');
+  const installPathInput = document.getElementById('install-path');
+  const manualToggle = document.getElementById('manual-path-toggle');
+
+  function sanitizeFolderName(value) {
+    const trimmed = (value || '').trim();
+    if (!trimmed) return 'nuevo-servidor';
+    return trimmed
+      .toLowerCase()
+      .replace(/[^a-z0-9\-\s_]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '') || 'nuevo-servidor';
+  }
+
+  function updateInstallPath() {
+    if (!installPathInput || !nameInput) return;
+    const base = {{ default_path | tojson }};
+    const folder = sanitizeFolderName(nameInput.value);
+    installPathInput.value = base + '\\' + folder;
+  }
+
+  function syncManualToggle() {
+    if (!manualToggle || !installPathInput) return;
+    if (manualToggle.checked) {
+      installPathInput.removeAttribute('readonly');
+      installPathInput.classList.remove('opacity-60', 'cursor-default');
+    } else {
+      installPathInput.setAttribute('readonly', '');
+      installPathInput.classList.add('opacity-60', 'cursor-default');
+      updateInstallPath();
+    }
+  }
+
+  async function checkSteamcmd() {
+    try {
+      const res = await fetch('/api/steamcmd/status');
+      const data = await res.json();
+      steamcmdDetected = !!data.detected;
+    } catch (_) {
+      steamcmdDetected = false;
+    }
+    updateRequirements();
+  }
+
+  function updateRequirements() {
+    const driver = select.value;
+    const requires = driverRequires[driver] || [];
+
+    // Update driver description
+    descs.forEach(d => d.classList.toggle('hidden', d.dataset.driver !== driver));
+
+    if (requires.length === 0) {
+      reqPanel.classList.add('hidden');
+      reqPanel.innerHTML = '';
+      reqActions.classList.add('hidden');
+      submitBtn.disabled = false;
+      return;
+    }
+
+    const checks = requires.map(req => {
+      if (req === 'steamcmd') {
+        return {
+          label: 'SteamCMD',
+          ok: steamcmdDetected,
+          fix: '<a href="/settings#steamcmd" class="underline font-medium">Instalar en Configuración →</a>',
+        };
+      }
+      return { label: req, ok: false, fix: '' };
+    });
+
+    const allOk = checks.every(c => c.ok);
+    submitBtn.disabled = !allOk;
+
+    const rows = checks.map(c =>
+      c.ok
+        ? `<div class="flex items-center gap-2 text-emerald-400"><span>✓</span><span>${c.label} disponible</span></div>`
+        : `<div class="flex items-center gap-2 text-amber-400"><span>⚠</span><span>${c.label} no detectado — ${c.fix}</span></div>`
+    ).join('');
+
+    reqPanel.className = `rounded-lg border px-4 py-3 text-xs space-y-1 ${allOk ? 'border-emerald-700 bg-emerald-900/20' : 'border-amber-700 bg-amber-900/20'}`;
+    reqPanel.innerHTML = rows;
+    reqPanel.classList.remove('hidden');
+    reqActions.classList.remove('hidden');
+  }
+
+  select.addEventListener('change', updateRequirements);
+  nameInput?.addEventListener('input', () => {
+    if (manualToggle && manualToggle.checked) return;
+    updateInstallPath();
+  });
+  manualToggle?.addEventListener('change', syncManualToggle);
+  updateInstallPath();
+  syncManualToggle();
+  reqRefresh.addEventListener('click', checkSteamcmd);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkSteamcmd();
+  });
+  checkSteamcmd();
+</script>
+{% endblock %}

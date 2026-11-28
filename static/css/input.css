@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@source "../../templates";
+@source "../js";
+
+@media (min-width: 1024px) {
+  .app-sidebar {
+    position: static !important;
+    transform: none !important;
+    translate: 0 0 !important;
+    display: flex !important;
+  }
+}
+
+/* Log viewer line styles */
+.log-line {
+  padding: 1px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.log-error { color: #f87171; }
+.log-warn  { color: #fbbf24; }
+.log-info  { color: #34d399; }
+.log-line.hidden-by-filter { display: none; }
+.active-filter { background: #334155 !important; color: white !important; }
+
+/* HTMX indicator */
+.htmx-indicator { display: none; }
+.htmx-request .htmx-indicator { display: inline; }
+.htmx-request.htmx-indicator { display: inline; }

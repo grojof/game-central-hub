@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Sistema — Game Central Hub{% endblock %}
+
+{% block content %}
+<div class="flex items-center gap-3 mb-6">
+  <h1 class="text-lg sm:text-xl font-semibold text-white">Estado del sistema</h1>
+  <span id="sys-status-dot" class="w-2 h-2 rounded-full bg-slate-600 mt-0.5"></span>
+</div>
+
+<!-- Metric cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-xs text-slate-400 font-medium uppercase tracking-wide">CPU</span>
+      <span id="cpu-value" class="text-2xl font-bold text-white">—</span>
+    </div>
+    <div class="w-full bg-slate-700 rounded-full h-1.5 mt-2">
+      <div id="cpu-bar" class="bg-sky-500 h-1.5 rounded-full transition-all duration-500" style="width:0%"></div>
+    </div>
+    <canvas id="cpu-chart" height="60" class="w-full mt-3 opacity-80"></canvas>
+  </div>
+
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-xs text-slate-400 font-medium uppercase tracking-wide">RAM</span>
+      <span id="ram-value" class="text-lg sm:text-2xl font-bold text-white text-right">—</span>
+    </div>
+    <div class="w-full bg-slate-700 rounded-full h-1.5 mt-2">
+      <div id="ram-bar" class="bg-violet-500 h-1.5 rounded-full transition-all duration-500" style="width:0%"></div>
+    </div>
+    <canvas id="ram-chart" height="60" class="w-full mt-3 opacity-80"></canvas>
+  </div>
+</div>
+
+<p class="text-xs text-slate-600">Actualización cada 3 s · El polling se detiene al salir de esta página.</p>
+
+<script>
+  const HISTORY = 40;
+  const cpuData = Array(HISTORY).fill(0);
+  const ramData = Array(HISTORY).fill(0);
+
+  function drawChart(canvasId, data, color) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    // Resize to actual CSS pixels
+    canvas.width = canvas.offsetWidth;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Grid line at 50%
+    ctx.strokeStyle = 'rgba(100,116,139,0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, H / 2);
+    ctx.lineTo(W, H / 2);
+    ctx.stroke();
+
+    // Fill area
+    const step = W / (HISTORY - 1);
+    ctx.beginPath();
+    ctx.moveTo(0, H - (data[0] / 100) * H);
+    for (let i = 1; i < data.length; i++) {
+      ctx.lineTo(i * step, H - (data[i] / 100) * H);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = color + '33';
+    ctx.fill();
+
+    // Line
+    ctx.beginPath();
+    ctx.moveTo(0, H - (data[0] / 100) * H);
+    for (let i = 1; i < data.length; i++) {
+      ctx.lineTo(i * step, H - (data[i] / 100) * H);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function fmtMb(mb) {
+    return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB';
+  }
+
+  async function fetchMetrics() {
+    try {
+      const res = await fetch('/system/api/metrics');
+      if (!res.ok) return;
+      const d = await res.json();
+
+      cpuData.push(d.cpu_percent); cpuData.shift();
+      ramData.push(d.ram_percent); ramData.shift();
+
+      document.getElementById('cpu-value').textContent = d.cpu_percent.toFixed(1) + '%';
+      document.getElementById('ram-value').textContent = fmtMb(d.ram_used_mb) + ' / ' + fmtMb(d.ram_total_mb);
+      document.getElementById('cpu-bar').style.width = d.cpu_percent + '%';
+      document.getElementById('ram-bar').style.width = d.ram_percent + '%';
+      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 mt-0.5';
+
+      drawChart('cpu-chart', cpuData, '#38bdf8');
+      drawChart('ram-chart', ramData, '#a78bfa');
+    } catch (_) {
+      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-red-500 mt-0.5';
+    }
+  }
+
+  // Start polling only while on this page
+  fetchMetrics();
+  const pollId = setInterval(fetchMetrics, 3000);
+  window.addEventListener('beforeunload', () => clearInterval(pollId));
+
+  // Redraw charts on resize
+  window.addEventListener('resize', () => {
+    drawChart('cpu-chart', cpuData, '#38bdf8');
+    drawChart('ram-chart', ramData, '#a78bfa');
+  });
+</script>
+{% endblock %}

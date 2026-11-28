@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Game Central Hub{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+  <h1 class="text-xl font-semibold text-white">Servidores</h1>
+  <a href="/servers/add"
+     class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+    + Añadir servidor
+  </a>
+</div>
+
+{% if servers %}
+<div class="flex flex-col gap-3">
+  {% for server in servers %}
+  <div class="bg-slate-800 border border-slate-700 rounded-xl px-5 py-4 flex items-center gap-4 min-w-0">
+
+    <!-- Status dot (live polling) -->
+    <div id="dash-status-{{ server.id }}"
+         hx-get="/api/stats/{{ server.id }}"
+         hx-trigger="load, every 5s"
+         hx-swap="innerHTML"
+         class="shrink-0 flex items-center gap-1.5">
+      {% if server.running %}
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-emerald-400 text-xs font-medium">Online</span>
+      {% else %}
+        <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+        <span class="text-slate-500 text-xs font-medium">Offline</span>
+      {% endif %}
+    </div>
+
+    <!-- Server info -->
+    <div class="flex-1 min-w-0">
+      <p class="font-semibold text-white truncate leading-tight">{{ server.name }}</p>
+      <p class="text-xs text-slate-500 truncate">{{ server.driver_name }}{% if server.install_path %} · {{ server.install_path }}{% endif %}</p>
+    </div>
+
+    <!-- Manage button -->
+    <a href="/servers/{{ server.id }}"
+       class="shrink-0 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors">
+      Gestionar →
+    </a>
+
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="flex flex-col items-center justify-center py-24 text-center">
+  <div class="text-5xl mb-4">🎮</div>
+  <h2 class="text-lg font-semibold text-white mb-2">Sin servidores todavía</h2>
+  <p class="text-slate-400 text-sm mb-6">Añade tu primer servidor de juego para empezar.</p>
+  <a href="/servers/add"
+     class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
+    + Añadir servidor
+  </a>
+</div>
+{% endif %}
+{% endblock %}

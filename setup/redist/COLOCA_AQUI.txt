@@ -1,0 +1,40 @@
+Coloca aquí los instaladores de runtime para que setup-server.ps1 los use sin conexión a internet.
+
+Si los archivos están presentes, el script los instala directamente.
+Si no están, los descarga automáticamente desde Microsoft.
+
+Archivos esperados
+==================
+
+1. dsound.dll  ← REQUERIDO para Unreal Engine 5 en Windows Server
+   Windows Server no tiene subsistema de audio, dsound.dll no existe.
+   UE5 lo necesita aunque el servidor sea headless.
+   Obtenerlo: copia C:\Windows\System32\dsound.dll desde cualquier Windows 10/11.
+   El script lo copia automaticamente a C:\Windows\System32\ si no existe.
+
+2. VC_redist.x64.exe
+   Visual C++ Redistributable 2015-2022 x64
+   Descarga: https://aka.ms/vs/17/release/VC_redist.x64.exe
+
+2. directx_Jun2010_redist.exe  ← RECOMENDADO (paquete offline completo, ~95MB)
+   DirectX End-User Runtime offline — incluye dsound.dll, d3dx9_43.dll, xinput, etc.
+   Necesario para Unreal Engine 5 en Windows Server (no tiene subsistema de audio/DX).
+   Descarga: https://www.microsoft.com/en-us/download/details.aspx?id=8109
+
+   Alternativa web (requiere internet en el servidor durante la instalación):
+   dxwebsetup.exe — https://www.microsoft.com/en-us/download/details.aspx?id=35
+
+3. WinSW.exe  ← RECOMENDADO para instalaciones sin acceso a internet
+   WinSW - Windows Service Wrapper (mantenido activamente por la comunidad en GitHub)
+   Descarga: https://github.com/winsw/winsw/releases/latest
+   Archivo a descargar: WinSW-x64.exe  →  renombrar a WinSW.exe y colocar aquí.
+   (El script lo descarga automáticamente si hay internet; este archivo es solo para offline.)
+
+Notas
+=====
+- VC_redist y dxwebsetup son instaladores oficiales de Microsoft, gratuitos.
+- directx_Jun2010_redist.exe es el paquete preferido: instala dsound.dll y el resto
+  sin necesidad de internet en el servidor. dxwebsetup.exe solo descarga en el momento.
+- WinSW se descarga de GitHub oficial (winsw/winsw), activamente mantenido desde 2009.
+- Estos archivos NO se copian al servidor de producción, solo se usan durante
+  la instalación/actualización.

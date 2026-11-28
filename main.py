@@ -1,0 +1,98 @@
+import yaml
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+
+import database
+from auth_utils import hash_password, init_auth, verify_session_token
+from core.driver_loader import load_drivers
+from routers import auth as auth_router
+from routers import dashboard as dashboard_router
+from routers import servers as servers_router
+from routers import backups as backups_router
+from routers import logs as logs_router
+from routers import settings as settings_router
+from routers import system as system_router
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
+
+BASE_DIR = Path(__file__).parent
+
+
+def load_config() -> dict:
+    with open(BASE_DIR / "config.yaml", "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    cfg = load_config()
+    app.state.config = cfg
+
+    init_auth(cfg["app"]["secret_key"], cfg["app"].get("session_expire_hours", 24))
+
+    db_path = Path(cfg["paths"]["data"]) / "hub.db"
+    await database.init_db(str(db_path))
+
+    existing = await database.get_user_by_username(cfg["app"]["default_admin_username"])
+    if not existing:
+        await database.create_user(
+            cfg["app"]["default_admin_username"],
+            hash_password(cfg["app"]["default_admin_password"]),
+        )
+        logging.getLogger(__name__).info(
+            "Created default admin user: %s", cfg["app"]["default_admin_username"]
+        )
+
+    load_drivers()
+    yield
+
+
+app = FastAPI(title="Game Central Hub", lifespan=lifespan)
+
+
+# ── Auth middleware ───────────────────────────────────────────────────────────
+
+class AuthMiddleware(BaseHTTPMiddleware):
+    _public = {"/login", "/logout"}
+    _public_prefixes = ("/static", "/ws/")
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+
+        # Always allow public routes
+        if path in self._public or any(path.startswith(p) for p in self._public_prefixes):
+            return await call_next(request)
+
+        token = request.cookies.get("session")
+        user_id = verify_session_token(token) if token else None
+
+        if not user_id:
+            return RedirectResponse(url="/login", status_code=302)
+
+        user = await database.get_user_by_id(user_id)
+        if not user:
+            return RedirectResponse(url="/login", status_code=302)
+
+        request.state.user = user
+        return await call_next(request)
+
+
+app.add_middleware(AuthMiddleware)
+
+static_dir = BASE_DIR / "static"
+static_dir.mkdir(exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+app.include_router(auth_router.router)
+app.include_router(dashboard_router.router)
+app.include_router(servers_router.router, prefix="/servers")
+app.include_router(backups_router.router)
+app.include_router(logs_router.router)
+app.include_router(settings_router.router, prefix="/settings")
+app.include_router(system_router.router, prefix="/system")
