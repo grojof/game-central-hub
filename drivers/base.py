@@ -44,24 +44,6 @@ class GameDriver(ABC):
 
     # --- Install / Update ---
 
-    def get_install_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-        """Return SteamCMD command to install/update. None if not applicable."""
-        if self.steam_app_id:
-            return [
-                steamcmd_path,
-                "+@ShutdownOnFailedCommand", "1",
-                "+@NoPromptForPassword", "1",
-                "+force_install_dir", install_path,
-                "+login", "anonymous",
-                "+app_update", str(self.steam_app_id), "validate",
-                "+quit",
-            ]
-        return None
-
-    def get_update_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-        """Same as install for Steam games. Override for custom update logic."""
-        return self.get_install_command(steamcmd_path, install_path)
-
     # --- Config file I/O ---
 
     def read_config_file(self, install_path: str) -> dict:

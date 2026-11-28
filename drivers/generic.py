@@ -42,8 +42,4 @@ class GenericDriver(GameDriver):
             ),
         ]
 
-    def get_install_command(self, steamcmd_path: str, install_path: str) -> list[str] | None:
-        return None
-
-
 DRIVER = GenericDriver()
