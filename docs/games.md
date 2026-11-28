@@ -23,6 +23,45 @@ autosave). Make a backup before stopping if you have just made important changes
 The panel's Windows firewall rule only opens the web port. You have to open the game ports
 (except for Enshrouded, whose driver does it) and forward them on the router.
 
+## Server states
+
+| State | Meaning | What you can do |
+|-------|---------|-----------------|
+| Not installed | The game files are not there (or not complete) | **Install / Update** |
+| Installing | An install, update or repair job is running; the page shows its phase and progress | Wait, or **Cancel**. Start, backup, restore and delete wait until it ends |
+| Stopped | Installed and not running | Start, update, back up, restore |
+| Starting / Running | The game is running; its output goes to its run log | Stop, restart |
+| Crashed | The game ended on its own; the page shows why and its last lines | Read the reason, fix it, start again |
+
+Games keep running when the panel or its service restarts (for example during an update); the panel
+finds them again when it starts. If a game ended while the panel was not running, it is shown as
+crashed with that explanation.
+
+## When an install fails
+
+The install only counts as done when SteamCMD reports success **and** the game is complete on disk.
+The panel says what happened; the job log (link under the result) has every SteamCMD line.
+
+| Message says | What to do |
+|--------------|-----------|
+| The game was not downloaded (SteamCMD ended without a result) | Start the install again; it was already retried 3 times. Check the server's internet connection |
+| Needs a Steam account that owns it | Check that the App ID is the **dedicated server's**; games that need an account are not supported yet |
+| Steam has no dedicated server for Windows with this App ID | Check the App ID |
+| Its server program is missing | Run **Repair** (it validates every file) |
+| SteamCMD stopped working for 20 minutes | Start it again; if it repeats, check disk space and connection |
+| Interrupted because the panel stopped | Start it again |
+
+## When a server crashes
+
+The reason comes from the game's exit code; the last lines usually say exactly what is wrong.
+
+| Exit code | Usual cause |
+|-----------|-------------|
+| `-1` (4294967295) | The game rejected its own configuration or could not start its network (ports, IP, invalid config). The last lines say which |
+| `0xC0000135` | A DLL is missing: Visual C++ Redistributable or, on Server Core, App Compatibility (see Windrose below) |
+| `0xC0000005` | The game crashed: repair the files, check mods |
+| `0xC000007B` | Damaged or wrong-architecture DLL: repair the files |
+
 ## Enshrouded
 
 - **Executable:** `enshrouded_server.exe`, with `cwd` in the installation folder. Windows only.
@@ -31,12 +70,15 @@ The panel's Windows firewall rule only opens the web port. You have to open the 
   passwords of the *Admin*, *Friend* and *Guest* groups. It keeps everything else (`gameSettings`,
   `tags`, `bannedAccounts`, other groups).
   - Empty password = keep the current one. A group that doesn't exist is only created if you give it a password.
+  - **Each group needs a different password.** With two equal passwords the server stops at once
+    with `Internal Error: user groups passwords must be unique` and exit code `-1`.
   - Since Content Update #2 there is no global `password` or `gamePort`: access goes through
     `userGroups` and the only port is `queryPort`.
   - `gameSettings` only applies with the `Custom` preset; you edit it by hand in the JSON.
   - The server rewrites the JSON when it shuts down: **edit the config with the server stopped**.
 - **Firewall:** on startup, the driver creates the `GameHub Enshrouded UDP <port>` rule if it doesn't exist.
-- **Logs:** `logs/enshrouded_server.log` (panel console via *tail*).
+- **Logs:** `logs/enshrouded_server.log`, plus its console, both in the panel's run log. A
+  configuration error is printed only on the console, before the log file exists.
 - **Backup:** `savegame/` + `enshrouded_server.json`. Restoring old backups: [backups.md](backups.md).
 
 ## Windrose

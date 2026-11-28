@@ -58,7 +58,7 @@
 ## 9. CI, documentation and changelog
 
 - [ ] 9.1 Extend `tests/e2e/Test-InstallerE2E.ps1`: create a generic server running `tools/mock_server.py`, start it through the panel's HTTP API, restart the service, and check the game keeps its pid and the panel shows it running (scenario "Panel service restarted"); verify `installer-e2e` passes on the PR.
-- [ ] 9.2 Update `docs/architecture.md` (states, jobs, detached games, logs), `docs/games.md` (states and failure reasons with what to do), `docs/deploy.md` (`manage.py install-game`, `--repair`, busy errors), the `hub-core` skill (jobs, lock, launcher, reconciliation rules) and `CHANGELOG.md`; verify `docs-check` passes.
+- [x] 9.2 Update `docs/architecture.md` (states, jobs, detached games, logs), `docs/games.md` (states and failure reasons with what to do), `docs/deploy.md` (`manage.py install-game`, `--repair`, busy errors), the `hub-core` skill (jobs, lock, launcher, reconciliation rules) and `CHANGELOG.md`; verify `docs-check` passes.
 
 ## 10. Integration check
 
