@@ -24,6 +24,10 @@ class GameDriver(ABC):
     display_name: str = ""
     description: str = ""
     steam_app_id: Optional[int] = None
+    # The server binary, relative to the install folder (forward slashes). An install counts as
+    # complete only if this file exists, and it must be the file get_start_command() launches.
+    # None for drivers without a Steam app (generic).
+    server_executable: Optional[str] = None
     requires: list[str] = []  # e.g. ["steamcmd"] — checked before install/add
 
     @abstractmethod

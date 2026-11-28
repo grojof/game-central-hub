@@ -44,6 +44,7 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
     display_name = "Conan Exiles Enhanced"
     description = "Conan Exiles — Unreal Engine 5 remaster (May 2026). Steam only. No native RCON."
     steam_app_id = 443030       # dedicated server depot
+    server_executable = "ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe"
     workshop_app_id = 440900    # game app — Steam Workshop mods live here
     requires = ["steamcmd"]
 

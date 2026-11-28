@@ -26,6 +26,10 @@ metadata:
    `drivers/` and registers the object named exactly `DRIVER`. No manual registration.
 3. **Steam App ID is the dedicated server's**, not the game client's (e.g. Windrose client
    3041230, server 4129620). Set `requires = ["steamcmd"]` for Steam games.
+3b. **Declare `server_executable`** for every Steam game: the server binary relative to the install
+   folder, with forward slashes (e.g. `"R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe"`). An
+   install only counts as complete when this file exists, and it must be the file
+   `get_start_command` launches when it is present (`tests/unit/test_driver_contract.py` checks it).
 4. **Do not override `get_install_command`** unless you need a beta branch; the base class builds
    the anonymous `app_update ... validate` command.
 5. **`get_start_command` returns a list of strings**, never one string with spaces, and raises

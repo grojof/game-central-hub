@@ -82,6 +82,7 @@ class EnshroudedDriver(GameDriver):
     display_name = "Enshrouded"
     description = "Survival-crafting RPG (Keen Games). Windows only. No RCON, no graceful stop."
     steam_app_id = 2278520
+    server_executable = "enshrouded_server.exe"
     requires = ["steamcmd"]
 
     # ------------------------------------------------------------------ #

@@ -17,7 +17,7 @@
 - [x] 3.1 Write failing unit tests for the English message catalog `core/messages.py` (every key used in `core/` and `routers/` exists, placeholders match parameters, a rendered message from a stored key+params) and implement it (D15); verify the tests pass.
 - [x] 3.2 Write failing unit tests for `core/exit_codes.py`: `-1` and `4294967295` give the same reason, the NTSTATUS table of D9, unknown codes in decimal and hexadecimal (scenarios "Game exits with -1", "Game cannot load a DLL", "Unknown exit code"); implement it; verify the tests pass.
 - [x] 3.3 Write failing unit tests for the state machine (every allowed transition of D10 and a forbidden one raising; lazy creation as `not_installed` for Steam drivers and `stopped` for generic — scenario "New server"); implement `core/runtime.py` state storage and transitions; verify the tests pass.
-- [ ] 3.4 Add `server_executable` to `GameDriver` and the three game drivers (checked against the real executable names in each driver's start command), remove `get_install_command`, `get_update_command` and `uses_stdout`, and update the `game-hub-driver` skill; verify the driver tests and `grep` show no remaining callers.
+- [x] 3.4 Add `server_executable` to `GameDriver` and the three game drivers, with a test that it is the file each driver starts, and document it in the `game-hub-driver` skill. Removing `get_install_command`/`get_update_command` and `uses_stdout` moves to the tasks that replace their callers (8.1 and 8.3, and 6.2), so nothing breaks in between; verify `pytest tests/unit/test_driver_contract.py` passes.
 
 ## 4. Jobs and the lock (`game-install-jobs`)
 
@@ -49,7 +49,7 @@
 
 ## 8. Panel and manage.py integration
 
-- [ ] 8.1 Write failing API tests for the install routes: install/update/repair create jobs, a busy server answers with the busy message and starts nothing, status reads the job record after a restart, cancel works (scenarios "Second install from the panel", "Install in progress", "Installed game"); implement the routes and remove `_install_state` (D13); verify the tests pass.
+- [ ] 8.1 Write failing API tests for the install routes: install/update/repair create jobs, a busy server answers with the busy message and starts nothing, status reads the job record after a restart, cancel works (scenarios "Second install from the panel", "Install in progress", "Installed game"); implement the routes, remove `_install_state` and the drivers' `get_install_command`/`get_update_command` (D12, D13), with `git grep` showing no callers left; verify the tests pass.
 - [ ] 8.2 Write failing API tests for actions refused during a job: "Start during an install" (request made from an old page), "Restore during an install", "Delete during an install", plus backup and mod download; implement the checks in `routers/servers.py` and `routers/backups.py`; verify the tests pass.
 - [ ] 8.3 Write failing CLI tests and make `manage.py install-game` use the job runner with `--repair` (scenario "Install from manage.py while the panel installs": non-zero exit, busy message, no SteamCMD); verify the tests pass.
 - [ ] 8.4 Update the existing templates to show the stored state, job progress/result with a cancel button and the last crash reason and lines with a link to the run log (existing language and style); verify with API tests on the rendered HTML and by running the panel locally against the mock server.
