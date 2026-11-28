@@ -15,10 +15,12 @@ JOB_KINDS = ("install", "update", "repair")
 
 
 class Refused(Exception):
-    """The action is not allowed now; ``message`` says why, ``status`` is the HTTP status to use."""
+    """The action is refused or failed; ``message`` says why, ``status`` is the HTTP status to use
+    (404 not found, 409 conflicting state, 422 invalid input, 429 too many attempts, 500 failure)
+    and ``details`` are extra lines (messages or plain text) shown under it."""
 
-    def __init__(self, message: messages.Message, status: int = 409):
-        self.message, self.status = message, status
+    def __init__(self, message: messages.Message, status: int = 409, details: list | None = None):
+        self.message, self.status, self.details = message, status, list(details or [])
         super().__init__(messages.render(message))
 
 

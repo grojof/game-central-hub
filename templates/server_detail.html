@@ -26,7 +26,7 @@
             hx-post="/api/steamcmd/install"
             hx-include="#steamcmd-install-path"
             hx-swap="none"
-            hx-disabled-elt="this"
+            hx-disable="this"
             class="shrink-0 bg-sky-800 hover:bg-sky-700 text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors
                    disabled:opacity-40 disabled:cursor-not-allowed">
       {{ t('settings.steamcmd.install') }}
@@ -378,23 +378,21 @@
 
 <script>
   async function loadSteamcmdStatus() {
-    try {
-      const res = await fetch('/api/steamcmd/status');
-      if (!res.ok) return;
-      const data = await res.json();
-      const dot = document.getElementById('steamcmd-dot');
-      const text = document.getElementById('steamcmd-text');
-      const installSection = document.getElementById('steamcmd-install-section');
-      if (data.detected) {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        if (installSection) installSection.classList.add('hidden');
-        if (text) text.textContent = (data.message || t('js.steamcmd.found')) + (data.path ? ': ' + data.path : '');
-      } else {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
-        if (installSection) installSection.classList.remove('hidden');
-        if (text) text.textContent = data.message || t('js.steamcmd.missing');
-      }
-    } catch (_) {}
+    const res = await act('/api/steamcmd/status', {quiet: true});
+    if (!res) return;
+    const data = await res.json();
+    const dot = document.getElementById('steamcmd-dot');
+    const text = document.getElementById('steamcmd-text');
+    const installSection = document.getElementById('steamcmd-install-section');
+    if (data.detected) {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      if (installSection) installSection.classList.add('hidden');
+      if (text) text.textContent = (data.message || t('js.steamcmd.found')) + (data.path ? ': ' + data.path : '');
+    } else {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      if (installSection) installSection.classList.remove('hidden');
+      if (text) text.textContent = data.message || t('js.steamcmd.missing');
+    }
   }
 
   let currentFilter = 'all';
@@ -437,85 +435,67 @@
     if (!wrap || !currentInput) return;
 
     const currentVal = currentInput.value;
-    try {
-      const res = await fetch('/servers/{{ server.id }}/worlds');
-      const data = await res.json();
-      const worlds = data.worlds || [];
-
-      // Build select replacing the text input
-      const sel = document.createElement('select');
-      sel.name = 'WorldIslandId';
-      sel.className = 'w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
-
-      const newOpt = document.createElement('option');
-      newOpt.value = '';
-      newOpt.textContent = t('js.worlds.new');
-      sel.appendChild(newOpt);
-
-      worlds.forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w.id;
-        opt.textContent = w.id;
-        if (w.id === currentVal) opt.selected = true;
-        sel.appendChild(opt);
-      });
-
-      if (!worlds.find(w => w.id === currentVal) && currentVal) {
-        sel.value = '';
-      }
-
-      wrap.innerHTML = '';
-      wrap.appendChild(sel);
-
-      if (hint) {
-        hint.textContent = worlds.length ? t('js.worlds.found', {count: worlds.length}) : t('js.worlds.none');
-      }
-    } catch (_) {
+    const res = await act('/servers/{{ server.id }}/worlds', {quiet: true});
+    if (!res) {
       if (hint) hint.textContent = t('js.worlds.failed');
+      return;
+    }
+    const worlds = (await res.json()).worlds || [];
+
+    // Build select replacing the text input
+    const sel = document.createElement('select');
+    sel.name = 'WorldIslandId';
+    sel.className = 'w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
+
+    const newOpt = document.createElement('option');
+    newOpt.value = '';
+    newOpt.textContent = t('js.worlds.new');
+    sel.appendChild(newOpt);
+
+    worlds.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = w.id;
+      if (w.id === currentVal) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    if (!worlds.find(w => w.id === currentVal) && currentVal) {
+      sel.value = '';
+    }
+
+    wrap.replaceChildren(sel);
+    if (hint) {
+      hint.textContent = worlds.length ? t('js.worlds.found', {count: worlds.length}) : t('js.worlds.none');
     }
   }
 
   // Load world selector when config tab is opened
   document.getElementById('tab-btn-config')?.addEventListener('click', loadWorldSelector);
 
-  // ── Upload backup ─────────────────────────────────────────────────────────
+  // ── Backups ───────────────────────────────────────────────────────────────
+  // A successful answer is the new table row; a refusal or failure is shown by act() as an alert.
+  function setUploadStatus(text) {
+    const status = document.getElementById('upload-status');
+    if (status) status.textContent = text;
+  }
+
+  async function addBackupRow(res, okText) {
+    if (!res) { setUploadStatus(''); return false; }
+    insertBackupRow(await res.text());
+    setUploadStatus(okText);
+    return true;
+  }
+
   async function uploadBackup(input) {
     const file = input.files[0];
     if (!file) return;
-    const status = document.getElementById('upload-status');
-    if (status) status.textContent = t('js.backup.uploading');
-
+    setUploadStatus(t('js.backup.uploading'));
     const formData = new FormData();
     formData.append('file', file);
-
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      await handleBackupResponse(res, '✓ ' + t('js.backup.uploaded'));
-    } catch (_) {
-      if (status) status.textContent = '✗ ' + t('js.error.network');
-    }
+    const res = await act('/servers/{{ server.id }}/backup/upload', {method: 'POST', body: formData});
+    await addBackupRow(res, '✓ ' + t('js.backup.uploaded'));
     input.value = '';
-  }
-
-  // Successful responses are a <tr>; errors are a <span> shown in #upload-status.
-  async function handleBackupResponse(res, okText) {
-    // Session expired: fetch followed the redirect to /login
-    if (res.redirected && new URL(res.url).pathname === '/login') {
-      window.location.href = '/login';
-      return false;
-    }
-    const html = await res.text();
-    const status = document.getElementById('upload-status');
-    if (!html.trim().startsWith('<tr')) {
-      if (status) status.innerHTML = html || '✗ ' + t('js.error.unexpected');
-      return false;
-    }
-    insertBackupRow(html);
-    if (status) status.textContent = okText;
-    return true;
   }
 
   function insertBackupRow(html) {
@@ -539,60 +519,55 @@
   }
 
   async function createBackup(btn) {
-    const status = document.getElementById('upload-status');
-    btn.disabled = true;
-    if (status) status.textContent = t('js.backup.creating');
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup', { method: 'POST' });
-      await handleBackupResponse(res, '✓ ' + t('js.backup.created'));
-    } catch (_) {
-      if (status) status.textContent = '✗ ' + t('js.error.network');
-    }
-    btn.disabled = false;
+    setUploadStatus(t('js.backup.creating'));
+    const res = await act('/servers/{{ server.id }}/backup', {method: 'POST', lock: [btn]});
+    await addBackupRow(res, '✓ ' + t('js.backup.created'));
   }
 
   async function importBackup(ev) {
     ev.preventDefault();
     const form = ev.target;
-    const btn = form.querySelector('button');
-    const status = document.getElementById('upload-status');
-    btn.disabled = true;
-    if (status) status.textContent = t('js.backup.importing');
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup/import', {
-        method: 'POST',
-        body: new FormData(form),
-      });
-      if (await handleBackupResponse(res, '✓ ' + t('js.backup.imported'))) form.reset();
-    } catch (_) {
-      if (status) status.textContent = '✗ ' + t('js.error.network');
-    }
-    btn.disabled = false;
+    setUploadStatus(t('js.backup.importing'));
+    const res = await act('/servers/{{ server.id }}/backup/import',
+                          {method: 'POST', body: new FormData(form), lock: [form.querySelector('button')]});
+    if (await addBackupRow(res, '✓ ' + t('js.backup.imported'))) form.reset();
   }
 
-  function deleteServer(btn) {
+  async function deleteServer(btn) {
     if (!confirm(t('js.server.delete_confirm'))) return;
-    btn.disabled = true;
-    fetch('/servers/{{ server.id }}', {method: 'DELETE'}).then(() => { location.href = '/'; });
+    // On success the panel answers HX-Redirect to the dashboard; a refusal stays on this page.
+    await act('/servers/{{ server.id }}', {method: 'DELETE', lock: [btn]});
   }
 
-  const ACTION_BTNS = ['btn-start', 'btn-stop', 'btn-restart'];
-  // A job may already be running when the page loads (it lives on the server, not in the page).
-  let _installing = !!document.querySelector('#install-progress[hx-get]');
+  // ── Server controls ──────────────────────────────────────────────────────
+  const CONTROL_BTNS = ['btn-start', 'btn-stop', 'btn-restart', 'btn-install'];
+  // While the install request is on its way; afterwards the page itself says whether a job runs.
+  let _installRequested = false;
+
+  // A job is running while its progress box polls (it lives on the server, not in the page).
+  // Read from the page each time: htmx 4 does not report the swap that replaces the polling box
+  // itself, so a flag set from events could stay stuck and keep the buttons locked.
+  function installing() {
+    return _installRequested || !!document.querySelector('#install-progress[hx-get]');
+  }
 
   function serverBusy() {
     return !!document.querySelector('#server-status [data-busy="1"]');
   }
 
+  function controls() {
+    return CONTROL_BTNS.map(id => document.getElementById(id)).filter(Boolean);
+  }
+
+  // The buttons the server's current state allows (from the last status fragment).
   function setActionBtns(running) {
     const start   = document.getElementById('btn-start');
     const stop    = document.getElementById('btn-stop');
     const restart = document.getElementById('btn-restart');
     const install = document.getElementById('btn-install');
     if (!start) return;
-    if (_installing || serverBusy()) {
-      start.disabled = stop.disabled = restart.disabled = true;
-      if (install) install.disabled = true;
+    if (installing() || serverBusy()) {
+      controls().forEach(b => { b.disabled = true; });
       return;
     }
     start.disabled   = running;
@@ -601,86 +576,51 @@
     if (install) install.disabled = false;
   }
 
+  function refreshActionBtns() {
+    const marker = document.querySelector('#server-status [data-running]');
+    setActionBtns(marker ? marker.dataset.running === '1' : false);
+  }
+
+  // act() re-enables what it locked; then the server's state decides what is really allowed.
+  document.addEventListener('panel:action-done', refreshActionBtns);
+
   async function confirmInstall() {
     // The server refuses (and says why) if the game is running or another job is active.
     if (!confirm(t('js.install.confirm'))) return;
-
-    _installing = true;
-    // Lock all buttons immediately
-    ['btn-start','btn-stop','btn-restart','btn-install'].forEach(id => {
-      const b = document.getElementById(id);
-      if (b) b.disabled = true;
-    });
-
-    try {
-      const res = await fetch('/servers/{{ server.id }}/install', { method: 'POST' });
-      const html = await res.text();
+    _installRequested = true;
+    const res = await act('/servers/{{ server.id }}/install', {method: 'POST', lock: controls()});
+    _installRequested = false;
+    if (res) {
       const container = document.getElementById('install-progress-container');
       if (container) {
-        container.innerHTML = html;
-        // HTMX won't process dynamically injected HTML — trigger it manually
-        htmx.process(container);
+        container.innerHTML = await res.text();
+        htmx.process(container);   // the progress box polls by itself
       }
-      if (!res.ok) {   // refused (e.g. the game is running or a job is active): the message is shown above
-        _installing = false;
-        const marker = document.querySelector('#server-status [data-running]');
-        setActionBtns(marker ? marker.dataset.running === '1' : false);
-      }
-    } catch (_) {
-      const container = document.getElementById('install-progress-container');
-      if (container) {
-        const p = document.createElement('p');
-        p.className = 'text-red-400 text-xs';
-        p.textContent = t('js.error.network');
-        container.replaceChildren(p);
-      }
-      _installing = false;
-      setActionBtns(false);
     }
+    refreshActionBtns();
   }
 
   function updateStatusDot(html) {
     const el = document.getElementById('server-status');
     if (!el) return;
     el.innerHTML = html;
-    const marker = el.querySelector('[data-running]');
-    if (marker) setActionBtns(marker.dataset.running === '1');
+    refreshActionBtns();
   }
 
   async function serverAction(btn, url) {
-    ACTION_BTNS.forEach(id => {
-      const b = document.getElementById(id);
-      if (b) b.disabled = true;
-    });
-    try {
-      const res = await fetch(url, { method: 'POST' });
-      const html = await res.text();
-      updateStatusDot(html);
-    } catch (_) {
-      ACTION_BTNS.forEach(id => {
-        const b = document.getElementById(id);
-        if (b) b.disabled = false;
-      });
-    }
+    const res = await act(url, {method: 'POST', lock: controls()});
+    if (res) updateStatusDot(await res.text());
   }
 
-  document.body.addEventListener('htmx:afterSwap', (evt) => {
-    if (evt.target && evt.target.id === 'server-status') {
-      const marker = evt.target.querySelector('[data-running]');
-      if (marker) setActionBtns(marker.dataset.running === '1');
-    }
-    if (evt.target && evt.target.id === 'log-output') {
+  // htmx 4 fires htmx:after:swap on the element that made the request; the swapped element is
+  // evt.detail.ctx.target.
+  document.body.addEventListener('htmx:after:swap', (evt) => {
+    const target = evt.detail && evt.detail.ctx ? evt.detail.ctx.target : null;
+    if (!target) return;
+    if (target.id === 'server-status') refreshActionBtns();
+    if (target.id === 'log-output') {
       applyLogFilter(currentFilter);
-      evt.target.scrollTop = evt.target.scrollHeight;
-    }
-    // Unlock buttons when install polling ends (progress div loses hx-get)
-    if (_installing) {
-      const prog = document.getElementById('install-progress');
-      if (prog && !prog.hasAttribute('hx-get')) {
-        _installing = false;
-        const marker = document.querySelector('#server-status [data-running]');
-        setActionBtns(marker ? marker.dataset.running === '1' : false);
-      }
+      target.scrollTop = target.scrollHeight;
     }
   });
 
@@ -690,35 +630,34 @@
     if (!el) return;
     if (!mods.length) {
       el.className = 'space-y-1 text-sm text-slate-400';
-      el.innerHTML = '<p>' + t('js.mods.none') + '</p>';
+      el.innerHTML = '<p>' + esc(t('js.mods.none')) + '</p>';
       return;
     }
     el.className = 'space-y-1 text-sm';
     el.innerHTML = mods.map(m => {
-      const key = m.id || m.name;            // remove by workshop id when available
+      const key = String(m.id || m.name);     // remove by workshop id when available
       const idLabel = m.id ? t('js.mods.workshop', {id: m.id}) : t('js.mods.manual');
       return `
       <div class="flex items-center justify-between bg-slate-900 rounded-lg px-3 py-2 gap-4">
         <div class="min-w-0">
-          <div class="text-white font-mono truncate">${m.name || key}</div>
-          <div class="text-xs text-slate-500">${idLabel}</div>
+          <div class="text-white font-mono truncate" translate="no">${esc(m.name || key)}</div>
+          <div class="text-xs text-slate-500">${esc(idLabel)}</div>
         </div>
-        <button onclick="removeMod('${key}')"
-                class="text-red-400 hover:text-red-300 text-xs shrink-0">✕ ${t('js.ui.delete')}</button>
+        <button data-mod="${esc(key)}" onclick="removeMod(this.dataset.mod)"
+                class="text-red-400 hover:text-red-300 text-xs shrink-0">✕ ${esc(t('js.ui.delete'))}</button>
       </div>`;
     }).join('');
   }
 
   async function loadMods() {
     const el = document.getElementById('mod-list');
-    if (el) el.innerHTML = '<p class="text-slate-500 text-xs">' + t('js.ui.loading') + '</p>';
-    try {
-      const res = await fetch('/servers/{{ server.id }}/mods');
-      const data = await res.json();
-      renderModList(data.mods || []);
-    } catch (_) {
-      if (el) el.innerHTML = '<p class="text-red-400 text-xs">' + t('js.mods.load_failed') + '</p>';
+    if (el) el.innerHTML = '<p class="text-slate-500 text-xs">' + esc(t('js.ui.loading')) + '</p>';
+    const res = await act('/servers/{{ server.id }}/mods', {quiet: true});
+    if (!res) {
+      if (el) el.innerHTML = '<p class="text-red-400 text-xs">' + esc(t('js.mods.load_failed')) + '</p>';
+      return;
     }
+    renderModList((await res.json()).mods || []);
   }
 
   async function addMod() {
@@ -727,31 +666,16 @@
     const modId = (input?.value || '').trim();
     if (!modId) return;
     if (msg) msg.textContent = '⏳ ' + t('js.mods.downloading');
-    try {
-      const res = await fetch('/servers/{{ server.id }}/mods', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mod_id: modId }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        if (input) input.value = '';
-        if (msg) msg.textContent = '✓ ' + t('js.mods.added', {id: modId});
-        loadMods();
-      } else {
-        if (msg) msg.textContent = '✗ ' + (data.error || t('js.error.unexpected'));
-      }
-    } catch (_) {
-      if (msg) msg.textContent = '✗ ' + t('js.error.network');
-    }
+    const res = await act('/servers/{{ server.id }}/mods', {method: 'POST', json: {mod_id: modId}});
+    if (!res) { if (msg) msg.textContent = ''; return; }
+    if (input) input.value = '';
+    if (msg) msg.textContent = '✓ ' + t('js.mods.added', {id: modId});
+    loadMods();
   }
 
   async function removeMod(modId) {
     if (!confirm(t('js.mods.remove_confirm', {id: modId}))) return;
-    try {
-      const res = await fetch(`/servers/{{ server.id }}/mods/${modId}`, { method: 'DELETE' });
-      if (res.ok) loadMods();
-    } catch (_) {}
+    if (await act('/servers/{{ server.id }}/mods/' + encodeURIComponent(modId), {method: 'DELETE'})) loadMods();
   }
 </script>
 {% endblock %}

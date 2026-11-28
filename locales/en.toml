@@ -43,6 +43,8 @@ job_log = "View the job log"
 loading = "Loading..."
 delete = "Delete"
 
+dismiss = "Dismiss"
+
 [ui.install]
 confirm = "Start the install, update or repair of this game with SteamCMD?"
 
@@ -237,6 +239,10 @@ none = "This game has no settings that can be changed from the panel."
 saved = "Configuration saved."
 file_not_written = "The configuration was saved in the panel, but the game's configuration file could not be written: {reason}"
 
+invalid_number = "{field}: enter a number (for example 8 or 1.5). Nothing was saved."
+required = "{field} cannot be empty. Nothing was saved."
+invalid_choice = "{field}: choose one of the options in the list. Nothing was saved."
+
 [server.backup]
 create = "Create backup"
 upload = "Upload backup"
@@ -270,6 +276,8 @@ add = "Add mod"
 [js.ui]
 loading = "Loading..."
 delete = "Delete"
+
+dismiss = "Dismiss"
 
 [js.steamcmd]
 found = "SteamCMD found"
@@ -325,8 +333,15 @@ path_not_saved = "SteamCMD was installed, but its folder could not be saved in t
 folder_missing = "The folder does not exist on the server: {path}"
 folder_empty = "The folder is empty: {path}"
 
+nothing = "Enter a folder or ZIP to import."
+bad_type = "Only folders or .zip files can be imported."
+
 [backup.restore]
 several_copies = "The ZIP holds several copies of {name} ('{first}' and '{second}'). Leave only one save in the ZIP."
+
+stop_first = "Stop the server before restoring a backup."
+nothing_recognised = "The ZIP has no file this game recognises (see \"Backup file format\")."
+failed = "The restore failed: {reason}"
 
 [game]
 not_installed = "The game server is not installed in {path}. Install it first with Install / Update."
@@ -339,9 +354,38 @@ bad_id = "Invalid mod ID '{id}': it must be a numeric Steam Workshop ID."
 not_downloaded = "The downloaded mod was not found in {path}. Did the SteamCMD download fail?"
 no_pak = "Mod {id} was downloaded but has no .pak file in {path}."
 
+not_supported = "This game has no Workshop mods in the panel."
+id_missing = "Enter the mod's Steam Workshop ID."
+timeout = "The mod download took longer than {minutes} minutes and was stopped. Try again later."
+
 [game.config]
 unreadable = "{file} cannot be read ({reason}). Fix it by hand or restore a backup; it was not changed."
 
 [game.restore]
 saves_moved = "The previous save was moved aside to {path}"
 bind_ip_reset = "The bind IP '{ip}' does not belong to this machine, so it was changed to 0.0.0.0. Query port restored: {port}/UDP (open it on the router if needed)."
+
+[error]
+title = "Something went wrong"
+back = "Back to the dashboard"
+
+unexpected = "An unexpected error happened and the action was not completed. The panel log has the details; try again, and if it happens again, send the log to whoever maintains the panel."
+
+[server]
+not_found = "This server does not exist (it may have been deleted). Go back to the dashboard."
+driver_missing = "This server's game ({driver}) is not supported by this panel version. Update the panel or delete the server."
+
+[backup]
+not_found = "This backup does not exist (it may have been deleted). Reload the page."
+file_missing = "The backup's file is no longer on disk: {path}"
+
+[backup.upload]
+not_zip = "Only .zip files can be uploaded."
+corrupt = "The ZIP file is damaged or not a valid ZIP."
+
+[backup.create]
+failed = "The backup could not be created: {reason}"
+
+[backup.restore.done]
+one = "Restored {count} file. You can start the server."
+other = "Restored {count} files. You can start the server."

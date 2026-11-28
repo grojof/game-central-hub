@@ -14,6 +14,7 @@ from core.config import ConfigError, load_config, resolve_config_path
 from core import game_runs, logsetup, reconcile
 from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
+from routers import errors as errors_router
 from routers import language as language_router
 from routers import dashboard as dashboard_router
 from routers import servers as servers_router
@@ -106,6 +107,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(AuthMiddleware)
+errors_router.install(app)
 
 static_dir = BASE_DIR / "static"
 static_dir.mkdir(exist_ok=True)

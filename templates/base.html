@@ -97,6 +97,11 @@
          class="fixed inset-0 z-30 bg-black/50 hidden lg:hidden"
          onclick="closeSidebar()"></div>
 
+    <!-- Messages about the outcome of actions (refusals, failures): outside every polled part of the
+         page, so a refresh never removes them (spec panel-ui "Messages stay until dismissed"). -->
+    <div id="alerts" aria-live="assertive"
+         class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-md"></div>
+
     <!-- Main content -->
     <main class="flex-1 overflow-auto min-w-0">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">

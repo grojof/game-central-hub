@@ -142,6 +142,18 @@ def test_pages(client, name, path, tmp_path):
     _check(name, _html_texts(response.text), {"Server One", str(tmp_path / "one"), str(tmp_path)})
 
 
+def test_error_page(client):
+    response = client.get("/servers/999")
+    assert response.status_code == 404
+    _check("error_page", _html_texts(response.text), set())
+
+
+def test_alert_fragment(client):
+    response = client.post("/servers/999/start", headers={"HX-Request": "true"})
+    assert response.status_code == 404
+    _check("alert", _html_texts(response.text), set())
+
+
 def test_login_page(pseudo, app_client):
     app_client.cookies.set("lang", PSEUDO)
     response = app_client.get("/login")

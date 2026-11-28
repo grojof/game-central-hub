@@ -122,5 +122,6 @@ def test_update_and_repair_are_separate_kinds(logged_in_client, steam, server):
 
 
 def test_an_unknown_kind_is_refused(logged_in_client, steam, server):
-    assert logged_in_client.post(f"/servers/{server}/install", data={"kind": "rm -rf"}).status_code == 400
+    # Invalid input: 422 (spec panel-ui "Outcomes use matching status codes")
+    assert logged_in_client.post(f"/servers/{server}/install", data={"kind": "rm -rf"}).status_code == 422
     assert jobs.last_job(server) is None

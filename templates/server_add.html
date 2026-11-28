@@ -119,13 +119,8 @@
   }
 
   async function checkSteamcmd() {
-    try {
-      const res = await fetch('/api/steamcmd/status');
-      const data = await res.json();
-      steamcmdDetected = !!data.detected;
-    } catch (_) {
-      steamcmdDetected = false;
-    }
+    const res = await act('/api/steamcmd/status', {quiet: true});
+    steamcmdDetected = res ? !!(await res.json()).detected : false;
     updateRequirements();
   }
 

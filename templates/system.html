@@ -86,8 +86,8 @@
 
   async function fetchMetrics() {
     try {
-      const res = await fetch('/system/api/metrics');
-      if (!res.ok) return;
+      const res = await act('/system/api/metrics', {quiet: true});
+      if (!res) throw new Error('metrics unavailable');
       const d = await res.json();
 
       cpuData.push(d.cpu_percent); cpuData.shift();

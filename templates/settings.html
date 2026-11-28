@@ -135,7 +135,7 @@
                     hx-post="/api/steamcmd/install"
                     hx-include="#steamcmd-install-path"
                     hx-swap="none"
-                  hx-disabled-elt="this"
+                  hx-disable="this"
                     class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors">
               {{ t('settings.steamcmd.install') }}
             </button>
@@ -164,15 +164,15 @@
   const installMsg = document.getElementById('steamcmd-install-msg');
   const installLogs = document.getElementById('steamcmd-install-logs');
 
-  installBtn?.addEventListener('htmx:beforeRequest', () => {
+  installBtn?.addEventListener('htmx:before:request', () => {
     installBtn.disabled = true;
     if (installMsg) { installMsg.textContent = t('js.settings.installing'); installMsg.className = 'text-xs mt-2 text-slate-400'; }
     if (installLogs) { installLogs.classList.add('hidden'); installLogs.textContent = ''; }
   });
 
-  installBtn?.addEventListener('htmx:afterRequest', (evt) => {
+  installBtn?.addEventListener('htmx:after:request', (evt) => {
     try {
-      const data = JSON.parse(evt.detail.xhr.responseText || '{}');
+      const data = JSON.parse(evt.detail.ctx.text || '{}');
       if (installMsg) {
         installMsg.textContent = data.message || '';
         installMsg.className = data.ok ? 'text-xs mt-2 text-emerald-400' : 'text-xs mt-2 text-red-400';

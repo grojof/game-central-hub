@@ -42,6 +42,8 @@ job_log = "Ver el log del trabajo"
 loading = "Cargando..."
 delete = "Eliminar"
 
+dismiss = "Cerrar"
+
 [ui.install]
 confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
 
@@ -236,6 +238,10 @@ none = "Este juego no tiene ajustes que se puedan cambiar desde el panel."
 saved = "Configuración guardada."
 file_not_written = "La configuración se guardó en el panel, pero no se pudo escribir el archivo de configuración del juego: {reason}"
 
+invalid_number = "{field}: escribe un número (por ejemplo 8 o 1,5). No se ha guardado nada."
+required = "{field} no puede estar vacío. No se ha guardado nada."
+invalid_choice = "{field}: elige una de las opciones de la lista. No se ha guardado nada."
+
 [server.backup]
 create = "Crear copia"
 upload = "Subir copia"
@@ -269,6 +275,8 @@ add = "Añadir mod"
 [js.ui]
 loading = "Cargando..."
 delete = "Eliminar"
+
+dismiss = "Cerrar"
 
 [js.steamcmd]
 found = "SteamCMD encontrado"
@@ -324,8 +332,15 @@ path_not_saved = "SteamCMD se instaló, pero no se pudo guardar su carpeta en la
 folder_missing = "La carpeta no existe en el servidor: {path}"
 folder_empty = "La carpeta está vacía: {path}"
 
+nothing = "Indica una carpeta o un ZIP que importar."
+bad_type = "Solo se pueden importar carpetas o archivos .zip."
+
 [backup.restore]
 several_copies = "El ZIP contiene varias copias de {name} ('{first}' y '{second}'). Deja solo una partida en el ZIP."
+
+stop_first = "Detén el servidor antes de restaurar una copia."
+nothing_recognised = "El ZIP no tiene ningún archivo que este juego reconozca (mira «Formato del archivo de copia»)."
+failed = "La restauración falló: {reason}"
 
 [driver.conan_exiles_enhanced]
 name = "Conan Exiles Enhanced"
@@ -528,9 +543,38 @@ bad_id = "ID de mod no válido «{id}»: debe ser un ID numérico de Steam Works
 not_downloaded = "No se encontró el mod descargado en {path}. ¿Falló la descarga de SteamCMD?"
 no_pak = "El mod {id} se descargó, pero no tiene ningún archivo .pak en {path}."
 
+not_supported = "Este juego no tiene mods de Workshop en el panel."
+id_missing = "Indica el ID del mod en Steam Workshop."
+timeout = "La descarga del mod tardó más de {minutes} minutos y se detuvo. Vuelve a intentarlo más tarde."
+
 [game.config]
 unreadable = "No se puede leer {file} ({reason}). Corrígelo a mano o restaura una copia; no se ha modificado."
 
 [game.restore]
 saves_moved = "La partida anterior se apartó en {path}"
 bind_ip_reset = "La IP de escucha «{ip}» no pertenece a esta máquina, así que se cambió a 0.0.0.0. Puerto de consulta restaurado: {port}/UDP (ábrelo en el router si hace falta)."
+
+[error]
+title = "Algo ha ido mal"
+back = "Volver al panel"
+
+unexpected = "Ha ocurrido un error inesperado y la acción no se ha completado. El log del panel tiene los detalles; vuelve a intentarlo y, si se repite, envía el log a quien mantiene el panel."
+
+[server]
+not_found = "Este servidor no existe (puede que se haya eliminado). Vuelve al panel."
+driver_missing = "Esta versión del panel no admite el juego de este servidor ({driver}). Actualiza el panel o elimina el servidor."
+
+[backup]
+not_found = "Esta copia no existe (puede que se haya eliminado). Recarga la página."
+file_missing = "El archivo de la copia ya no está en el disco: {path}"
+
+[backup.upload]
+not_zip = "Solo se pueden subir archivos .zip."
+corrupt = "El archivo ZIP está dañado o no es un ZIP válido."
+
+[backup.create]
+failed = "No se pudo crear la copia: {reason}"
+
+[backup.restore.done]
+one = "Restaurado {count} archivo. Ya puedes arrancar el servidor."
+other = "Restaurados {count} archivos. Ya puedes arrancar el servidor."

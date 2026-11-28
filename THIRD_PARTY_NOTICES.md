@@ -7,7 +7,7 @@ the third-party software listed below, each under its own terms.
 
 | Component | Where | License |
 |-----------|-------|---------|
-| [htmx](https://htmx.org) 1.9.12 | `static/js/htmx.min.js` | 0BSD (BSD Zero Clause) |
+| [htmx](https://htmx.org) 4.0.1 | `static/js/htmx.min.js` (pinned with its SHA-256 in `static/js/vendor.json`) | 0BSD (BSD Zero Clause) |
 | [Tailwind CSS](https://tailwindcss.com) 4.x generated stylesheet | `static/css/tailwind.css` | MIT (notice kept in the file header) |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) agent skills, where present | `.agents/skills/openspec*`, `.claude/skills/openspec*` | MIT, © Fission-AI (declared in each `SKILL.md`) |
 
