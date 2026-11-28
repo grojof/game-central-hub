@@ -2,7 +2,8 @@ import copy
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from core.web import templates
+from core import messages
+from core.web import request_language, templates
 
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
@@ -59,7 +60,8 @@ async def settings_save(request: Request, user=Depends(get_current_user)):
     try:
         save_config(cfg, request.app.state.config_path)
     except ConfigError as exc:
-        return _render(request, current, user, error=str(exc))
+        return _render(request, current, user,
+                       error=messages.render(exc.message, request_language(request)) if exc.message else str(exc))
 
     current.clear()
     current.update(cfg)

@@ -35,6 +35,7 @@ import shutil
 from pathlib import Path
 
 from drivers.base import GameDriver, ConfigField, UE5DriverMixin
+from core.messages import MessageError, MissingPathError, message
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ logger = logging.getLogger(__name__)
 class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
     driver_name = "conan_exiles_enhanced"
     display_name = "Conan Exiles Enhanced"
-    description = "Conan Exiles — Unreal Engine 5 remaster (May 2026). Steam only. No native RCON."
+    description = "Conan Exiles - Unreal Engine 5 remaster (May 2026). Steam only. No native RCON."
     steam_app_id = 443030       # dedicated server depot
     server_executable = "ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe"
     workshop_app_id = 440900    # game app — Steam Workshop mods live here
@@ -82,10 +83,7 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
             logger.info("Starting via launcher: %s", launcher)
             return [str(launcher)] + args
 
-        raise FileNotFoundError(
-            f"No se encontró ningún ejecutable del servidor en {root}. "
-            f"Instala el servidor primero usando Install / Update."
-        )
+        raise MissingPathError(message("game.not_installed", path=str(root)))
 
     def _process_name_fragment(self) -> str:
         return "conansandbox"
@@ -136,17 +134,17 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
             # --- Engine.ini / [URL] + [OnlineSubsystemSteam] ---
             ConfigField("ServerName", "Server Name", "text", required=True,
                         placeholder="My Conan Exiles Server",
-                        help_text="Visible en la lista de servidores de Steam."),
+                        help_text="Shown in Steam's server list."),
             ConfigField("MaxPlayers", "Max Players", "number", default=40),
             ConfigField("ServerPassword", "Server Password", "password",
-                        placeholder="Vacío = servidor público"),
+                        placeholder="Empty = public server"),
             ConfigField("Port", "Game Port", "number", default=7777,
-                        help_text="Puerto UDP del juego. Abre este puerto en el firewall."),
+                        help_text="UDP game port. Open this port in the firewall."),
             ConfigField("QueryPort", "Steam Query Port", "number", default=27015,
-                        help_text="Puerto de consulta Steam (ServerQueryPort en Engine.ini)."),
+                        help_text="Steam query port (ServerQueryPort in Engine.ini)."),
             # --- ServerSettings.ini / [ServerSettings] ---
             ConfigField("AdminPassword", "Admin Password", "password",
-                        placeholder="Contraseña para hacer /admin en el juego"),
+                        placeholder="Password for /admin in the game"),
             ConfigField("PVPEnabled", "PvP Enabled", "checkbox", default=False),
             ConfigField("MaxNudity", "Max Nudity", "select", default="2",
                         options=[("0", "None"), ("1", "Partial"), ("2", "Full")]),
@@ -157,19 +155,19 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
                         options=[("0", "None"), ("1", "Purist"), ("2", "Relaxed"),
                                  ("3", "Hard Core"), ("4", "Role Playing"), ("5", "Experimental")]),
             ConfigField("serverMessageOfTheDay", "Message of the Day", "text",
-                        placeholder="¡Bienvenido al servidor!"),
+                        placeholder="Welcome to the server!"),
             ConfigField("IsBattlEyeEnabled", "BattlEye Anti-Cheat", "checkbox", default=True),
             ConfigField("LogoutCharactersRemainInTheWorld",
-                        "Cuerpos persisten al desconectarse", "checkbox", default=False),
+                        "Characters stay in the world after logging out", "checkbox", default=False),
             # --- Game.ini / [/Script/ConanSandbox.ConanServerSettings] ---
             ConfigField("PlayerXPRateMultiplier", "XP Rate", "number", default=1,
-                        help_text="Multiplicador de XP (Game.ini). 1 = normal."),
+                        help_text="XP multiplier (Game.ini). 1 = normal."),
             ConfigField("HarvestAmountMultiplier", "Harvest Rate", "number", default=1,
-                        help_text="Multiplicador de cosecha (Game.ini). 1 = normal."),
+                        help_text="Harvest multiplier (Game.ini). 1 = normal."),
             ConfigField("ItemSpoilRateScale", "Item Spoil Rate", "number", default=1,
-                        help_text="Velocidad de deterioro de items (Game.ini). 1 = normal."),
+                        help_text="How fast items spoil (Game.ini). 1 = normal."),
             ConfigField("DayCycleSpeedScale", "Day Cycle Speed", "number", default=1,
-                        help_text="Velocidad del ciclo día/noche (Game.ini). 1 = normal."),
+                        help_text="Day/night cycle speed (Game.ini). 1 = normal."),
         ]
 
     def _config_dir(self, install_path: str) -> Path:
@@ -365,21 +363,16 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
         """
         mod_id = mod_id.strip()
         if not re.fullmatch(r"\d+", mod_id):
-            raise ValueError(f"ID de mod inválido '{mod_id}' — debe ser un ID numérico de Steam Workshop.")
+            raise MessageError(message("game.mods.bad_id", id=mod_id))
 
         src_dir = self.workshop_content_dir(steamcmd_path, mod_id)
         if not src_dir.exists():
-            raise FileNotFoundError(
-                f"No se encontró el contenido descargado en {src_dir}. "
-                f"¿Falló la descarga de SteamCMD?"
-            )
+            raise MissingPathError(message("game.mods.not_downloaded", path=str(src_dir)))
 
         # Collect .pak files and their UE5 companions (.ucas/.utoc) recursively.
         paks = sorted(src_dir.rglob("*.pak"))
         if not paks:
-            raise FileNotFoundError(
-                f"El mod {mod_id} se descargó pero no contiene ningún archivo .pak en {src_dir}."
-            )
+            raise MissingPathError(message("game.mods.no_pak", id=mod_id, path=str(src_dir)))
 
         mods_dir = self._mods_dir(install_path)
         mods_dir.mkdir(parents=True, exist_ok=True)

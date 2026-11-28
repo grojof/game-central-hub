@@ -19,7 +19,15 @@ DEFAULT_CONFIG = APP_DIR / "config.yaml"
 
 
 class ConfigError(Exception):
-    """A configuration problem with a message meant for the operator (what happened + what to do)."""
+    """A configuration problem with a message meant for the operator (what happened + what to do).
+
+    ``message`` optionally carries the same text as a catalog message (key + params), so the web
+    panel can show it in the reader's language; the command line prints the English ``str()``.
+    """
+
+    def __init__(self, text: str, message: dict | None = None):
+        super().__init__(text)
+        self.message = message
 
 
 def resolve_config_path() -> Path:
@@ -77,7 +85,8 @@ def save_config(cfg: dict, path: Path) -> None:
         reason = exc.strerror or str(exc)
         raise ConfigError(
             f"Could not save the configuration to {path}: {reason}. Check free disk space and that the "
-            f"panel can write to that folder; the previous settings are unchanged."
+            f"panel can write to that folder; the previous settings are unchanged.",
+            {"key": "settings.save_failed", "params": {"path": str(path), "reason": reason}},
         ) from exc
     finally:
         if tmp_name is not None:

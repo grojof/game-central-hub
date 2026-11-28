@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — Game Central Hub</title>
+  <title>{{ t('login.title') }} — Game Central Hub</title>
   <link rel="stylesheet" href="/static/css/tailwind.css">
 </head>
 
@@ -16,7 +16,7 @@
       <div class="text-center mb-8">
         <div class="text-4xl mb-2">&#127918;</div>
         <h1 class="text-2xl font-bold text-white">Game Central Hub</h1>
-        <p class="text-slate-400 text-sm mt-1">Acceso al panel de administración</p>
+        <p class="text-slate-400 text-sm mt-1">{{ t('login.subtitle') }}</p>
       </div>
 
       {% if error %}
@@ -27,20 +27,20 @@
 
       <form method="POST" action="/login" class="space-y-5">
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Usuario</label>
-          <input name="username" type="text" autocomplete="username" required
+          <label for="login-username" class="block text-sm text-slate-300 mb-1.5">{{ t('login.username') }}</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required
             class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                    text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
         </div>
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Contraseña</label>
-          <input name="password" type="password" autocomplete="current-password" required
+          <label for="login-password" class="block text-sm text-slate-300 mb-1.5">{{ t('login.password') }}</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required
             class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                    text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
         </div>
         <button type="submit"
           class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg text-sm transition-colors">
-          Entrar
+          {{ t('login.submit') }}
         </button>
       </form>
       <div class="mt-6 flex justify-center">{% include "partials/language.html" %}</div>

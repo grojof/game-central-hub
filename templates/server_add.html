@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Añadir servidor — Game Central Hub{% endblock %}
+{% block title %}{{ t('nav.add_server') }} — Game Central Hub{% endblock %}
 
 {% block content %}
 <div class="w-full max-w-lg">
   <div class="flex flex-wrap items-center gap-3 mb-6">
-    <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← Dashboard</a>
+    <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← {{ t('nav.dashboard') }}</a>
     <span class="text-slate-600">/</span>
-    <h1 class="text-lg sm:text-xl font-semibold text-white">Añadir servidor</h1>
+    <h1 class="text-lg sm:text-xl font-semibold text-white">{{ t('nav.add_server') }}</h1>
   </div>
 
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6 space-y-5">
@@ -14,24 +14,24 @@
     <form method="POST" action="/servers" class="space-y-5" id="add-form" onsubmit="document.getElementById('submit-btn').disabled=true;">
 
       <div>
-        <label class="block text-sm text-slate-300 mb-1.5">Nombre del servidor</label>
-        <input name="name" type="text" required placeholder="Windrose — Servidor Principal"
+        <label for="server-name" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.name') }}</label>
+        <input id="server-name" name="name" type="text" required placeholder="{{ t('server_add.name_example') }}"
                class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                       text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
       </div>
 
       <div>
-        <label class="block text-sm text-slate-300 mb-1.5">Tipo de servidor</label>
+        <label for="driver-select" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.type') }}</label>
         <select name="driver_name" id="driver-select" required
                 class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                        text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
           {% for driver in drivers %}
-          <option value="{{ driver.driver_name }}">{{ driver.display_name }}</option>
+          <option value="{{ driver.driver_name }}">{{ driver_name(driver.driver_name) }}</option>
           {% endfor %}
         </select>
         {% for driver in drivers %}
         <p class="text-xs text-slate-500 mt-1 driver-desc hidden" data-driver="{{ driver.driver_name }}">
-          {{ driver.description }}
+          {{ driver_description(driver.driver_name) }}
         </p>
         {% endfor %}
       </div>
@@ -41,23 +41,23 @@
       <div id="req-actions" class="hidden">
         <button type="button" id="req-refresh"
                 class="text-xs text-sky-400 hover:text-sky-300 underline">
-          Revisar requisitos
+          {{ t('server_add.check_requirements') }}
         </button>
       </div>
 
       <div>
-        <label class="block text-sm text-slate-300 mb-1.5">Ruta de instalación</label>
+        <label for="install-path" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.path') }}</label>
         <input name="install_path" id="install-path" type="text" required readonly
-               value="{{ default_path }}\\nuevo-servidor"
+               value="{{ default_path }}\{{ t('server_add.default_folder') }}"
                class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                       text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500
                       read-only:opacity-60 read-only:cursor-default">
         <p class="text-xs text-slate-500 mt-1">
-          Carpeta donde se instalará / ya está instalado el servidor.
+          {{ t('server_add.path_help') }}
         </p>
         <label class="flex items-center gap-2 mt-2 text-xs text-slate-400">
           <input type="checkbox" id="manual-path-toggle" class="w-4 h-4 rounded accent-indigo-500">
-          Ajustar ruta manualmente
+          {{ t('server_add.path_manual') }}
         </label>
       </div>
 
@@ -65,7 +65,7 @@
         <button type="submit" id="submit-btn"
                 class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg text-sm transition-colors
                        disabled:opacity-40 disabled:cursor-not-allowed">
-          Crear servidor
+          {{ t('server_add.submit') }}
         </button>
       </div>
 
@@ -76,6 +76,7 @@
 <script>
   const driverRequires = {{ driver_requires | tojson }};
   let steamcmdDetected = false;
+  const defaultFolder = {{ t('server_add.default_folder')|tojson }};
 
   const select = document.getElementById('driver-select');
   const reqPanel = document.getElementById('req-panel');
@@ -89,13 +90,13 @@
 
   function sanitizeFolderName(value) {
     const trimmed = (value || '').trim();
-    if (!trimmed) return 'nuevo-servidor';
+    if (!trimmed) return defaultFolder;
     return trimmed
       .toLowerCase()
       .replace(/[^a-z0-9\-\s_]/g, '')
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-')
-      .replace(/^[-_]+|[-_]+$/g, '') || 'nuevo-servidor';
+      .replace(/^[-_]+|[-_]+$/g, '') || defaultFolder;
   }
 
   function updateInstallPath() {
@@ -148,7 +149,7 @@
         return {
           label: 'SteamCMD',
           ok: steamcmdDetected,
-          fix: '<a href="/settings#steamcmd" class="underline font-medium">Instalar en Configuración →</a>',
+          fix: `<a href="/settings#steamcmd" class="underline font-medium">${t('js.server_add.install_in_settings')} →</a>`,
         };
       }
       return { label: req, ok: false, fix: '' };
@@ -159,8 +160,8 @@
 
     const rows = checks.map(c =>
       c.ok
-        ? `<div class="flex items-center gap-2 text-emerald-400"><span>✓</span><span>${c.label} disponible</span></div>`
-        : `<div class="flex items-center gap-2 text-amber-400"><span>⚠</span><span>${c.label} no detectado — ${c.fix}</span></div>`
+        ? `<div class="flex items-center gap-2 text-emerald-400"><span>✓</span><span>${t('js.server_add.available', {name: c.label})}</span></div>`
+        : `<div class="flex items-center gap-2 text-amber-400"><span>⚠</span><span>${t('js.server_add.missing', {name: c.label})} — ${c.fix}</span></div>`
     ).join('');
 
     reqPanel.className = `rounded-lg border px-4 py-3 text-xs space-y-1 ${allOk ? 'border-emerald-700 bg-emerald-900/20' : 'border-amber-700 bg-amber-900/20'}`;

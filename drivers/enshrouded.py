@@ -30,6 +30,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from drivers.base import GameDriver, ConfigField
+from core.messages import MessageError, MissingPathError, message
 
 logger = logging.getLogger(__name__)
 
@@ -92,9 +93,7 @@ class EnshroudedDriver(GameDriver):
     def get_start_command(self, install_path: str, config: dict) -> list[str]:
         exe = Path(install_path) / "enshrouded_server.exe"
         if not exe.exists():
-            raise FileNotFoundError(
-                f"No se encontró {exe}. Instala el servidor primero usando Install / Update."
-            )
+            raise MissingPathError(message("game.not_installed", path=str(exe)))
         # The server reads enshrouded_server.json from its working directory (install_path).
         return [str(exe)]
 
@@ -190,7 +189,7 @@ class EnshroudedDriver(GameDriver):
         aside = save_dir.with_name(f"{save_dir.name}.pre-restore-{stamp}")
         save_dir.rename(aside)
         logger.info("Moved current saves aside: %s -> %s", save_dir, aside)
-        return f"Partida anterior apartada en {aside}"
+        return message("game.restore.saves_moved", path=str(aside))
 
     def post_restore(self, install_path: str) -> str | None:
         """A config copied from a hosting provider binds to *their* public IP
@@ -199,8 +198,8 @@ class EnshroudedDriver(GameDriver):
         path = self._config_path(install_path)
         try:
             data = self._load(install_path, strict=True)
-        except ValueError as e:
-            return str(e)
+        except MessageError as e:
+            return e.message
         if not data:
             return None
         ip = str(data.get("ip") or "0.0.0.0")
@@ -209,8 +208,7 @@ class EnshroudedDriver(GameDriver):
         data["ip"] = "0.0.0.0"
         path.write_text(json.dumps(data, indent=4), encoding="utf-8")
         port = data.get("queryPort", DEFAULT_QUERY_PORT)
-        return (f"IP de bind '{ip}' no pertenece a esta máquina: cambiada a 0.0.0.0. "
-                f"Query port restaurado: {port}/UDP (ábrelo en el router si aplica).")
+        return message("game.restore.bind_ip_reset", ip=ip, port=port)
 
     # ------------------------------------------------------------------ #
     # Config schema & I/O                                                  #
@@ -221,29 +219,29 @@ class EnshroudedDriver(GameDriver):
             ConfigField("ServerName", "Server Name", "text", required=True,
                         placeholder="My Enshrouded Server"),
             ConfigField("SlotCount", "Max Players", "number", default=16,
-                        help_text="1-16 jugadores."),
+                        help_text="1-16 players."),
             ConfigField("QueryPort", "Query Port (UDP)", "number", default=DEFAULT_QUERY_PORT,
-                        help_text="Único puerto del juego. El driver abre la regla UDP en el firewall de Windows al arrancar."),
+                        help_text="The game's only port. The driver opens the UDP rule in Windows Firewall when the server starts."),
             ConfigField("Ip", "Bind IP", "text", default="0.0.0.0",
                         placeholder="0.0.0.0"),
             ConfigField("GameSettingsPreset", "Difficulty Preset", "select", default="Default",
                         options=[("Default", "Default"), ("Relaxed", "Relaxed"),
                                  ("Hard", "Hard"), ("Survival", "Survival"),
-                                 ("Custom", "Custom (usa gameSettings del JSON)")],
-                        help_text="Con 'Custom' se aplican los valores de gameSettings editados a mano en el JSON."),
+                                 ("Custom", "Custom (uses gameSettings from the JSON)")],
+                        help_text="With 'Custom', the gameSettings values edited by hand in the JSON file are used."),
             ConfigField("EnableVoiceChat", "Voice Chat", "checkbox", default=False),
             ConfigField("VoiceChatMode", "Voice Chat Mode", "select", default="Proximity",
                         options=[("Proximity", "Proximity"), ("Global", "Global")]),
             ConfigField("EnableTextChat", "Text Chat", "checkbox", default=False),
-            ConfigField("AdminPassword", "Password grupo Admin", "password",
-                        placeholder="Vacío = conservar la actual",
-                        help_text="Kick/ban, inventarios, editar mundo y bases."),
-            ConfigField("FriendPassword", "Password grupo Friend", "password",
-                        placeholder="Vacío = conservar la actual",
-                        help_text="Puede construir y acceder a inventarios."),
-            ConfigField("GuestPassword", "Password grupo Guest", "password",
-                        placeholder="Vacío = conservar la actual",
-                        help_text="Solo jugar; sin permisos de edición."),
+            ConfigField("AdminPassword", "Admin group password", "password",
+                        placeholder="Empty = keep the current one",
+                        help_text="Kick/ban, inventories, editing the world and bases."),
+            ConfigField("FriendPassword", "Friend group password", "password",
+                        placeholder="Empty = keep the current one",
+                        help_text="Can build and open inventories."),
+            ConfigField("GuestPassword", "Guest group password", "password",
+                        placeholder="Empty = keep the current one",
+                        help_text="Play only; no editing rights."),
         ]
 
     def _config_path(self, install_path: str) -> Path:
@@ -259,14 +257,11 @@ class EnshroudedDriver(GameDriver):
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict):
-                raise ValueError("el JSON no es un objeto")
+                raise ValueError("the JSON is not an object")
             return data
         except Exception as e:
             if strict:
-                raise ValueError(
-                    f"{path.name} no se puede leer ({e}). Corrígelo a mano o restaura un backup; "
-                    "no se ha modificado."
-                ) from e
+                raise MessageError(message("game.config.unreadable", file=path.name, reason=str(e))) from e
             logger.warning("Could not parse %s: %s", path, e)
             return {}
 

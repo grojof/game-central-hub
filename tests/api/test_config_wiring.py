@@ -70,7 +70,10 @@ def test_failed_settings_save_reports_the_error_and_changes_nothing(logged_in_cl
     response = logged_in_client.post("/settings", data={"session_expire_hours": "7"})
     assert config_file.read_bytes() == before
     assert "No space left on device" in response.text
-    assert "guardada correctamente" not in response.text  # no false success message
+    from core import i18n
+
+    assert i18n.t("en", "settings.saved") not in response.text  # no false success message
+    assert i18n.t("en", "settings.not_saved") in response.text
     assert logged_in_client.app.state.config["app"]["session_expire_hours"] == 1  # memory unchanged
 
 

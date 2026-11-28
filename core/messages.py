@@ -27,6 +27,21 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+class MessageError(ValueError):
+    """An error whose explanation is a catalog message, shown in the reader's language.
+
+    ``str()`` is the English text (logs, command line); ``.message`` is the key + params.
+    """
+
+    def __init__(self, msg: Message):
+        super().__init__(render(msg))
+        self.message = msg
+
+
+class MissingPathError(MessageError, FileNotFoundError):
+    """A file or folder the operator named does not exist."""
+
+
 def message(key: str, **params: Any) -> Message:
     """A message to store or show. Unknown keys and mismatched parameters are programming errors."""
     entry = _english()[key]
@@ -40,8 +55,11 @@ def message(key: str, **params: Any) -> Message:
     return {"key": key, "params": dict(params)}
 
 
-def render(msg: Message | None, lang: str = i18n.SOURCE) -> str:
-    """The text of a stored message in ``lang`` (see ``i18n.render``)."""
+def render(msg: Message | str | None, lang: str = i18n.SOURCE) -> str:
+    """The text of a stored message in ``lang`` (see ``i18n.render``); plain text is returned as is
+    (output lines of SteamCMD or of a game, which are never translated)."""
+    if isinstance(msg, str):
+        return msg
     return i18n.render(lang, msg)
 
 

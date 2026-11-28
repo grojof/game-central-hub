@@ -4,6 +4,7 @@ The user provides the executable path and optional launch arguments.
 """
 
 from drivers.base import GameDriver, ConfigField
+from core.messages import MessageError, message
 
 
 class GenericDriver(GameDriver):
@@ -17,7 +18,7 @@ class GenericDriver(GameDriver):
         raw_args = config.get("arguments", "").strip()
         args = raw_args.split() if raw_args else []
         if not exe:
-            raise ValueError("Generic driver requires 'executable' to be set in config.")
+            raise MessageError(message("game.generic.no_executable"))
         return [exe, *args]
 
     def get_backup_paths(self, install_path: str) -> list[str]:

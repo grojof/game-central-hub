@@ -10,7 +10,8 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 
-from core import i18n
+from core import driver_texts, i18n
+from core.driver_loader import get_driver
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 LANG_COOKIE = "lang"
@@ -78,6 +79,31 @@ templates.env.globals["t"] = _t
 templates.env.globals["languages"] = i18n.languages
 templates.env.globals["page_language"] = request_language
 templates.env.globals["current_path"] = _current_path
+
+
+@pass_context
+def _driver_name(context, driver_name: str) -> str:
+    driver = get_driver(driver_name)
+    return driver_texts.name(request_language(context["request"]), driver) if driver else driver_name
+
+
+@pass_context
+def _js_texts(context) -> dict:
+    """Every ``js.*`` text in the request's language, for ``t()`` in page scripts."""
+    lang = request_language(context["request"])
+    return {key: i18n.catalogs().get(lang, i18n.catalogs()[i18n.SOURCE]).texts.get(key, entry)
+            for key, entry in i18n.catalogs()[i18n.SOURCE].texts.items() if key.startswith("js.")}
+
+
+@pass_context
+def _driver_description(context, driver_name: str) -> str:
+    driver = get_driver(driver_name)
+    return driver_texts.description(request_language(context["request"]), driver) if driver else ""
+
+
+templates.env.globals["driver_name"] = _driver_name
+templates.env.globals["driver_description"] = _driver_description
+templates.env.globals["js_texts"] = _js_texts
 
 
 def _filters() -> None:

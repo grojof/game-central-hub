@@ -77,8 +77,9 @@ def test_enshrouded_groups_are_only_touched_when_a_password_is_typed(ensh):
 def test_enshrouded_refuses_to_overwrite_a_corrupt_json(ensh):
     broken = '{"name": "x",,}'
     (ensh / "enshrouded_server.json").write_text(broken, encoding="utf-8")
-    with pytest.raises(ValueError, match="no se puede leer"):
+    with pytest.raises(ValueError) as excinfo:
         ENSHROUDED.write_config_file(str(ensh), {"ServerName": "y"})
+    assert excinfo.value.message["key"] == "game.config.unreadable"
     assert (ensh / "enshrouded_server.json").read_text(encoding="utf-8") == broken
 
 
@@ -89,7 +90,7 @@ def test_enshrouded_post_restore_resets_a_foreign_bind_ip(ensh):
     _write_json(ensh / "enshrouded_server.json", data)
     note = ENSHROUDED.post_restore(str(ensh))
     assert _ensh_json(ensh)["ip"] == "0.0.0.0"
-    assert note and "203.0.113.45" in note and "17000" in note
+    assert note == {"key": "game.restore.bind_ip_reset", "params": {"ip": "203.0.113.45", "port": 17000}}
 
 
 def test_enshrouded_post_restore_keeps_an_any_address_bind(ensh):

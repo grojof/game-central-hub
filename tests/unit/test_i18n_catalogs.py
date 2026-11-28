@@ -142,6 +142,11 @@ def test_keys_only_in_a_translation_are_reported(tmp_path):
 
 
 def test_the_repository_catalogs_are_complete():
+    from core import driver_texts
+    from core.driver_loader import list_drivers, load_drivers
+
+    load_drivers()
+    drivers = {key: text for d in list_drivers() for key, text in driver_texts.source_texts(d).items()}
     catalogs = i18n.load_catalogs(i18n.LOCALES_DIR)
     assert {"en", "es"} <= set(catalogs)
-    assert i18n.check_complete(catalogs) == []
+    assert i18n.check_complete(catalogs, extra_source=drivers) == []

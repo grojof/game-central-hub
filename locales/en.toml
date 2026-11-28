@@ -40,6 +40,9 @@ last_lines = "Last lines it printed"
 run_log = "View the run log"
 job_log = "View the job log"
 
+loading = "Loading..."
+delete = "Delete"
+
 [ui.install]
 confirm = "Start the install, update or repair of this game with SteamCMD?"
 
@@ -108,3 +111,237 @@ other = "SteamCMD stopped working for {count} minutes (no output, no log entries
 label = "Language"
 change = "Change"
 invalid = "That language is not available."
+
+[nav]
+menu = "Menu"
+dashboard = "Dashboard"
+add_server = "Add server"
+settings = "Settings"
+system = "System"
+logout = "Log out"
+
+[login]
+title = "Log in"
+subtitle = "Administration panel access"
+username = "Username"
+password = "Password"
+submit = "Log in"
+failed = "Wrong username or password."
+
+[dashboard]
+title = "Servers"
+manage = "Manage"
+
+[dashboard.empty]
+title = "No servers yet"
+text = "Add your first game server to get started."
+
+[server_add]
+name = "Server name"
+name_example = "Windrose - Main server"
+type = "Server type"
+check_requirements = "Check requirements"
+path = "Install folder"
+path_help = "Folder where the server will be installed, or is already installed."
+path_manual = "Set the folder by hand"
+default_folder = "new-server"
+submit = "Create server"
+
+[js.server_add]
+install_in_settings = "Install it in Settings"
+available = "{name} available"
+missing = "{name} not found"
+
+[settings]
+title = "Hub settings"
+saved = "Settings saved."
+not_saved = "The settings were not saved; the previous ones are kept."
+save_failed = "Could not save the configuration to {path}: {reason}. Check free disk space and that the panel can write to that folder; the previous settings are unchanged."
+general = "General"
+session_hours = "Session length (hours)"
+session_hours_help = "How long a browser stays logged in."
+secret_key = "Secret key"
+secret_key_placeholder = "Leave empty to keep the current one"
+secret_key_help = "Key that signs the sessions. Change it before the panel is reachable from the network."
+paths = "System folders"
+servers_base = "Game servers folder"
+servers_base_help = "Base folder where the game servers are installed."
+backups = "Backups folder"
+data = "Data folder (database)"
+save = "Save settings"
+
+[settings.steamcmd]
+detected = "Found"
+not_detected = "Not found"
+path = "Path:"
+auto_detect = "Look in the usual folders"
+auto_detect_help = "Looks for SteamCMD in the standard locations when the exact path does not work."
+missing = "SteamCMD is not installed. Steam game servers need it."
+install_path = "Folder to install SteamCMD in"
+install = "Install SteamCMD"
+
+[js.settings]
+installing = "Installing SteamCMD..."
+
+[js.error]
+unexpected = "Unexpected error."
+
+network = "The panel could not be reached. Check the connection and try again."
+
+[system]
+title = "System status"
+refresh_note = "Updated every 3 s while this page is open."
+
+[server.steamcmd]
+missing = "SteamCMD is not installed. Install it to use Install / Update."
+loading = "SteamCMD: checking..."
+
+[server.action]
+start = "Start"
+stop = "Stop"
+restart = "Restart"
+install = "Install / Update"
+
+[server.tab]
+console = "Console"
+config = "Configuration"
+backups = "Backups"
+mods = "Mods"
+
+[server.log]
+load = "Load log"
+lines_label = "Lines to load"
+filter = "Filter:"
+all = "All"
+errors = "Errors"
+warnings = "Warnings"
+clear = "Clear"
+hint = "Press \"Load log\" to see the server's log."
+
+not_found = "Log not found."
+not_yet = "There is no log yet."
+read_failed = "The log could not be read: {reason}"
+
+[server.log.lines]
+one = "{count} line"
+other = "{count} lines"
+
+[server.config]
+stop_first = "Stop the server before saving configuration changes."
+enabled = "Enabled"
+worlds_loading = "Loading the saved worlds..."
+password_keep = "******** (leave empty to keep it)"
+save = "Save configuration"
+none = "This game has no settings that can be changed from the panel."
+
+saved = "Configuration saved."
+file_not_written = "The configuration was saved in the panel, but the game's configuration file could not be written: {reason}"
+
+[server.backup]
+create = "Create backup"
+upload = "Upload backup"
+import_label = "Folder or ZIP to import"
+import_placeholder = "Folder or ZIP in {folder} (or a full path)"
+import = "Import folder"
+pending = "Waiting to be imported: {names}"
+file = "File"
+date = "Date"
+size = "Size"
+actions = "Actions"
+download = "Download"
+restore = "Restore"
+restore_confirm = "Restore this backup? The server must be stopped. The current data will be overwritten."
+delete_confirm = "Delete this backup?"
+none = "No backups yet."
+
+[server.backup.format]
+title = "Backup file format"
+relative = "paths relative to the install folder"
+worlds = "worlds"
+config = "settings"
+help = "You can upload a ZIP made straight from the server's folder: the restore only extracts the relevant files and skips the rest. It also accepts an extra top folder (for example MyServer/...) and, for Enshrouded, loose save files (3ad85aea, 3ad85aea-1...) or a copy renamed as savegame_backup/. Before restoring, the current save is moved aside to savegame.pre-restore-<date>."
+
+[server.mods]
+help = "Mods are Steam Workshop numeric IDs. Restart the server after adding or removing mods for them to take effect."
+id_label = "Steam Workshop mod ID"
+id_placeholder = "Mod ID (for example 1369802940)"
+add = "Add mod"
+
+[js.ui]
+loading = "Loading..."
+delete = "Delete"
+
+[js.steamcmd]
+found = "SteamCMD found"
+missing = "SteamCMD not found"
+
+[js.worlds]
+new = "- New world (created automatically) -"
+none = "No saved worlds were found. A new one will be created when the server starts."
+failed = "The saved worlds could not be loaded."
+
+[js.worlds.found]
+one = "{count} saved world found. Pick it or choose \"New world\"."
+other = "{count} saved worlds found. Pick one or choose \"New world\"."
+
+[js.backup]
+uploading = "Uploading..."
+uploaded = "Uploaded."
+creating = "Creating the backup..."
+created = "Backup created."
+importing = "Importing..."
+imported = "Imported. Press Restore on the new row."
+
+[js.install]
+confirm = "Start the install, update or repair of this game with SteamCMD?"
+
+[js.server]
+delete_confirm = "Remove this server from the panel? (its files are not deleted)"
+
+[js.mods]
+none = "No mods installed."
+workshop = "Workshop ID: {id}"
+manual = "Added by hand"
+load_failed = "The mods could not be loaded."
+downloading = "Downloading the mod with SteamCMD (this can take a while)..."
+added = "Mod {id} added."
+remove_confirm = "Delete mod {id}?"
+
+[steamcmd]
+windows_only = "The automatic install is only available on Windows."
+target = "Destination folder: {path}"
+not_writable = "The selected folder cannot be written to. Choose another folder or check its permissions."
+downloading = "Downloading SteamCMD..."
+extracting = "Extracting the files..."
+exe_missing = "steamcmd.exe was not found after extracting the download. Try the install again."
+first_run = "Running SteamCMD for the first time (steamcmd.exe +quit)..."
+install_failed = "The SteamCMD install failed. Check the server's internet connection and try again."
+installed = "SteamCMD was installed."
+detected = "SteamCMD found"
+not_detected = "SteamCMD not found. Install it, or set its folder in Settings."
+path_not_saved = "SteamCMD was installed, but its folder could not be saved in the settings."
+
+[backup.import]
+folder_missing = "The folder does not exist on the server: {path}"
+folder_empty = "The folder is empty: {path}"
+
+[backup.restore]
+several_copies = "The ZIP holds several copies of {name} ('{first}' and '{second}'). Leave only one save in the ZIP."
+
+[game]
+not_installed = "The game server is not installed in {path}. Install it first with Install / Update."
+
+[game.generic]
+no_executable = "Set the executable to run in the Configuration tab first."
+
+[game.mods]
+bad_id = "Invalid mod ID '{id}': it must be a numeric Steam Workshop ID."
+not_downloaded = "The downloaded mod was not found in {path}. Did the SteamCMD download fail?"
+no_pak = "Mod {id} was downloaded but has no .pak file in {path}."
+
+[game.config]
+unreadable = "{file} cannot be read ({reason}). Fix it by hand or restore a backup; it was not changed."
+
+[game.restore]
+saves_moved = "The previous save was moved aside to {path}"
+bind_ip_reset = "The bind IP '{ip}' does not belong to this machine, so it was changed to 0.0.0.0. Query port restored: {port}/UDP (open it on the router if needed)."

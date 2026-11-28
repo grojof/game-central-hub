@@ -1,7 +1,8 @@
 
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
-from core.web import templates
+from core import i18n
+from core.web import request_language, templates
 
 import database
 import auth_utils
@@ -26,7 +27,7 @@ async def login(
         return templates.TemplateResponse(
             request,
             "login.html",
-            context={"error": "Usuario o contraseña incorrectos"},
+            context={"error": i18n.t(request_language(request), "login.failed")},
             status_code=401,
         )
     token = create_session_token(user["id"])

@@ -138,9 +138,9 @@ async def cmd_steamcmd(args, cfg) -> None:
     out(f"Instalando SteamCMD en {target} ...")
     result = install_steamcmd(cfg, target)
     for line in result.get("logs", [])[-5:]:
-        out(f"  {line}")
+        out(f"  {messages.render(line)}")
     if not result["ok"]:
-        raise CliError(f"{result['message']} {result.get('error', '')}".strip())
+        raise CliError(f"{messages.render(result['message'])} {result.get('error', '')}".strip())
     save_config(cfg)  # install_steamcmd stores paths.steamcmd in cfg
     out(f"SteamCMD instalado: {result['path']}")
 
@@ -254,12 +254,12 @@ async def cmd_restore(args, cfg) -> None:
     try:
         count = apply_restore(dest, plan)
     except Exception as e:
-        raise CliError(f"Fallo restaurando: {e}. " + " ".join(notes))
+        raise CliError(f"Fallo restaurando: {e}. " + " ".join(messages.render(n) for n in notes))
     if driver and (note := driver.post_restore(install_path)):
         notes.append(note)
     out(f"Restaurados {count} archivos.")
     for n in notes:
-        out("  " + n)
+        out("  " + messages.render(n))
 
 
 async def cmd_ports(args, cfg) -> None:

@@ -2,7 +2,7 @@ import asyncio
 import os
 import shutil
 import zipfile
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from html import escape
 from pathlib import Path
@@ -21,6 +21,7 @@ from core.backup_manager import (
 )
 from core.driver_loader import get_driver
 from core import messages, server_service
+from core.web import request_language, templates
 
 router = APIRouter()
 
@@ -34,27 +35,12 @@ def _msg(text: str, color: str = "red", status_code: int = 200) -> HTMLResponse:
     return HTMLResponse(f'<span class="text-{color}-400 text-xs">{escape(text)}</span>')
 
 
-def backup_row_html(instance_id: int, backup_id: int, filename: str, size_bytes: int, when: str = "ahora") -> str:
-    """Single source for a backup table row (template list, create, upload, import)."""
-    size_mb = round(size_bytes / 1024 / 1024, 1)
-    name = escape(filename)
-    return (
-        f'<tr id="backup-{backup_id}" class="border-t border-slate-700">'
-        f'<td class="py-2 pr-4 text-white break-all text-sm">{name}</td>'
-        f'<td class="py-2 pr-4 text-slate-400 text-sm whitespace-nowrap">{escape(when)}</td>'
-        f'<td class="py-2 pr-4 text-slate-400 text-sm whitespace-nowrap">{size_mb} MB</td>'
-        f'<td class="py-2 whitespace-nowrap">'
-        f'<a href="/backups/{backup_id}/download" class="text-sky-400 hover:text-sky-300 text-xs mr-3">⬇ Descargar</a>'
-        f'<button hx-post="/servers/{instance_id}/restore/{backup_id}" '
-        f'hx-confirm="¿Restaurar este backup? El servidor debe estar parado. Se sobreescribirán los datos actuales." '
-        f'hx-target="#restore-msg" hx-swap="innerHTML" '
-        f'class="text-amber-400 hover:text-amber-300 text-xs mr-3">↩ Restaurar</button>'
-        f'<button hx-delete="/backups/{backup_id}" hx-target="#backup-{backup_id}" hx-swap="outerHTML" '
-        f'hx-confirm="¿Eliminar este backup?" '
-        f'class="text-red-400 hover:text-red-300 text-xs">✕ Eliminar</button>'
-        f'</td>'
-        f'</tr>'
-    )
+def backup_row_html(request: Request, instance_id: int, backup_id: int, filename: str, size_bytes: int,
+                    created_at: str | None = None) -> str:
+    """Single source for a backup table row: the same partial the server page includes."""
+    row = {"id": backup_id, "filename": filename, "size_bytes": size_bytes,
+           "created_at": created_at or datetime.now(UTC).isoformat()}
+    return templates.get_template("partials/backup_row.html").render(request=request, b=row, server_id=instance_id)
 
 
 def import_dir(backup_dir: str) -> Path:
@@ -140,7 +126,7 @@ async def upload_backup(
 
     size_bytes = dest_path.stat().st_size
     backup_id = await database.create_backup_record(instance_id, filename, str(dest_path), size_bytes)
-    return HTMLResponse(backup_row_html(instance_id, backup_id, filename, size_bytes))
+    return HTMLResponse(backup_row_html(request, instance_id, backup_id, filename, size_bytes))
 
 
 @router.post("/servers/{instance_id}/backup/import", response_class=HTMLResponse)
@@ -187,7 +173,7 @@ async def import_backup(
     backup_id = await database.create_backup_record(
         instance_id, meta["filename"], meta["path"], meta["size_bytes"]
     )
-    return HTMLResponse(backup_row_html(instance_id, backup_id, meta["filename"], meta["size_bytes"]))
+    return HTMLResponse(backup_row_html(request, instance_id, backup_id, meta["filename"], meta["size_bytes"]))
 
 
 @router.post("/servers/{instance_id}/restore/{backup_id}", response_class=HTMLResponse)
@@ -236,7 +222,7 @@ async def restore_backup(
             notes.append(note)
         return count
 
-    notes: list[str] = []
+    notes: list = []
     try:
         count = await asyncio.get_running_loop().run_in_executor(None, _restore)
     except Exception as e:
@@ -244,7 +230,8 @@ async def restore_backup(
         detail = " ".join([f"Error restaurando: {e}."] + notes)
         return _msg(detail, status_code=500)
 
-    extra = "".join(f'<br><span class="text-slate-400">{escape(n)}</span>' for n in notes)
+    extra = "".join(f'<br><span class="text-slate-400">{escape(messages.render(n, request_language(request)))}</span>'
+                    for n in notes)
     return HTMLResponse(
         f'<span class="text-emerald-400 text-xs">✓ Restaurados {count} archivos. '
         f'Puedes arrancar el servidor.{extra}</span>'

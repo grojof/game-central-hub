@@ -3,12 +3,12 @@ from functools import partial
 
 from fastapi import APIRouter, Request, Depends
 from fastapi.responses import HTMLResponse, JSONResponse
-from core.web import templates
+from core.web import request_language, templates
 
 import database
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
-from core import server_service
+from core import messages, server_service
 from core.driver_loader import get_driver
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd
 
@@ -39,7 +39,7 @@ async def server_stats(instance_id: int, request: Request, user=Depends(get_curr
     if not inst:
         return HTMLResponse("", status_code=404)
     row = await asyncio.to_thread(server_service.runtime_row, inst, get_driver(inst["driver_name"]))
-    return HTMLResponse(_controls_fragment(row))
+    return HTMLResponse(_controls_fragment(row, request_language(request)))
 
 
 @router.get("/api/steamcmd/status")
@@ -49,7 +49,7 @@ async def steamcmd_status(request: Request, user=Depends(get_current_user)):
     status = await loop.run_in_executor(
         None, detect_steamcmd, request.app.state.config, False
     )
-    return JSONResponse(status)
+    return JSONResponse(_shown(status, request_language(request)))
 
 
 @router.post("/api/steamcmd/install")
@@ -70,7 +70,16 @@ async def steamcmd_install(request: Request, user=Depends(get_current_user)):
         try:
             save_config(request.app.state.config, request.app.state.config_path)
         except ConfigError as exc:
-            result = {**result, "ok": False, "message": "SteamCMD se instaló, pero no se pudo guardar su ruta.", "error": str(exc)}
-            return JSONResponse(result, status_code=500)
+            result = {**result, "ok": False, "message": messages.message("steamcmd.path_not_saved"),
+                      "error": messages.render(exc.message, request_language(request)) if exc.message else str(exc)}
+            return JSONResponse(_shown(result, request_language(request)), status_code=500)
     status_code = 200 if result.get("ok") else 400
-    return JSONResponse(result, status_code=status_code)
+    return JSONResponse(_shown(result, request_language(request)), status_code=status_code)
+
+
+def _shown(result: dict, lang: str) -> dict:
+    """A SteamCMD manager result with its messages rendered in ``lang`` (output lines unchanged)."""
+    shown = {**result, "message": messages.render(result.get("message"), lang)}
+    if "logs" in result:
+        shown["logs"] = [messages.render(line, lang) for line in result["logs"]]
+    return shown

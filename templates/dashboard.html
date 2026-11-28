@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Game Central Hub{% endblock %}
+{% block title %}{{ t('nav.dashboard') }} — Game Central Hub{% endblock %}
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-  <h1 class="text-xl font-semibold text-white">Servidores</h1>
+  <h1 class="text-xl font-semibold text-white">{{ t('dashboard.title') }}</h1>
   <a href="/servers/add"
      class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-    + Añadir servidor
+    + {{ t('nav.add_server') }}
   </a>
 </div>
 
@@ -23,23 +23,23 @@
          class="shrink-0 flex items-center gap-1.5">
       {% if server.running %}
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="text-emerald-400 text-xs font-medium">Online</span>
+        <span class="text-emerald-400 text-xs font-medium">{{ t('state.running') }}</span>
       {% else %}
         <span class="w-2 h-2 rounded-full bg-slate-600"></span>
-        <span class="text-slate-500 text-xs font-medium">Offline</span>
+        <span class="text-slate-500 text-xs font-medium">{{ t('state.stopped') }}</span>
       {% endif %}
     </div>
 
     <!-- Server info -->
     <div class="flex-1 min-w-0">
       <p class="font-semibold text-white truncate leading-tight">{{ server.name }}</p>
-      <p class="text-xs text-slate-500 truncate">{{ server.driver_name }}{% if server.install_path %} · {{ server.install_path }}{% endif %}</p>
+      <p class="text-xs text-slate-500 truncate">{{ driver_name(server.driver_name) }}{% if server.install_path %} · {{ server.install_path }}{% endif %}</p>
     </div>
 
     <!-- Manage button -->
     <a href="/servers/{{ server.id }}"
        class="shrink-0 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors">
-      Gestionar →
+      {{ t('dashboard.manage') }} →
     </a>
 
   </div>
@@ -49,11 +49,11 @@
 {% else %}
 <div class="flex flex-col items-center justify-center py-24 text-center">
   <div class="text-5xl mb-4">🎮</div>
-  <h2 class="text-lg font-semibold text-white mb-2">Sin servidores todavía</h2>
-  <p class="text-slate-400 text-sm mb-6">Añade tu primer servidor de juego para empezar.</p>
+  <h2 class="text-lg font-semibold text-white mb-2">{{ t('dashboard.empty.title') }}</h2>
+  <p class="text-slate-400 text-sm mb-6">{{ t('dashboard.empty.text') }}</p>
   <a href="/servers/add"
      class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
-    + Añadir servidor
+    + {{ t('nav.add_server') }}
   </a>
 </div>
 {% endif %}

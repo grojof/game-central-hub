@@ -17,7 +17,7 @@ from datetime import UTC, datetime, tzinfo
 from functools import lru_cache
 from pathlib import Path
 
-from babel import Locale
+from babel import Locale, UnknownLocaleError
 from babel.dates import format_date, format_time
 from babel.numbers import format_decimal, format_percent
 
@@ -48,7 +48,7 @@ def placeholders(entry: Entry) -> set[str]:
 
 def plural_forms(code: str) -> frozenset[str]:
     """The CLDR plural categories a language uses (``other`` always included)."""
-    return frozenset(Locale.parse(code).plural_form.tags) | {"other"}
+    return frozenset(_locale(code).plural_form.tags) | {"other"}
 
 
 def _is_plural(table: dict) -> bool:
@@ -101,9 +101,13 @@ def load_catalogs(folder: Path = LOCALES_DIR) -> dict[str, Catalog]:
     return catalogs
 
 
-def check_complete(catalogs: dict[str, Catalog]) -> list[str]:
-    """Everything a translation is missing or gets wrong compared with English."""
-    source = catalogs[SOURCE].texts
+def check_complete(catalogs: dict[str, Catalog], extra_source: dict[str, Entry] | None = None) -> list[str]:
+    """Everything a translation is missing or gets wrong compared with English.
+
+    ``extra_source`` adds English texts that live outside ``en.toml`` (the game drivers' texts,
+    design D4), so their translations are checked the same way.
+    """
+    source = {**catalogs[SOURCE].texts, **(extra_source or {})}
     problems: list[str] = []
     for code, catalog in sorted(catalogs.items()):
         if code == SOURCE:
@@ -215,7 +219,7 @@ def _locale(lang: str) -> Locale:
     """Babel's locale for ``lang``; English when Babel does not know the code."""
     try:
         return Locale.parse(lang)
-    except (ValueError, TypeError, LookupError):
+    except (ValueError, TypeError, LookupError, UnknownLocaleError):
         return Locale.parse(SOURCE)
 
 

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Sistema — Game Central Hub{% endblock %}
+{% block title %}{{ t('nav.system') }} — Game Central Hub{% endblock %}
 
 {% block content %}
 <div class="flex items-center gap-3 mb-6">
-  <h1 class="text-lg sm:text-xl font-semibold text-white">Estado del sistema</h1>
+  <h1 class="text-lg sm:text-xl font-semibold text-white">{{ t('system.title') }}</h1>
   <span id="sys-status-dot" class="w-2 h-2 rounded-full bg-slate-600 mt-0.5"></span>
 </div>
 
@@ -32,7 +32,7 @@
   </div>
 </div>
 
-<p class="text-xs text-slate-600">Actualización cada 3 s · El polling se detiene al salir de esta página.</p>
+<p class="text-xs text-slate-600">{{ t('system.refresh_note') }}</p>
 
 <script>
   const HISTORY = 40;
@@ -81,7 +81,7 @@
   }
 
   function fmtMb(mb) {
-    return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB';
+    return mb >= 1024 ? fmtNumber(mb / 1024, 1) + ' GB' : fmtNumber(mb, 0) + ' MB';
   }
 
   async function fetchMetrics() {
@@ -93,7 +93,7 @@
       cpuData.push(d.cpu_percent); cpuData.shift();
       ramData.push(d.ram_percent); ramData.shift();
 
-      document.getElementById('cpu-value').textContent = d.cpu_percent.toFixed(1) + '%';
+      document.getElementById('cpu-value').textContent = fmtPercent(d.cpu_percent / 100, 1);
       document.getElementById('ram-value').textContent = fmtMb(d.ram_used_mb) + ' / ' + fmtMb(d.ram_total_mb);
       document.getElementById('cpu-bar').style.width = d.cpu_percent + '%';
       document.getElementById('ram-bar').style.width = d.ram_percent + '%';
