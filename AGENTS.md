@@ -27,7 +27,8 @@ ship an MCP configuration.
 | FastAPI | `/websites/fastapi_tiangolo` | Routes, middleware, dependencies, lifespan |
 | Uvicorn | `/websites/uvicorn_dev` | Event loop, deployment, Windows configuration |
 | Starlette | `/encode/starlette` | WebSockets, Request/Response, middleware |
-| aiosqlite | `/omnilib/aiosqlite` | Async SQLite |
+| SQLAlchemy | `/sqlalchemy/sqlalchemy` | Core schema and queries, SQLite dialect (`autocommit=False`, foreign keys) |
+| Alembic | `/sqlalchemy/alembic` | Schema migrations run from code at start |
 | htmx | `/bigskysoftware/htmx` | Reactive UI without a JS framework |
 
 1. Call `mcp__context7__query-docs` with the ID and a specific question.

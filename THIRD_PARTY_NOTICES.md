@@ -18,7 +18,7 @@ in `requirements.txt`.
 
 | Package | License |
 |---------|---------|
-| fastapi, pydantic, pydantic-core, annotated-types, annotated-doc, typing-inspection, anyio, h11, aiosqlite, pyyaml, httptools, watchfiles | MIT |
+| fastapi, pydantic, pydantic-core, annotated-types, annotated-doc, typing-inspection, anyio, h11, sqlalchemy, alembic, mako, pyyaml, httptools, watchfiles | MIT |
 | starlette, uvicorn, click, jinja2, markupsafe, itsdangerous, psutil, idna, python-dotenv, websockets, colorama | BSD-3-Clause / BSD |
 | bcrypt, python-multipart | Apache-2.0 |
 | typing-extensions | PSF-2.0 |

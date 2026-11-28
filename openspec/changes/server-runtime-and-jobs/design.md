@@ -18,9 +18,10 @@ See proposal.md for the motivation. Current code, as mapped before this change:
   pid, so after a panel restart games are invisible and Start launches a second copy.
 - No lock of any kind exists; the browser disables buttons with JavaScript only.
 - The service is WinSW 2.12 running `run.py` as LocalSystem; panel logging has no timestamps.
-- Constraints: Windows Server (Core included), Python 3.14 standard library plus the locked
-  dependencies (`psutil`, `aiosqlite`); no new third-party packages; Windows PowerShell 5.1 is not
-  involved. SteamCMD's exact strings must come from recorded real output (analysis §4.2.5).
+- Constraints: Windows Server (Core included), Python 3.14; new dependencies only when they carry
+  their weight (see D1), with Windows x64 / cp314 wheels, locked by hash and audited; Windows
+  PowerShell 5.1 is not involved. SteamCMD's exact strings must come from recorded real output
+  (analysis §4.2.5).
 
 ## Goals / Non-Goals
 
@@ -39,21 +40,42 @@ See proposal.md for the motivation. Current code, as mapped before this change:
 
 ## Decisions
 
-### D1. Schema versioning with `PRAGMA user_version`
-`database.py` gets an ordered list of migration steps; `user_version` 0 (every database created so
-far) is treated as version 1 after the existing `CREATE TABLE IF NOT EXISTS` script runs. Each step
-runs inside one `BEGIN IMMEDIATE … COMMIT` (SQLite DDL is transactional; `executescript` is not
-used inside a step because it commits implicitly) and sets `user_version` as its last statement.
-Before the first step that changes an existing file, the database is copied to
-`hub.db.v<old>.bak` next to it. A version above the newest known raises `DatabaseVersionError`,
-which `main.py` (lifespan) and `manage.py` turn into the same kind of clear stop as `ConfigError`
-(exit code 2). Every connection sets `PRAGMA foreign_keys=ON` and `busy_timeout=5000`; the
-database switches to WAL so the panel and `manage.py` can read while the other writes.
-- *Rejected*: Alembic/SQLAlchemy (new dependencies for three tables), and "create if not exists"
-  only (cannot change a column or add an index safely, and cannot refuse a newer database).
+### D1. SQLAlchemy Core and Alembic, synchronous engine (owner's decision)
+The owner chose maintainability and engine portability over zero dependencies: the schema is
+declared with SQLAlchemy Core (`Table` objects in `core/db_schema.py`), queries use Core
+expressions, and the schema is versioned with Alembic. `database.py` keeps its public functions
+(same names and results), so routers and `manage.py` do not change; each also gets a synchronous
+form used by job threads and the CLI.
+- **Synchronous engine** (`sqlite` + the standard `sqlite3` driver), with the async functions
+  running the sync ones in `asyncio.to_thread`. This avoids `greenlet` (a C extension the asyncio
+  extension needs) and lets job threads (D4) use the database without the event loop.
+  `aiosqlite` is removed.
+- **Real transactions**: `connect_args={"autocommit": False, "timeout": 5}` (Python 3.12+, the
+  SQLAlchemy SQLite dialect's recommended mode), so DDL is wrapped in `BEGIN … COMMIT` and a
+  failed migration rolls back. A `connect` listener sets `PRAGMA foreign_keys=ON` (toggling the
+  driver's autocommit as the dialect documentation shows). WAL is enabled when migrating, so the
+  panel and `manage.py` can read while the other writes.
+- **Alembic run from code** at start (`main.py` lifespan, `run.py`, `manage.py`), never by hand:
+  `migrations/` holds `env.py` and the revisions; `Config` is built in code with the shared
+  connection in `config.attributes["connection"]` and `transaction_per_migration=True`. Revision
+  `0001` is the schema every panel created before versioning; `0002` adds `server_runtime` and
+  `jobs`. A database with the old tables but no `alembic_version` is stamped `0001` and upgraded;
+  a new file is upgraded from empty.
+- **Before upgrading** an existing file, it is copied with SQLite's backup API to
+  `hub.db.<revision>.bak`. A revision the scripts do not know (a newer panel) raises
+  `DatabaseVersionError` without touching the file; a failing revision raises
+  `DatabaseUpgradeError` and leaves the database at the previous revision. Both become the same
+  kind of clear stop as `ConfigError` (exit code 2 in `run.py` and `manage.py`). How Alembic reports
+  an unknown revision is checked by a test, not assumed (the documentation does not specify it).
+- Versions pinned: SQLAlchemy 2.1.8 (the newest release at least two weeks old), Alembic 1.20.1,
+  Mako 1.4.3 (Alembic's template engine); all MIT, with Windows cp314 or pure-Python wheels.
+- *Rejected*: hand-written migrations on `PRAGMA user_version` (the first plan: no dependencies,
+  but a home-grown mechanism to maintain and no engine portability); the SQLAlchemy ORM (sessions
+  and lazy loading add implicit state for five simple tables; it can be layered on the same
+  `Table` objects later); the asyncio engine (needs `greenlet`, and job threads would need the loop).
 
 ### D2. Tables
-Migration to version 2 adds:
+Revision `0002` adds:
 - `server_runtime(server_id PK → server_instances ON DELETE CASCADE, state, pid, pid_create_time,
   exe, run_log, started_at, last_exit_code, last_exit_at, last_reason, last_lines_json, updated_at)`.
   Missing rows are created lazily as `not_installed` (Steam drivers) or `stopped` (generic).

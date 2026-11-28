@@ -82,12 +82,14 @@ behaviour as part of `game-install-jobs`.
   install: self-update, `app_update`, output parsing, manifest check, classification, retries),
   `core/runtime.py` (state machine, reconciliation, run logs) and `core/exit_codes.py`;
   `core/process_manager.py` launches games detached with console output to a file and tails it;
-  `database.py` gains schema versioning and the `server_runtime` and `jobs` tables;
+  `database.py` moves to SQLAlchemy Core with Alembic migrations (`migrations/`), keeping its functions, and gains the `server_runtime` and `jobs` tables;
   `routers/servers.py` (install, status, start/stop/restart, delete), `routers/backups.py`
   (refuse while a job runs) and `manage.py install-game` use them; `main.py` reconciles on start
   and adds timestamps to logging; `drivers/base.py` gains `server_executable` and the
   `validate`-only-when-needed install command; the three game drivers declare their executable.
   Existing templates show the stored state, job progress and last crash.
+- **Dependencies**: adds SQLAlchemy 2.1.8, Alembic 1.20.1 and Mako 1.4.3 (MIT, locked by hash); removes
+  `aiosqlite`.
 - **Data**: `data/jobs/<id>.log` and `data/runs/<server-id>/<timestamp>.log`, with retention.
   `hub.db` gets two tables and a schema version.
 - **Tests**: recorded SteamCMD output under `tests/fixtures/steamcmd/`; unit tests for parsing,

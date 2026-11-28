@@ -30,7 +30,7 @@ metadata:
    repository `config.yaml`; no network; no fixed sleeps (`wait_until`).
 4. Before finishing: full test suite, `pip-audit`, `openspec validate --strict`, docs updated.
 5. If the `context7` MCP server is enabled, check current library docs before changing code that
-   uses FastAPI, Starlette, Uvicorn, aiosqlite or htmx (IDs in `AGENTS.md`); otherwise rely on the
+   uses FastAPI, Starlette, Uvicorn, SQLAlchemy, Alembic or htmx (IDs in `AGENTS.md`); otherwise rely on the
    official docs and say so.
 
 ## Gotchas that are easy to get wrong
