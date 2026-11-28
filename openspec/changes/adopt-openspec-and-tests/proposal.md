@@ -39,8 +39,8 @@ This change builds the quality baseline every later change relies on
 - **GitHub Actions CI, all on Windows** (the only platform the product runs on): the whole pytest
   suite, Pester and PSScriptAnalyzer on Windows PowerShell 5.1, an end-to-end installer run,
   `pip-audit` and `openspec validate --strict`. The required checks are added to the `main` ruleset.
-- **Repository governance**: a "Spec-driven workflow and quality bar" section in `AGENTS.md` and a
-  `CHANGELOG.md`.
+- **Repository governance**: a "Spec-driven workflow and quality bar" section in `AGENTS.md`, a
+  `CONTRIBUTING.md` that points to it, and a `CHANGELOG.md`.
 
 **Out of scope**: any change to game-server functionality, UI or lifecycle; UI translation
 (`panel-i18n`, part of the UI redesign); upgrading `fastapi`/`uvicorn` (own change, with tests);
