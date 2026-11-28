@@ -264,6 +264,13 @@ class ProcessManager:
                         pass
         except Exception as e:
             logger.debug("Log reader ended for instance %d: %s", instance_id, e)
+        finally:
+            # EOF (or an error) means we are done with the pipe: close it so a long-running panel
+            # does not leak one file handle per game start.
+            try:
+                state.process.stdout.close()
+            except Exception:
+                pass
         # Do NOT pop _processes here — watcher_thread owns cleanup
 
     def _watch_process(self, instance_id: int, state: ProcessState):

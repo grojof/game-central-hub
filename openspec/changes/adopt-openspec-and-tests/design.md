@@ -62,9 +62,11 @@ leaves `process_manager` without processes (killing any child with a timeout).
 `tests/unit`, `tests/api`, `tests/cli`, `tests/integration`, `tests/ps`. Markers declared with
 `--strict-markers`: `integration` (real processes, e.g. `tools/mock_server.py` run with
 `sys.executable`) and `windows` (needs real Windows). A `wait_until(predicate, timeout)` helper in
-`tests/helpers.py` replaces `sleep`. `filterwarnings = error`: warnings fail the suite; the only
-known own warning (`datetime.utcnow` in `core/process_manager.py`) is fixed, and third-party ones
-are ignored explicitly with a comment, never in bulk.
+`tests/helpers.py` replaces `sleep`. `filterwarnings = error`: warnings fail the suite; own
+warnings are fixed and third-party ones are ignored explicitly with a comment, never in bulk. Two
+own warnings surfaced and were fixed: `datetime.utcnow` in `core/process_manager.py`, and a
+`ResourceWarning` showing that the process manager never closed a game's stdout pipe (one leaked
+file handle per game start in the long-running service); the reader thread now closes it at EOF.
 
 ### D4. Characterization tests
 Before the redesign, tests pin the current behaviour of `core/backup_manager` (`plan_restore`,
