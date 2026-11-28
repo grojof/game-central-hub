@@ -3,7 +3,7 @@
 ## 1. Recorded SteamCMD output and a fake SteamCMD
 
 - [x] 1.1 Record real SteamCMD output on the development machine into `tests/fixtures/steamcmd/` (with a README saying how and when each was captured, SteamCMD version, local paths anonymised): first run of a freshly extracted SteamCMD with `+quit`, install of app 1007 (with and without `validate`), the same app already up to date, an app that needs a licence with anonymous login, an invalid app id, and a copy of the resulting `appmanifest_1007.acf`; verify every file is ASCII/UTF-8 text with no user name or machine path left (D14).
-- [ ] 1.2 Write `tests/fakes/fake_steamcmd.py` (replays a fixture with its exit code, optionally writes a manifest and the server executable, can sleep, hang or print a line every N seconds) and its own tests; verify with `pytest tests/unit/test_fake_steamcmd.py` (D14).
+- [x] 1.2 Write `tests/fakes/fake_steamcmd.py` (replays a fixture in one burst with its exit code like the real buffered stdout, consumes one scenario run per invocation, appends live lines to `logs/content_log.txt`, grows the install folder, writes a manifest and the server executable, can hang and spawn a child) and its own tests; verify with `pytest tests/integration/test_fake_steamcmd.py` (D14).
 
 ## 2. Database versioning (`panel-database`)
 
