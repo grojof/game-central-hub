@@ -68,6 +68,9 @@ function Remove-InstallerE2E {
         }
     }
     Get-NetFirewallRule -DisplayName "Game Central Hub ($ServiceName)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    # Games are detached from the service: a failed run may leave the mock game behind.
+    Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*mock_server.py*" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Write-Check "cleaned up service $ServiceName and its firewall rule"
 }
 
@@ -94,4 +97,50 @@ Invoke-Installer
 Wait-Login
 Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the update kept the installed secret_key"
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $app "openspec"))) "the update removed the openspec leftover"
+
+Write-Check "3/3 a running game survives a restart of the service and is re-attached"
+$mock = Join-Path $repoRoot "tools\mock_server.py"   # tools\ is not installed: use the checkout's copy
+$login = @{ username = "admin"; password = "admin" }
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -Method Post -Body $login -SessionVariable web | Out-Null
+$gameDir = Join-Path $Root "gameservers\e2e-mock"
+New-Item -ItemType Directory -Force -Path $gameDir | Out-Null
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers" -Method Post -WebSession $web `
+    -Body @{ name = "E2E Mock"; driver_name = "generic"; install_path = $gameDir } | Out-Null
+$serverId = (& $venvPython (Join-Path $app "manage.py") servers | Select-String -Pattern '^(\d+)\|E2E Mock\|' |
+    ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1)
+Assert-True ([bool]$serverId) "a generic server was created through the panel (id $serverId)"
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/config" -Method Post -WebSession $web `
+    -Body @{ executable = $venvPython; arguments = $mock } | Out-Null
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/start" -Method Post -WebSession $web | Out-Null
+
+function Get-ServerState([object]$Session) {
+    $html = (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/controls" -WebSession $Session).Content
+    if ($html -match 'data-state="(\w+)"') { return $Matches[1] }
+    return ""
+}
+function Get-MockProcess {
+    Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*mock_server.py*" }
+}
+$deadline = (Get-Date).AddSeconds(30)
+while ((Get-ServerState $web) -ne "running" -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+Assert-True ((Get-ServerState $web) -eq "running") "the game started from the panel is running"
+$before = @(Get-MockProcess | ForEach-Object { $_.ProcessId })
+Assert-True ($before.Count -ge 1) "the game process exists (pid $($before -join ','))"
+
+Restart-Service -Name $ServiceName
+Wait-Login
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -Method Post -Body $login -SessionVariable web2 | Out-Null
+$after = @(Get-MockProcess | ForEach-Object { $_.ProcessId })
+Assert-True (($after -join ',') -eq ($before -join ',')) "the game kept the same process after the service restart ($($after -join ','))"
+Assert-True ((Get-ServerState $web2) -eq "running") "the restarted panel re-attached and shows the server running"
+$serviceLog = Join-Path $Root "logs\$ServiceName.out.log"
+if (Test-Path -LiteralPath $serviceLog) {
+    Select-String -Path $serviceLog -Pattern "Reconciled:" | Select-Object -Last 1 | ForEach-Object { Write-Check $_.Line.Trim() }
+}
+
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/stop" -Method Post -WebSession $web2 | Out-Null
+$deadline = (Get-Date).AddSeconds(30)
+while ((Get-ServerState $web2) -ne "stopped" -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+Assert-True ((Get-ServerState $web2) -eq "stopped") "stopping from the panel after the re-attach works"
+Assert-True (@(Get-MockProcess).Count -eq 0) "no game process is left"
 Write-Check "installer end-to-end check passed"
