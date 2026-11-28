@@ -40,15 +40,22 @@ actual request path only. Client-controlled headers such as `Host`, `X-Forwarded
 - **WHEN** it requests a protected page with `X-Forwarded-Host` or `X-Forwarded-Prefix` headers
 - **THEN** the panel redirects it to the login page
 
-### Requirement: Multipart uploads are bounded
-File upload endpoints SHALL accept well-formed multipart requests and SHALL reject malformed
-multipart bodies with a client error, without exhausting memory or CPU.
+### Requirement: Form and upload parsing is bounded
+Endpoints that parse form bodies (url-encoded forms such as the public login, and multipart file
+uploads) SHALL accept well-formed requests and SHALL reject malformed or pathological bodies as
+malformed (400) or answer them, in bounded time, without exhausting CPU or memory, and keep
+serving other requests.
 
 #### Scenario: Valid backup upload
 - **GIVEN** a logged-in administrator
 - **WHEN** they upload a valid ZIP backup through the backups upload endpoint
 - **THEN** the backup is stored and listed
 
-#### Scenario: Malformed multipart body
-- **WHEN** a client sends a request to an upload endpoint with a malformed multipart body (for example a boundary that never closes)
-- **THEN** the panel answers with a 4xx status within a bounded time and keeps serving other requests
+#### Scenario: Oversized multipart part header
+- **WHEN** a client sends a multipart body whose part has an oversized header value
+- **THEN** the panel rejects it as malformed with status 400 without processing the upload, and keeps serving other requests
+
+#### Scenario: Pathological url-encoded form
+- **GIVEN** a client without a session
+- **WHEN** it posts to the login form a large url-encoded body made of `;`-separated fields (for example `a;` repeated hundreds of thousands of times)
+- **THEN** the panel answers within a bounded time (seconds, not tens of seconds) and keeps serving other requests
