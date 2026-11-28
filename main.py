@@ -11,7 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 import database
 from auth_utils import hash_password, init_auth, verify_session_token
 from core.config import ConfigError, load_config, resolve_config_path
-from core import game_runs, reconcile
+from core import game_runs, logsetup, reconcile
 from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
 from routers import dashboard as dashboard_router
@@ -21,7 +21,7 @@ from routers import logs as logs_router
 from routers import settings as settings_router
 from routers import system as system_router
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
+logsetup.configure(logging.INFO)
 
 BASE_DIR = Path(__file__).parent
 logger = logging.getLogger(__name__)

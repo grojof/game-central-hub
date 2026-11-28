@@ -53,7 +53,7 @@
 - [x] 8.2 Write failing API tests for actions refused during a job: "Start during an install" (request made from an old page), "Restore during an install", "Delete during an install", plus backup and mod download; switch the start/stop/restart routes to `core.game_runs`, remove `uses_stdout` from the drivers (the console is always captured), and implement the checks in `routers/servers.py` and `routers/backups.py`; verify the tests pass.
 - [x] 8.3 Write failing CLI tests and make `manage.py install-game` use the job runner (through `core/server_service.py`) with `--repair`, then remove the drivers' `get_install_command`/`get_update_command` (D12) with `git grep` showing no callers left (scenario "Install from manage.py while the panel installs": non-zero exit, busy message, no SteamCMD); verify the tests pass.
 - [x] 8.4 Update the existing templates to show the stored state, job progress/result with a cancel button and the last crash reason and lines with a link to the run log (existing language and style); verify with API tests on the rendered HTML and by running the panel locally against the mock server.
-- [ ] 8.5 Write a failing test and add timestamps to the panel's log format in `main.py` and `manage.py` (scenario "Service log"); verify the test passes.
+- [x] 8.5 Write a failing test and add timestamps to the panel's log format in `main.py` and `manage.py` (scenario "Service log"); verify the test passes.
 
 ## 9. CI, documentation and changelog
 

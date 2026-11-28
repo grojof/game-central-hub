@@ -45,7 +45,7 @@ from core import config as panel_config  # noqa: E402
 from core.backup_manager import apply_restore, plan_restore, safe_name  # noqa: E402
 from core.driver_loader import get_driver, list_drivers, load_drivers  # noqa: E402
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd  # noqa: E402
-from core import jobs, messages, server_service, steamcmd_job  # noqa: E402
+from core import jobs, logsetup, messages, server_service, steamcmd_job  # noqa: E402
 
 
 class CliError(Exception):
@@ -71,6 +71,11 @@ def save_config(cfg: dict) -> None:
 
 async def open_db(cfg: dict) -> None:
     await database.init_db(str(Path(cfg["paths"]["data"]) / "hub.db"))
+
+
+def configure_logging() -> None:
+    """Warnings and errors only, with the panel's timestamped format."""
+    logsetup.configure(logging.WARNING)
 
 
 def steamcmd_command(steamcmd_path: Path) -> list[str]:
@@ -267,7 +272,7 @@ async def cmd_ports(args, cfg) -> None:
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
+    configure_logging()
     parser = argparse.ArgumentParser(description="Game Central Hub admin CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("secure")
