@@ -150,9 +150,13 @@ included) and some tests are only meaningful there (UNC paths, NTSTATUS exit cod
    --only-binary=:all:`, runs the whole pytest suite (including `integration`) with
    the coverage ratchet, `pip-audit` on both locks, and the lock freshness check.
 2. `powershell` (`shell: powershell` = Windows PowerShell 5.1): PSScriptAnalyzer and Pester.
-3. `installer-e2e` (path-filtered to `setup/**` and the locks): runs `setup-server.ps1` into a
-   temporary root with a test service name and without Server Core features, checks `/login` and
-   the venv version, runs it a second time and checks that `config.yaml` is preserved.
+3. `installer-e2e`, its own workflow (`installer-e2e.yml`, because GitHub filters by path per
+   workflow; path-filtered to `setup/**`, the locks and `tests/e2e/**`): runs
+   `tests/e2e/Test-InstallerE2E.ps1`, which installs with `setup-server.ps1` into a temporary root
+   with a test service name and without Server Core features, Media Foundation or DirectX, checks
+   `/login`, the venv version, `pip check` and that no development files were installed, then runs
+   it a second time and checks that the edited `secret_key` is kept and a leftover is removed.
+   Not a required check (it does not run on every PR).
 4. `specs`: `openspec validate --all --strict` with the CLI pinned to 2.2.0.
 
 The required checks (`python`, `powershell`, `specs`) are added to the `main` ruleset once they

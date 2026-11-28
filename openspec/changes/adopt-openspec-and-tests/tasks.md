@@ -52,9 +52,9 @@
 ## 7. Continuous integration
 
 - [x] 7.1 Create `.github/workflows/ci.yml` with the `python`, `powershell` and `specs` jobs, all on `windows-latest` (D9): actions pinned by SHA, `permissions: contents: read`, `concurrency` with cancellation; verify on this change's PR that the three jobs pass.
-- [ ] 7.2 Add the lock freshness check and `pip-audit` on both locks; verify on a throwaway branch that an edited `requirements.in` without regenerating, and a deliberately failing test, turn CI red; delete that branch.
-- [ ] 7.3 Add the `installer-e2e` job (Windows, path-filtered to `setup/**` and the locks) described in D9; verify it passes on the PR.
-- [ ] 7.4 Add `python`, `powershell` and `specs` as required status checks to the `main` ruleset; verify with the ruleset API that they are listed and that a PR with a failing check cannot be merged.
+- [x] 7.2 Add the lock freshness check and `pip-audit` on both locks; verify on a throwaway branch that an edited `requirements.in` without regenerating, and a deliberately failing test, turn CI red; delete that branch.
+- [x] 7.3 Add the `installer-e2e` job (Windows, path-filtered to `setup/**` and the locks) described in D9; verify it passes on the PR.
+- [x] 7.4 Add `python`, `powershell` and `specs` as required status checks to the `main` ruleset; verify with the ruleset API that they are listed and that a PR with a failing check cannot be merged.
 
 ## 8. Repository governance
 
@@ -64,7 +64,7 @@
 
 ## 9. Integration check
 
-- [ ] 9.1 Run locally the full suite (`pytest` including `integration`), Pester, PSScriptAnalyzer, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify everything passes and the repository `config.yaml` has not changed.
+- [x] 9.1 Run locally the full suite (`pytest` including `integration`), Pester, PSScriptAnalyzer, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify everything passes and the repository `config.yaml` has not changed.
 
 ## Workflow follow-up
 
