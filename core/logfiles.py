@@ -37,11 +37,13 @@ class LogWriter:
         self._lock = threading.Lock()
 
     def write(self, line: str, source: str | None = None) -> None:
+        """Write one entry; text with line breaks becomes several lines, each with its timestamp."""
         prefix = f"{timestamp()} " + (f"[{source}] " if source else "")
+        parts = line.splitlines() or [""]
         with self._lock:
             if self._file.closed:
                 return
-            self._file.write(prefix + line.rstrip("\r\n") + "\n")
+            self._file.write("".join(prefix + part + "\n" for part in parts))
             self._file.flush()
 
     def close(self) -> None:

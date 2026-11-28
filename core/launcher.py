@@ -12,14 +12,47 @@ kills the service process and its descendants) does not stop the game.
 
 from __future__ import annotations
 
+import ctypes
 import json
 import subprocess
 import sys
+from ctypes import wintypes
 
 import psutil
 
 ERROR_ACCESS_DENIED = 5
+PROCESS_DUP_HANDLE = 0x0040
+SYNCHRONIZE = 0x00100000
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
+
+def _duplicate_to(parent_pid: int, process_handle: int) -> int | None:
+    """Give the parent (the panel) its own handle to the game, valid from the game's creation.
+
+    A game that exits within a second is gone before the panel could open it; a handle that
+    already exists keeps its exit code readable. Rights: wait and read the exit code only.
+    """
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.DuplicateHandle.restype = wintypes.BOOL
+    kernel32.DuplicateHandle.argtypes = (wintypes.HANDLE, wintypes.HANDLE, wintypes.HANDLE,
+                                         ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD, wintypes.BOOL,
+                                         wintypes.DWORD)
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    target = kernel32.OpenProcess(PROCESS_DUP_HANDLE, False, parent_pid)
+    if not target:
+        return None
+    try:
+        duplicate = wintypes.HANDLE()
+        if not kernel32.DuplicateHandle(kernel32.GetCurrentProcess(), wintypes.HANDLE(process_handle), target,
+                                        ctypes.byref(duplicate), SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+                                        False, 0):
+            return None
+        return int(duplicate.value)
+    finally:
+        kernel32.CloseHandle(target)
 
 def _flags(breakaway: bool) -> int:
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -39,11 +72,13 @@ def launch(spec: dict) -> dict:
                 return {"error": (f"{command[0]}: Windows did not allow the game to be started outside the "
                                   f"panel's job ({exc.strerror or exc}); it would stop with the panel")}
             return {"error": f"{command[0]}: {exc.strerror or exc}"}
+    handle = _duplicate_to(int(spec["parent_pid"]), int(proc._handle)) if spec.get("parent_pid") else None
     try:
         game = psutil.Process(proc.pid)
-        identity = {"pid": proc.pid, "create_time": game.create_time(), "exe": game.exe()}
-    except psutil.Error as exc:  # it exited at once
-        return {"error": f"{command[0]}: the process ended as soon as it started ({exc})"}
+        identity = {"pid": proc.pid, "create_time": game.create_time(), "exe": game.exe(), "handle": handle}
+    except psutil.Error:
+        # It already exited: report the identity Windows still has through the handle.
+        identity = {"pid": proc.pid, "create_time": None, "exe": command[0], "handle": handle}
     proc.returncode = 0  # not ours to wait for: the game outlives this launcher
     return identity
 

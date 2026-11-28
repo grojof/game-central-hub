@@ -57,6 +57,10 @@ CATALOG: dict[str, str] = {
         "last lines below."),
     "exit.launch_failed": "The game could not be launched: {detail}",
 
+    # Starting a server (core/game_runs.py)
+    "server.start.not_installed": "The game is not installed yet. Install it first.",
+    "server.start.already_running": "The server is already starting or running.",
+
     # Jobs: refusals while another job runs (core/jobs.py)
     "job.busy.install": "An install is already in progress for this server (job {job}). Wait for it to finish or cancel it.",
     "job.busy.update": "An update is already in progress for this server (job {job}). Wait for it to finish or cancel it.",

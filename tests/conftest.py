@@ -196,6 +196,9 @@ def reset_runtime():
         pm._processes.clear()
         pm._virtual_logs.clear()
         pm._virtual_subscribers.clear()
+    runs_module = sys.modules.get("core.game_runs")
+    if runs_module is not None:
+        runs_module.reset()  # detached games are not our children: kill them explicitly
     servers_module = sys.modules.get("routers.servers")
     if servers_module is not None:
         servers_module._install_state.clear()

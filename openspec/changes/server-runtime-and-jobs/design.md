@@ -158,7 +158,7 @@ launch fails with that reason instead of starting a game that will die with the 
 ### D7. Watching processes the panel did not start directly
 Because the game is not the panel's child, its exit code comes from the Windows API: the panel opens
 the process with `OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION)` through `ctypes`,
-waits on the handle in a watcher thread and reads `GetExitCodeProcess`. This works both right after
+waits on the handle in a watcher thread and reads `GetExitCodeProcess`. For a fresh launch the handle comes from the launcher itself: it duplicates its own process handle into the panel (`DuplicateHandle`, the same limited rights), so a game that exits within a second is never lost — a dead process that nobody holds a handle to disappears with its exit code. This works both right after
 a launch and after re-attaching. A process is "ours" only if pid, `create_time` (to 10 ms) and
 executable path all match the stored values (`psutil`), which also guards against pid reuse after a
 reboot. Stop kills the game and its descendants (the existing tree kill, with the `UnboundLocalError`

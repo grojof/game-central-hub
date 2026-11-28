@@ -1,0 +1,218 @@
+"""Game runs: start and stop through the state machine, follow the output, capture crashes
+(design D6-D8, D10).
+
+A run is one start of a game. Its console goes to a file (the game is detached, see
+core.launcher) and a watcher thread follows that file and the game's own log file, writes every
+line with a timestamp to the run log, keeps the last 50 lines, waits on the process handle and,
+when the game ends, records why: stopped by the panel, or crashed with a plain-language reason.
+"""
+
+from __future__ import annotations
+
+import collections
+import logging
+import os
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from core import exit_codes, game_process, jobs, messages, process_watch, runtime
+from core.logfiles import LogWriter, run_log_path
+from core.process_watch import Identity, ProcessHandle
+from core.processes import kill_tree
+from core.runtime import InvalidTransition, State
+
+logger = logging.getLogger(__name__)
+LAST_LINES = 50
+POLL_S = 0.25
+
+
+class StartRefused(Exception):
+    def __init__(self, message: messages.Message):
+        self.message = message
+        super().__init__(messages.render(message))
+
+
+class _Tail:
+    """New complete lines of a file since a starting point; follows truncation and recreation."""
+
+    def __init__(self, path: Path, from_start: bool):
+        self.path = path
+        stat = self._stat()
+        self.file_id = stat.st_ino if stat else None
+        self.offset = 0 if from_start or stat is None else stat.st_size
+
+    def _stat(self):
+        try:
+            return os.stat(self.path)
+        except OSError:
+            return None
+
+    def read_new(self, final: bool = False) -> list[str]:
+        stat = self._stat()
+        if stat is None:
+            return []
+        if stat.st_ino != self.file_id or stat.st_size < self.offset:
+            self.file_id, self.offset = stat.st_ino, 0   # created, recreated or truncated
+        if stat.st_size == self.offset:
+            return []
+        try:
+            with open(self.path, "rb") as handle:
+                handle.seek(self.offset)
+                data = handle.read()
+        except OSError:
+            return []
+        end = len(data) if final else data.rfind(b"\n") + 1
+        if end <= 0:
+            return []
+        self.offset += end
+        return [line for line in data[:end].decode("utf-8", errors="replace").splitlines() if line.strip()]
+
+
+class _Run:
+    def __init__(self, server_id: int, identity: Identity, handle: ProcessHandle, log: LogWriter,
+                 tails: list[tuple[str, _Tail]]):
+        self.server_id, self.identity, self.handle, self.log, self.tails = server_id, identity, handle, log, tails
+        self.last: collections.deque[str] = collections.deque(maxlen=LAST_LINES)
+        self.thread = threading.Thread(target=self._watch, name=f"game-run-{server_id}", daemon=True)
+
+    def _pump(self, final: bool = False) -> None:
+        for source, tail in self.tails:
+            for line in tail.read_new(final):
+                self.log.write(line, source=source)
+                self.last.append(line)
+
+    def _watch(self) -> None:
+        try:
+            while not self.handle.wait(POLL_S):
+                self._pump()
+            self._pump()
+            self._pump(final=True)  # drain: a game that fails at once still leaves its lines
+            self._finish(self.handle.exit_code())
+        except Exception:
+            logger.exception("Watcher of server %s failed", self.server_id)
+        finally:
+            self.handle.close()
+            self.log.close()
+            with _registry_lock:
+                if _runs.get(self.server_id) is self:
+                    del _runs[self.server_id]
+
+    def _finish(self, code: int | None) -> None:
+        row = runtime.get_runtime(self.server_id, initial=State.STOPPED)
+        fields = {"last_exit_code": code, "last_exit_at": _now(), "last_lines": list(self.last), "pid": None}
+        if row["stop_requested"]:
+            if row["state"] == State.RUNNING:
+                runtime.transition(self.server_id, State.STOPPING)
+            runtime.transition(self.server_id, State.STOPPED, last_reason=None, **fields)
+            self.log.write(f"Stopped by the panel (exit code {code})")
+            return
+        reason = exit_codes.reason(code) if code is not None else messages.message("exit.ended_while_panel_down")
+        runtime.transition(self.server_id, State.CRASHED, last_reason=reason, **fields)
+        self.log.write(f"Crashed: {messages.render(reason)}")
+
+
+_runs: dict[int, _Run] = {}
+_registry_lock = threading.Lock()
+_server_locks: dict[int, threading.Lock] = collections.defaultdict(threading.Lock)
+
+
+def _now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _crash_at_launch(server_id: int, log: LogWriter, detail: str) -> dict[str, Any]:
+    reason = messages.message("exit.launch_failed", detail=detail)
+    log.write(f"Could not launch: {messages.render(reason)}")
+    log.close()
+    return runtime.transition(server_id, State.CRASHED, last_reason=reason, last_exit_code=None,
+                              last_exit_at=_now(), last_lines=[], pid=None)
+
+
+def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir: str | Path) -> dict[str, Any]:
+    """Start a stopped or crashed server; raises StartRefused if it cannot start now."""
+    with _server_locks[server_id]:
+        active = jobs.active_job(server_id)
+        if active:
+            raise StartRefused(messages.message(f"job.busy.{active['kind']}", job=active["id"]))
+        try:
+            runtime.transition(server_id, State.STARTING, stop_requested=False, last_reason=None,
+                               last_lines=[], last_exit_code=None, last_exit_at=None)
+        except InvalidTransition as exc:
+            if exc.current in (State.NOT_INSTALLED, State.INSTALLING):
+                raise StartRefused(messages.message("server.start.not_installed")) from None
+            raise StartRefused(messages.message("server.start.already_running")) from None
+
+        started = datetime.now()
+        run_log = run_log_path(data_dir, server_id, started)
+        console = run_log.with_name(run_log.stem + ".console.log")
+        log = LogWriter(run_log)
+        try:
+            driver.pre_start(install_path)
+            command = driver.get_start_command(install_path, config)
+        except Exception as exc:
+            return _crash_at_launch(server_id, log, str(exc))
+        log.write("Starting: " + " ".join(str(part) for part in command))
+        game_log = driver.get_log_path(install_path) if hasattr(driver, "get_log_path") else None
+        tails = [("console", _Tail(console, from_start=True))]
+        if game_log:
+            tails.append(("game-log", _Tail(Path(game_log), from_start=False)))
+        try:
+            info = game_process.launch(command, cwd=install_path, console_log=console)
+        except game_process.LaunchError as exc:
+            return _crash_at_launch(server_id, log, str(exc))
+
+        identity = Identity(info.pid, info.create_time or 0.0, info.exe)
+        handle = ProcessHandle(info.handle, info.pid) if info.handle else process_watch.open_verified(identity)
+        runtime.update_fields(server_id, pid=info.pid, pid_create_time=info.create_time, exe=info.exe,
+                              console_log=str(console), run_log=str(run_log), started_at=started.astimezone()
+                              .isoformat(timespec="seconds"))
+        row = runtime.transition(server_id, State.RUNNING)
+        if handle is None:  # gone before anything could watch it, and no handle came back
+            log.write("The game ended before the panel could watch it")
+            log.close()
+            return runtime.transition(server_id, State.CRASHED, last_reason=messages.message("exit.ended_while_panel_down"),
+                                      last_exit_at=_now(), pid=None)
+        run = _Run(server_id, identity, handle, log, tails)
+        with _registry_lock:
+            _runs[server_id] = run
+        run.thread.start()
+        return row
+
+
+def stop(server_id: int) -> dict[str, Any]:
+    """Stop a starting or running server: kill the game and its descendants."""
+    with _server_locks[server_id]:
+        row = runtime.get_runtime(server_id, initial=State.STOPPED)
+        if row["state"] not in (State.RUNNING, State.STARTING):
+            return row
+        row = runtime.transition(server_id, State.STOPPING, stop_requested=True)
+        with _registry_lock:
+            run = _runs.get(server_id)
+        if run is not None:
+            kill_tree(run.identity.pid)
+            return row
+        identity = Identity(row["pid"], row["pid_create_time"] or 0.0, row["exe"] or "") if row["pid"] else None
+        if identity is not None:
+            process_watch.stop(identity)
+        return runtime.transition(server_id, State.STOPPED, pid=None)
+
+
+def is_watched(server_id: int) -> bool:
+    with _registry_lock:
+        return server_id in _runs
+
+
+def reset() -> None:
+    """Kill every game this process watches and forget them (tests and shutdown)."""
+    with _registry_lock:
+        runs = list(_runs.values())
+    for run in runs:
+        try:
+            kill_tree(run.identity.pid, timeout=5)
+        except Exception:
+            pass
+        run.thread.join(timeout=10)
+    with _registry_lock:
+        _runs.clear()

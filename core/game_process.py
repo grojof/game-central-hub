@@ -8,6 +8,7 @@ comes back; the game's console goes to a file that the panel follows.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -24,14 +25,16 @@ class LaunchError(Exception):
 @dataclass(frozen=True)
 class LaunchInfo:
     pid: int
-    create_time: float
+    create_time: float | None   # None if the game had already exited when the launcher looked
     exe: str
+    handle: int | None = None   # a handle valid in this process, from the game's creation
 
 
 def launch(command: list[str], cwd: str | Path, console_log: str | Path) -> LaunchInfo:
     console_log = Path(console_log)
     console_log.parent.mkdir(parents=True, exist_ok=True)
-    spec = {"command": [str(c) for c in command], "cwd": str(cwd), "console_log": str(console_log)}
+    spec = {"command": [str(c) for c in command], "cwd": str(cwd), "console_log": str(console_log),
+            "parent_pid": os.getpid()}
     try:
         done = subprocess.run([sys.executable, "-m", "core.launcher"], cwd=APP_DIR, input=json.dumps(spec),
                               capture_output=True, text=True, timeout=LAUNCH_TIMEOUT_S,
@@ -44,4 +47,6 @@ def launch(command: list[str], cwd: str | Path, console_log: str | Path) -> Laun
         raise LaunchError(f"the launcher failed: {(done.stderr or done.stdout).strip()[-500:]}") from None
     if "error" in result:
         raise LaunchError(result["error"])
-    return LaunchInfo(int(result["pid"]), float(result["create_time"]), str(result["exe"]))
+    created = result.get("create_time")
+    return LaunchInfo(int(result["pid"]), None if created is None else float(created), str(result["exe"]),
+                      result.get("handle"))

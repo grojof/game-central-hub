@@ -36,6 +36,15 @@ def test_every_line_is_timestamped_and_on_disk_at_once(tmp_path):
     assert STAMP.match(second) and second.endswith(" [steamcmd] second")
 
 
+def test_text_with_line_breaks_gets_a_timestamp_on_every_line(tmp_path):
+    path = tmp_path / "x.log"
+    log = logfiles.LogWriter(path)
+    log.write("Starting: python -c import sys\nprint('a')\r\nsys.exit(1)", source="panel")
+    log.close()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3 and all(STAMP.match(line) and "[panel] " in line for line in lines)
+
+
 def test_a_log_reopened_after_a_restart_keeps_and_extends_its_lines(tmp_path):
     path = tmp_path / "jobs" / "1.log"
     first = logfiles.LogWriter(path)
