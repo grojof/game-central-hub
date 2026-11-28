@@ -11,10 +11,33 @@ related: [setup-production.md, deploy.md]
 
 In production the file is `C:\gamehub\app\config.yaml`. Before exposing the panel, change `secret_key` and `default_admin_password`.
 
-Two ways to edit it:
+## Which file is used
 
-- **Panel's Configuración (settings) page** (`/settings`): `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost). `secret_key` and `paths.data` require restarting the service.
+Every part of the panel (the web app, the `run.py` launcher used by the service, the settings
+page, the SteamCMD path it saves and `manage.py`) uses the same file:
+
+1. the path in the `GAMEHUB_CONFIG` environment variable, if it is set and not empty
+   (a relative path is resolved against the current folder);
+2. otherwise `config.yaml` in the application folder.
+
+The panel's startup log states the file in use (`Using configuration file ...`). Leave
+`GAMEHUB_CONFIG` unset in production; it exists so tests and a second development instance can
+run on their own configuration.
+
+If the file is missing, cannot be read, is not valid YAML or its top level is not a mapping, the
+panel does not start: `run.py` (and therefore the service) and `manage.py` exit with code 2 and a
+message that names the file and, for YAML errors, the line. The service log
+(`C:\gamehub\logs\gamehub_service.err.log`) shows it.
+
+## Editing it
+
+- **Panel's Configuración (settings) page** (`/settings`): `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. `secret_key` and `paths.data` require restarting the service.
 - **By hand** with an editor and `Restart-Service gamehub_service`.
+
+Saves are atomic: the panel writes a temporary file next to `config.yaml` and swaps it in, so the
+file always holds either the old or the new settings, never a half-written mix. If the write fails
+(for example a full disk or missing permissions), the page says so, the previous settings stay in
+effect and no temporary file is left behind.
 
 Updates (`setup-server.ps1` / `deploy.bat`) keep the file.
 
