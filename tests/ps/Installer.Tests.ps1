@@ -208,6 +208,12 @@ Describe 'Install-AppDependency' {
         { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*idna==3.20*hash*'
     }
 
+    It 'names the package listed without a hash (Dependency file without hashes)' {
+        $lines = Get-Content -LiteralPath (Join-Path $script:Fixtures 'pip-hashes-missing.txt')
+        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = $lines } }
+        { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*hash de idna==3.20*'
+    }
+
     It 'names the package that has no prebuilt package (Package that would need compiling)' {
         $lines = Get-Content -LiteralPath (Join-Path $script:Fixtures 'pip-no-matching-distribution.txt')
         Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = $lines } }

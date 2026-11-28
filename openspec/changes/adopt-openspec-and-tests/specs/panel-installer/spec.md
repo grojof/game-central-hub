@@ -65,6 +65,11 @@ need to be compiled, it SHALL stop with a message that names the package and wha
 - **THEN** it exits with an error naming the package
 - **AND** it does not report the installation as complete
 
+#### Scenario: Dependency file without hashes
+- **GIVEN** the dependency file lists a package without its hash (for example it was replaced by an unlocked one)
+- **WHEN** the installer runs
+- **THEN** it exits with an error naming the package and installs nothing
+
 #### Scenario: Package that would need compiling
 - **GIVEN** there is no prebuilt package for the server for a locked dependency
 - **WHEN** the installer runs

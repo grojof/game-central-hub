@@ -482,11 +482,17 @@ function Initialize-AppVenv([string]$PythonExe, [string]$AppDir) {
 function Get-PipFailureMessage([string[]]$Lines, [int]$ExitCode) {
     # Turns pip's output into a message that names the package and what to do (spec scenarios
     # "Hash mismatch" and "Package that would need compiling").
-    $mismatched = @(); $missing = @(); $inHashBlock = $false
+    $mismatched = @(); $unhashed = @(); $missing = @(); $block = ""
     foreach ($line in $Lines) {
-        if ($line -match 'DO NOT MATCH THE HASHES') { $inHashBlock = $true; continue }
-        if ($inHashBlock -and $line -match '^\s+(\S+==\S+) from ') { $mismatched += $Matches[1]; continue }
+        if ($line -match 'DO NOT MATCH THE HASHES') { $block = "mismatch"; continue }
+        if ($line -match 'Hashes are required in --require-hashes mode') { $block = "unhashed"; continue }
+        if ($block -eq "mismatch" -and $line -match '^\s+(\S+==\S+) from ') { $mismatched += $Matches[1]; continue }
+        if ($block -eq "unhashed" -and $line -match '^\s+(\S+==\S+) --hash=') { $unhashed += $Matches[1]; continue }
         if ($line -match 'No matching distribution found for (\S+)') { $missing += $Matches[1] }
+    }
+    if ($unhashed) {
+        return ("Dependencias no instaladas: requirements.txt no trae el hash de $($unhashed -join ', '), asi que no se " +
+            "puede verificar. No se ha instalado nada. Usa el requirements.txt del proyecto, sin editarlo a mano.")
     }
     if ($mismatched) {
         return ("Dependencias no instaladas: $($mismatched -join ', ') no coincide con el hash de requirements.txt " +
