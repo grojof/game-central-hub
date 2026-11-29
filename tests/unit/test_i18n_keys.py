@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core import i18n, steamcmd_job
+from core import i18n, prerequisites, steamcmd_job
 from core.db_schema import JOB_KINDS
 from core.runtime import State
 
@@ -30,6 +30,10 @@ FAMILIES = {
     **{f"guide.{step}.": ["title", "text"] for step in ("install", "configure", "ports", "start")},
     "job.busy.": list(JOB_KINDS),
     "job.phase.": list(steamcmd_job.PHASES),
+    # core/prerequisites.describe: one name, impact and advice per game prerequisite of the manifest.
+    "system.prereq.state.": [prerequisites.PRESENT, prerequisites.MISSING, prerequisites.OUTDATED],
+    "system.prereq.": [f"{entry['id']}.{part}" for entry in prerequisites.load_manifest()["game_prerequisites"]
+                       for part in ("name", "impact", "advice")],
 }
 
 

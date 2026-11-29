@@ -142,7 +142,7 @@ panel, or directly:
 ```powershell
 cd C:\gamehub\app
 $env:GAMEHUB_NEW_PASSWORD_B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("NEW_PASSWORD"))
-.\.venv\Scripts\python.exe manage.py secure
+C:\gamehub\python\python.exe manage.py secure
 Remove-Item Env:GAMEHUB_NEW_PASSWORD_B64
 Restart-Service gamehub_service
 ```

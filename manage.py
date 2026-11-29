@@ -1,7 +1,7 @@
 """
-Game Central Hub - administration CLI, run ON the server with the app's venv:
+Game Central Hub - administration CLI, run ON the server with the panel's own Python:
 
-    C:\\gamehub\\app\\.venv\\Scripts\\python.exe C:\\gamehub\\app\\manage.py <command> [...]
+    C:\\gamehub\\python\\python.exe C:\\gamehub\\app\\manage.py <command> [...]
 
 Used by setup/deploy.ps1 (locally or over WinRM) so that everything the web
 panel does for a first setup can also be done from the deploy tool. It reuses
@@ -45,7 +45,7 @@ from core import config as panel_config  # noqa: E402
 from core.backup_manager import apply_restore, plan_restore, safe_name  # noqa: E402
 from core.driver_loader import get_driver, list_drivers, load_drivers  # noqa: E402
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd  # noqa: E402
-from core import jobs, logsetup, messages, server_service, steamcmd_job  # noqa: E402
+from core import i18n, jobs, logsetup, messages, server_service, steamcmd_job  # noqa: E402
 
 
 class CliError(Exception):
@@ -153,6 +153,25 @@ async def cmd_drivers(args, cfg) -> None:
     load_drivers()
     for d in sorted(list_drivers(), key=lambda d: d.driver_name):
         out(f"{d.driver_name}|{d.display_name}|{d.steam_app_id or ''}")
+
+
+async def cmd_prerequisites(args, cfg) -> None:
+    """The game prerequisites report the installer prints at the end, in English (design D6).
+    Always exits 0: a missing prerequisite is reported, it does not fail an installation."""
+    from core import prerequisites
+
+    for result in prerequisites.check_all():
+        shown = prerequisites.describe(result, "en")
+        if shown.state == prerequisites.PRESENT:
+            out(f"[ok] {shown.name}")
+            continue
+        parts = [f"[{shown.state}] {shown.name}:"]
+        if shown.detail:
+            parts.append(shown.detail)
+        if shown.games:
+            parts.append(i18n.t("en", "system.prereq.needed_by", games=shown.games) + ".")
+        parts += [shown.impact, shown.advice]
+        out(" ".join(parts))
 
 
 async def cmd_servers(args, cfg) -> None:
@@ -283,6 +302,7 @@ def main() -> int:
     sub.add_parser("steamcmd")
     sub.add_parser("drivers")
     sub.add_parser("servers")
+    sub.add_parser("prerequisites")
     p = sub.add_parser("create-server")
     p.add_argument("--driver", required=True)
     p.add_argument("--name", required=True)
@@ -299,7 +319,7 @@ def main() -> int:
 
     handlers = {
         "secure": cmd_secure, "steamcmd": cmd_steamcmd, "drivers": cmd_drivers,
-        "servers": cmd_servers, "create-server": cmd_create_server,
+        "servers": cmd_servers, "prerequisites": cmd_prerequisites, "create-server": cmd_create_server,
         "install-game": cmd_install_game, "restore": cmd_restore, "ports": cmd_ports,
     }
     try:

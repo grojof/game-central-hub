@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "downloads": [
+    {
+      "id": "python",
+      "name": "Python embeddable package (64-bit)",
+      "version": "3.14.10",
+      "url": "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip",
+      "file": "python-3.14.10-embed-amd64.zip",
+      "sha256": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+    },
+    {
+      "id": "pip",
+      "name": "pip",
+      "version": "26.2.2",
+      "url": "https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl",
+      "file": "pip-26.2.2-py3-none-any.whl",
+      "sha256": "fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+    },
+    {
+      "id": "vc_redist",
+      "name": "Microsoft Visual C++ Redistributable 2015-2022 (x64)",
+      "version": "14.52.37029.0",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
+      "file": "VC_redist.x64.exe",
+      "sha256": "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9"
+    },
+    {
+      "id": "directx",
+      "name": "DirectX End-User Runtime (June 2010)",
+      "version": "9.29.1974",
+      "url": "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe",
+      "file": "directx_Jun2010_redist.exe",
+      "sha256": "053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b"
+    },
+    {
+      "id": "winsw",
+      "name": "WinSW (Windows service wrapper)",
+      "version": "2.12.0",
+      "url": "https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe",
+      "file": "WinSW-x64.exe",
+      "sha256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da"
+    }
+  ],
+  "game_prerequisites": [
+    {
+      "id": "vc_runtime",
+      "check": {"vc_runtime_min": "14.52.37029.0"},
+      "provided_by": "vc_redist"
+    },
+    {
+      "id": "directx",
+      "check": {"system_files": ["d3dx9_43.dll", "xinput1_3.dll"]},
+      "provided_by": "directx"
+    },
+    {
+      "id": "app_compat",
+      "check": {"system_files": ["opengl32.dll"]},
+      "provided_by": "windows:ServerCore.AppCompatibility"
+    },
+    {
+      "id": "media_foundation",
+      "check": {"system_files": ["ResampleDmo.dll"]},
+      "provided_by": "windows:Server-Media-Foundation"
+    },
+    {
+      "id": "dsound",
+      "check": {"system_files": ["dsound.dll"]},
+      "provided_by": "windows"
+    }
+  ]
+}

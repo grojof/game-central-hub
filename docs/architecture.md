@@ -39,7 +39,9 @@ flowchart TB
     class B,GP,SC ext
 ```
 
-In production everything runs as the `gamehub_service` Windows service (WinSW → `python run.py`).
+In production everything runs as the `gamehub_service` Windows service (WinSW →
+`C:\gamehub\python\python.exe -u run.py`), with the panel's own embeddable Python, built by the
+installer from files pinned in `prerequisites.json` ([Prerequisites](#prerequisites-prerequisitesjson-coreprerequisitespy)).
 `manage.py` is an administration CLI that reuses the same modules and the same rules; the deploy
 tool (`setup/deploy.ps1`) uses it to secure the panel, install games and restore saves.
 
@@ -190,6 +192,28 @@ the real state, and the ports step from the operator's confirmation (`ports_conf
   - Downloads (`/console/download`, `?download=1` on the run and job logs) send the file as it is
     when the download starts, in blocks, named `<server>-<source>-<date>.log`. A file the game keeps
     locked gets a 409 with the reason.
+
+## Prerequisites (`prerequisites.json`, `core/prerequisites.py`)
+
+`prerequisites.json` (repository root, copied with the application) is the one list of third-party
+files and of what games need from Windows:
+
+- **`downloads`**: the files the installer and the deploy tool may fetch, each with its version,
+  official address and SHA256. They are read by `setup/prerequisites.ps1`, shared by
+  `setup-server.ps1` and `deploy.ps1`, which hashes a file every time it uses it and keeps verified
+  files in `C:\gamehub\cache`.
+- **`game_prerequisites`**: what games need from Windows, and how to check each one (files in
+  `System32`, or the Visual C++ version in the registry).
+
+`core/prerequisites.py` runs those checks on each view of the **System** page. They cost
+microseconds: no network and no subprocess. Drivers declare the ids they need
+(`GameDriver.prerequisites`), which gives each entry its "needed by". `manage.py prerequisites`
+prints the same report in English, and the installer shows it at the end of its summary.
+
+The installer obtains and verifies everything, and builds the new runtime in `python.new`, while the
+panel keeps running. Only then does it stop the service and swap the runtime in. It never copies
+system files into Windows. It makes the installation folder writable only by Administrators and
+SYSTEM, because the panel and the games run as LocalSystem from it.
 
 ## Backups (`core/backup_manager.py`, `routers/backups.py`)
 

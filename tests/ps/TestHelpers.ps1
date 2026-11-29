@@ -16,7 +16,8 @@ $script:SideEffectCommands = @(
     'Stop-Service', 'Start-Service', 'Restart-Service', 'New-Service', 'Set-Service',
     'Install-WindowsFeature', 'Get-WindowsFeature', 'Add-WindowsCapability', 'Get-WindowsCapability',
     'Mount-DiskImage', 'Dismount-DiskImage', 'New-NetFirewallRule', 'Remove-NetFirewallRule',
-    'New-PSSession', 'Invoke-Command', 'Enable-PSRemoting', 'Read-Host'
+    'New-PSSession', 'Invoke-Command', 'Enable-PSRemoting', 'Read-Host',
+    'icacls', 'Set-Acl'
 )
 
 # The first Mock of a command fixes its parameter types for every later Mock in the file, so the

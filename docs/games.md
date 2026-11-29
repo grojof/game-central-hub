@@ -142,21 +142,21 @@ The reason comes from the game's exit code; the last lines usually say exactly w
 
 That code is `0xC0000135`: a DLL or a runtime is missing. In order:
 
-1. **Visual C++ Redistributable x64.** `setup-server.ps1` installs it; to do it by hand:
+First look at **System** in the panel: *Prerequisites for games* lists what Windrose needs from
+Windows, whether each one is present and what to do. The same list closes the installer's summary
+(`manage.py prerequisites` prints it too). In order:
 
-   ```powershell
-   $vc = "$env:TEMP\VC_redist.x64.exe"
-   Invoke-WebRequest -Uri "https://aka.ms/vc14/VC_redist.x64.exe" -OutFile $vc -UseBasicParsing
-   Start-Process -FilePath $vc -ArgumentList "/install /quiet /norestart" -Wait
-   Restart-Service gamehub_service
-   ```
-
+1. **Visual C++ Redistributable x64.** `setup-server.ps1` installs the version pinned in
+   `prerequisites.json` when the installed one is missing or older; run it again to update.
 2. **Server Core App Compatibility** (`OPENGL32.dll`) and **Media Foundation**
    (`ResampleDmo.dll`). `setup-server.ps1` installs them; it may ask you to restart Windows.
-3. **DirectX End-User Runtime** (`dsound.dll`, `d3dx9_43.dll`, `xinput1_3.dll`).
-   `setup-server.ps1` installs it from `setup\redist\` and copies `dsound.dll`, which doesn't ship with
-   Windows Server.
-4. If it still fails, identify the DLL: run the server by hand from its folder, or use
+3. **DirectX End-User Runtime** (`d3dx9_43.dll`, `xinput1_3.dll`). `setup-server.ps1` installs
+   Microsoft's June 2010 offline package.
+4. **DirectSound (`dsound.dll`).** It is part of Windows itself, not of DirectX, and Windows
+   Server Core does not include it; Windows Server with Desktop Experience does. The installer
+   **never copies system files from another Windows**: it reports the file as missing. A copy an
+   earlier version of the installer put in `System32` is left as it is.
+5. If it still fails, identify the DLL: run the server by hand from its folder, or use
    Process Monitor (filter `Result is NAME NOT FOUND`, `Path ends with .dll`) or
    [Dependencies](https://github.com/lucasg/Dependencies) against the executable.
 

@@ -58,6 +58,7 @@ metadata:
 | Tests touching real paths | Rely on the autouse barriers in `tests/conftest.py` (repo `config.yaml` read-only, database guard) and run real entry points as subprocesses against the `app_copy` fixture. | A red-phase test once wrote the repo config and created `C:\gamehub\data`; the barriers make that impossible. |
 | New top-level files or folders | If the panel does not need it to run (dev tools, docs, specs, caches), add its name to `setup/runtime-exclude.txt`. If the panel does need it, make sure no entry there matches it (names match at any depth). | The installer (`Copy-Application`) and the deploy package (`New-DeployPackage`) both read that one list, from the tree being installed or packaged; `tests/ps/Package.Tests.ps1` checks they agree. |
 | Logging | Log exceptions with `%r` or `exc_info=True`. | Some Windows exceptions have an empty `str()`. |
+| Production Python | The server runs the panel with the embeddable Python in `C:\gamehub\python` (isolated: `PYTHON*` variables and the user site are ignored, the script folder is not on `sys.path`; the `._pth` lists the app folder). Third-party files come only from `prerequisites.json`, verified by SHA256 (`setup/prerequisites.ps1`). | Do not rely on environment variables like `PYTHONUNBUFFERED` (the service passes `-u`); never add a download outside the manifest, nor copy system DLLs. |
 | Auth | `AuthMiddleware` (BaseHTTPMiddleware) guards everything except `/login`, `/logout`, `/language`, `/static`; live streams answer 401 without a session and re-check it with `auth_utils.session_user` at each keep-alive. Tokens carry the session version: change passwords only with `database.change_user_password` (ends other sessions, clears the mandatory-change flag) and validate new ones with `auth_utils.check_new_password`. | Route `Depends(get_current_user)` is for getting the user object, not for protection. API tests log in with `tests.helpers.ADMIN_PASSWORD` (the fixtures set it, like `manage.py secure`). |
 
 ## Commands
@@ -65,6 +66,6 @@ metadata:
 ```powershell
 python run.py --reload                     # dev server, host/port from config.yaml (9090)
 .\.venv\Scripts\python.exe -m pytest       # test suite
-.\.venv\Scripts\python.exe manage.py --help
+.\.venv\Scripts\python.exe manage.py --help      # on a server: C:\gamehub\python\python.exe manage.py --help
 tools\tailwindcss.exe -c tailwind.config.js -i static/css/input.css -o static/css/tailwind.css   # after changing template classes
 ```

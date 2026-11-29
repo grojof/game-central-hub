@@ -65,6 +65,8 @@ apply → archive**. The project context and the per-artifact rules live in
 ## Repository rules
 
 - Never commit or release third-party binaries (Visual C++/DirectX installers, SteamCMD, system
-  DLLs, tool executables). The installer downloads them from their official sources.
+  DLLs, tool executables). The installer downloads them from their official sources, pinned by
+  version and SHA256 in `prerequisites.json` (`tests/unit/test_no_binaries.py` checks the
+  repository).
 - Commit messages carry no AI co-author trailer; disclose AI assistance in the pull request.
 - Work happens on short-lived branches with a pull request per change.

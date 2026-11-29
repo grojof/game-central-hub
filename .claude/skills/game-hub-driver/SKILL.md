@@ -25,7 +25,10 @@ metadata:
 2. **End the file with `DRIVER = YourDriver()`.** `core/driver_loader.py` imports every module in
    `drivers/` and registers the object named exactly `DRIVER`. No manual registration.
 3. **Steam App ID is the dedicated server's**, not the game client's (e.g. Windrose client
-   3041230, server 4129620). Set `requires = ["steamcmd"]` for Steam games.
+   3041230, server 4129620). Set `requires = ["steamcmd"]` for Steam games, and
+   `prerequisites` to the ids of `game_prerequisites` in `prerequisites.json` the game was seen to
+   need (Unreal Engine games: `vc_runtime`, `directx`, `app_compat`, `media_foundation`, `dsound`);
+   `tests/unit/test_driver_prerequisites.py` checks they exist.
 3b. **Declare `server_executable`** for every Steam game: the server binary relative to the install
    folder, with forward slashes (e.g. `"R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe"`). An
    install only counts as complete when this file exists, and it must be the file

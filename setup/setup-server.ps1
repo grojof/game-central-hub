@@ -1,6 +1,12 @@
-# Game Central Hub - Windows Server 2025 installer
+# Game Central Hub - Windows Server installer (2019, 2022, 2025, including Server Core)
 # Run as Administrator from the project root:
-#   powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1
+#   powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1 [-Offline]
+#
+# Every third-party file comes from prerequisites.json, verified by SHA256 and kept in
+# <InstallRoot>\cache. The panel runs with its own embeddable Python in <InstallRoot>\python; no
+# system Python is installed or used. Everything is obtained and the new runtime is built while the
+# panel keeps running; only then is the service stopped (design D9 of change prerequisites-cache).
+# Kept ASCII-only: Windows PowerShell 5.1 misreads UTF-8 without BOM.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'The parameters are read by the functions below; the rule only checks the declaring scope')]
@@ -8,12 +14,10 @@ param(
     [string]$InstallRoot = "C:\gamehub",
     [string]$AppDir = "C:\gamehub\app",
     [string]$ServiceName = "gamehub_service",
-    [string]$PythonInstallerVersion = "3.14.10",
-    [string]$PythonInstallerUrl = "",
     [string]$ServerCoreAppCompatSource = "",
     [string]$MediaFoundationSource = "",
     [int]$StartPort = 0,
-    [switch]$SkipPythonInstall,
+    [switch]$Offline,
     [switch]$SkipVcRuntimeInstall,
     [switch]$SkipServerCoreAppCompatInstall,
     [switch]$SkipMediaFoundationInstall,
@@ -22,160 +26,112 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# The only supported Python minor version (spec panel-installer); not a parameter on purpose.
-$PythonVersion = "3.14"
 $script:ConfigPreserved = $false
 
-function Write-Step([string]$Message) { Write-Host "`n[*] $Message" -ForegroundColor Cyan }
-function Write-OK([string]$Message) { Write-Host "[OK] $Message" -ForegroundColor Green }
-function Write-Warn([string]$Message) { Write-Host "[!] $Message" -ForegroundColor Yellow }
-
-function Invoke-Download([string]$Url, [string]$Destination) {
-    try {
-        Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing
-    } catch {
-        throw "No se pudo descargar $Url. Detalle: $($_.Exception.Message)"
-    }
-}
+# Write-Step/OK/Warn, the manifest, verified downloads, the cache and Invoke-Python (shared with deploy.ps1).
+. (Join-Path $PSScriptRoot "prerequisites.ps1")
 
 function Assert-Admin {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw "Este instalador debe ejecutarse como Administrador."
+        throw "This installer must run as Administrator. Open PowerShell with 'Run as administrator' and try again."
     }
 }
 
-function Get-PythonExe {
-    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
-    if ($pyLauncher) {
-        try {
-            $exe = & py "-$PythonVersion" -c "import sys; print(sys.executable)" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $exe -and (Test-Path $exe.Trim())) {
-                return $exe.Trim()
-            }
-        } catch { Write-Verbose "py launcher lookup failed: $($_.Exception.Message)" }
-    }
+# ------------------------------------------------------- Visual C++ and DirectX (design D5, D6) --
 
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if ($python) {
-        try {
-            $version = & $python.Source -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
-            if ($LASTEXITCODE -eq 0 -and $version.Trim() -eq $PythonVersion) {
-                return $python.Source
-            }
-        } catch { Write-Verbose "python on PATH not usable: $($_.Exception.Message)" }
-    }
+# Where Windows keeps the 64-bit system DLLs games load; tests point it at a temporary folder.
+$script:SystemDir = Join-Path $env:WINDIR "System32"
+$script:VcRuntimeKeys = @(
+    "HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\X64",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
+)
+# Exit codes of the Visual C++ installer: restart needed, and "a newer version is installed".
+$script:RestartExitCodes = @(3010, 1641)
+$script:NewerInstalledExitCode = 1638
 
-    return $null
+function Get-VcRuntimeVersion {
+    # The installed Visual C++ 2015-2022 x64 runtime version, or $null when none is installed.
+    $best = $null
+    foreach ($key in $script:VcRuntimeKeys) {
+        $values = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+        if (-not $values -or $values.Installed -ne 1 -or $null -eq $values.Major) { continue }
+        $version = [version]::new([int]$values.Major, [int]$values.Minor, [int]$values.Bld, [int]$values.Rbld)
+        if (-not $best -or $version -gt $best) { $best = $version }
+    }
+    return $best
 }
 
-function Install-PythonIfNeeded {
-    Write-Step "Comprobando Python $PythonVersion..."
-    $pythonExe = Get-PythonExe
-    if ($pythonExe) {
-        Write-OK "Python encontrado: $pythonExe"
-        return $pythonExe
-    }
+function Test-VcRuntimeNeeded([string]$Minimum) {
+    $installed = Get-VcRuntimeVersion
+    return (-not $installed -or $installed -lt [version]$Minimum)
+}
 
-    if ($SkipPythonInstall) {
-        throw ("Falta Python $PythonVersion y se indico -SkipPythonInstall, asi que no se instala ni se toca la aplicacion. " +
-            "Instala Python $PythonInstallerVersion (64 bits, para todos los usuarios) desde " +
-            "https://www.python.org/downloads/windows/ o vuelve a ejecutar el instalador sin -SkipPythonInstall.")
-    }
-
-    if ($PythonInstallerVersion -notlike "$PythonVersion.*") {
-        throw ("-PythonInstallerVersion $PythonInstallerVersion no es Python ${PythonVersion}: el panel solo funciona con " +
-            "Python $PythonVersion. Usa una version $PythonVersion.x (por defecto 3.14.10).")
-    }
-
-    # Always the pinned version from python.org: winget installs whatever 3.14.x is newest and is
-    # unreliable in non-interactive and WinRM sessions.
-    $url = if ($PythonInstallerUrl) {
-        $PythonInstallerUrl
+function Install-VcRuntime([string]$Installer) {
+    Write-Step "Installing Microsoft Visual C++ Redistributable x64..."
+    $process = Start-Process -FilePath $Installer -ArgumentList "/install /quiet /norestart" -Wait -PassThru -WindowStyle Hidden
+    $code = $process.ExitCode
+    $result = [pscustomobject]@{ RestartNeeded = $false; Failed = $false }
+    if ($code -eq 0 -or $code -eq $script:NewerInstalledExitCode) {
+        Write-OK "Visual C++ Runtime x64 installed"
+    } elseif ($script:RestartExitCodes -contains $code) {
+        $result.RestartNeeded = $true
+        Write-Warn "Visual C++ Runtime x64 installed; Windows must restart to finish."
     } else {
-        "https://www.python.org/ftp/python/$PythonInstallerVersion/python-$PythonInstallerVersion-amd64.exe"
+        $result.Failed = $true
+        Write-Warn ("The Visual C++ installer ended with code $code, so games may not start. The installation " +
+            "goes on; run the installer again later, or install Visual C++ by hand (docs\games.md).")
     }
-    $installer = Join-Path $env:TEMP "python-$PythonInstallerVersion-amd64.exe"
-    Write-Warn "Python $PythonVersion no encontrado. Descargando Python $PythonInstallerVersion desde python.org..."
-    Invoke-Download -Url $url -Destination $installer
-    Write-Step "Instalando Python $PythonInstallerVersion..."
-    $process = Start-Process -FilePath $installer -ArgumentList "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0" -Wait -PassThru -WindowStyle Hidden
-    if ($process.ExitCode -ne 0) {
-        throw "El instalador de Python termino con codigo $($process.ExitCode). Revisa su registro en $env:TEMP (Python*.log)."
-    }
-
-    $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    $env:Path = "$machinePath;$userPath"
-
-    $pythonExe = Get-PythonExe
-    if (-not $pythonExe) {
-        throw "No se pudo localizar Python $PythonVersion despues de instalarlo."
-    }
-
-    Write-OK "Python instalado: $pythonExe"
-    return $pythonExe
+    return $result
 }
 
-function Install-VcRuntimeIfNeeded {
-    Write-Step "Comprobando Microsoft Visual C++ Redistributable 2015-2022 x64..."
-    $runtimeDlls = @(
-        (Join-Path $env:WINDIR "System32\vcruntime140.dll"),
-        (Join-Path $env:WINDIR "System32\vcruntime140_1.dll"),
-        (Join-Path $env:WINDIR "System32\msvcp140.dll")
-    )
-    $missing = $runtimeDlls | Where-Object { -not (Test-Path -LiteralPath $_) }
-    if (-not $missing) {
-        Write-OK "Visual C++ Runtime x64 ya instalado"
-        return
+function Test-DirectXNeeded {
+    # The DirectX End-User Runtime files Unreal Engine games load; dsound.dll is part of Windows
+    # itself, not of this package, and is only reported (Get-GamePrerequisiteReport).
+    foreach ($dll in "d3dx9_43.dll", "xinput1_3.dll") {
+        if (-not (Test-Path -LiteralPath (Join-Path $script:SystemDir $dll))) { return $true }
     }
+    return $false
+}
 
-    if ($SkipVcRuntimeInstall) {
-        Write-Warn "Faltan DLLs de Visual C++ Runtime, pero se indico -SkipVcRuntimeInstall."
-        return
+function Write-GamePrerequisiteReport([string]$Python, [string]$AppDir) {
+    # What games still lack, from the panel's own checks (manage.py prerequisites, design D6): the
+    # summary and the System page cannot disagree. A failure here never fails the installation.
+    Write-Step "Checking what games need from Windows..."
+    $run = Invoke-Python -Exe $Python -Arguments @((Join-Path $AppDir "manage.py"), "prerequisites")
+    if ($run.ExitCode -ne 0) {
+        Write-Warn "Could not check the game prerequisites. Open the System page of the panel to see them."
+        return @()
     }
+    return $run.Lines
+}
 
-    # Buscar instalador local primero (setup\redist\VC_redist.x64.exe)
-    $localInstaller = Join-Path $PSScriptRoot "redist\VC_redist.x64.exe"
-    if (Test-Path -LiteralPath $localInstaller) {
-        Write-Warn "Instalando Visual C++ Runtime desde copia local..."
-        $installer = $localInstaller
-    } else {
-        $winget = Get-Command winget -ErrorAction SilentlyContinue
-        if ($winget) {
-            Write-Warn "Instalando Microsoft.VCRedist.2015+.x64 con winget..."
-            & winget install --id Microsoft.VCRedist.2015+.x64 --exact --scope machine --silent --accept-source-agreements --accept-package-agreements
-            if ($LASTEXITCODE -ne 0) {
-                & winget upgrade --id Microsoft.VCRedist.2015+.x64 --exact --scope machine --silent --accept-source-agreements --accept-package-agreements
-            }
-            Write-OK "Visual C++ Runtime x64 instalado via winget"
+function Install-DirectX([string]$Package) {
+    # The pinned June 2010 offline package: extract, then run its setup silently. Nothing is ever
+    # copied into the Windows folder by hand (spec "Game DLLs are checked, never copied").
+    Write-Step "Installing the DirectX End-User Runtime (June 2010)..."
+    $extractDir = Join-Path $env:TEMP "gamehub_dx_$PID"
+    New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+    try {
+        $unpack = Start-Process -FilePath $Package -ArgumentList "/Q /T:$extractDir" -Wait -PassThru -WindowStyle Hidden
+        if ($unpack.ExitCode -ne 0) {
+            Write-Warn "The DirectX package could not be extracted (code $($unpack.ExitCode)); Unreal Engine games may not start."
             return
         }
-        # URL oficial Microsoft VC++ 2015-2022 Redistributable x64
-        $vcUrl = "https://aka.ms/vs/17/release/VC_redist.x64.exe"
-        $installer = Join-Path $env:TEMP "VC_redist.x64.exe"
-        Write-Warn "Descargando Visual C++ Redistributable x64 desde Microsoft..."
-        Invoke-Download -Url $vcUrl -Destination $installer
+        $setup = Start-Process -FilePath (Join-Path $extractDir "DXSETUP.exe") -ArgumentList "/silent" -Wait -PassThru -WindowStyle Hidden
+        if ($setup.ExitCode -notin @(0, 3010)) {
+            Write-Warn "DirectX setup ended with code $($setup.ExitCode); Unreal Engine games may not start."
+        } else {
+            Write-OK "DirectX End-User Runtime installed"
+        }
+    } finally {
+        Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-
-    $process = Start-Process -FilePath $installer -ArgumentList "/install /quiet /norestart" -Wait -PassThru -WindowStyle Hidden
-    if ($process.ExitCode -notin @(0, 3010)) {
-        throw "El instalador de Visual C++ Runtime termino con codigo $($process.ExitCode)."
-    }
-    if ($process.ExitCode -eq 3010) {
-        Write-Warn "Visual C++ Runtime instalado. Windows solicita reinicio para completar."
-    }
-
-    $missing = $runtimeDlls | Where-Object { -not (Test-Path -LiteralPath $_) }
-    if ($missing) {
-        throw "No se pudo verificar Visual C++ Redistributable x64. Faltan: $($missing -join ', ')"
-    }
-    Write-OK "Visual C++ Runtime x64 instalado"
 }
 
 function Install-ServerCoreAppCompatibilityIfNeeded {
-    Write-Step "Comprobando Server Core App Compatibility Feature on Demand..."
+    Write-Step "Checking the Server Core App Compatibility feature..."
 
     $installationType = $null
     try {
@@ -183,24 +139,24 @@ function Install-ServerCoreAppCompatibilityIfNeeded {
     } catch { Write-Verbose "InstallationType not readable: $($_.Exception.Message)" }
 
     if ($installationType -notlike "*Server Core*") {
-        Write-OK "No es una instalacion Server Core; no hace falta App Compatibility FOD"
+        Write-OK "Not a Server Core installation: App Compatibility is not needed"
         return $false
     }
 
     $capabilityName = "ServerCore.AppCompatibility~~~~0.0.1.0"
     $capability = Get-WindowsCapability -Online -Name $capabilityName -ErrorAction SilentlyContinue
     if ($capability -and $capability.State -eq "Installed") {
-        Write-OK "Server Core App Compatibility FOD ya instalado"
+        Write-OK "Server Core App Compatibility is already installed"
         return $false
     }
 
     if ($SkipServerCoreAppCompatInstall) {
-        Write-Warn "Server Core detectado, pero se indico -SkipServerCoreAppCompatInstall."
-        Write-Warn "Windrose puede fallar por DLLs del sistema como OPENGL32.dll o ResampleDmo.dll."
+        Write-Warn "Server Core detected, but -SkipServerCoreAppCompatInstall was given: App Compatibility is not installed."
+        Write-Warn "Unreal Engine games such as Windrose may fail on system DLLs such as OPENGL32.dll."
         return $false
     }
 
-    Write-Warn "Server Core detectado. Instalando App Compatibility FOD para DLLs del sistema requeridas por UE/Windrose..."
+    Write-Warn "Server Core detected. Installing App Compatibility, which adds system DLLs Unreal Engine games need..."
 
     $result = $null
     if ($ServerCoreAppCompatSource) {
@@ -209,7 +165,7 @@ function Install-ServerCoreAppCompatibilityIfNeeded {
 
         if ($source.EndsWith(".iso", [System.StringComparison]::OrdinalIgnoreCase)) {
             if (-not (Test-Path -LiteralPath $source)) {
-                throw "No existe la ISO indicada en -ServerCoreAppCompatSource: $source"
+                throw "The ISO given in -ServerCoreAppCompatSource does not exist: $source"
             }
             $mountedImage = Mount-DiskImage -ImagePath $source -PassThru
             $driveLetter = ($mountedImage | Get-Volume).DriveLetter
@@ -228,35 +184,35 @@ function Install-ServerCoreAppCompatibilityIfNeeded {
     }
 
     if ($result.RestartNeeded) {
-        Write-Warn "Server Core App Compatibility FOD instalado. Reinicia Windows para completar."
+        Write-Warn "Server Core App Compatibility installed; Windows must restart to finish."
         return $true
     }
 
-    Write-OK "Server Core App Compatibility FOD instalado"
+    Write-OK "Server Core App Compatibility installed"
     return $false
 }
 
 function Install-MediaFoundationIfNeeded {
-    Write-Step "Comprobando Media Foundation (requerido por ResampleDmo.dll)..."
+    Write-Step "Checking Media Foundation (ResampleDmo.dll)..."
 
     $feature = Get-WindowsFeature -Name Server-Media-Foundation -ErrorAction SilentlyContinue
     if (-not $feature) {
-        Write-Warn "La feature Server-Media-Foundation no esta disponible en este sistema."
+        Write-Warn "The Server-Media-Foundation feature is not available on this system."
         return $false
     }
 
     if ($feature.InstallState -eq "Installed") {
-        Write-OK "Media Foundation ya instalado"
+        Write-OK "Media Foundation is already installed"
         return $false
     }
 
     if ($SkipMediaFoundationInstall) {
-        Write-Warn "Falta Media Foundation, pero se indico -SkipMediaFoundationInstall."
-        Write-Warn "Windrose puede fallar por ResampleDmo.dll."
+        Write-Warn "Media Foundation is missing, but -SkipMediaFoundationInstall was given: it is not installed."
+        Write-Warn "Unreal Engine games such as Windrose may fail on ResampleDmo.dll."
         return $false
     }
 
-    Write-Warn "Instalando Media Foundation..."
+    Write-Warn "Installing Media Foundation..."
     $result = if ($MediaFoundationSource) {
         Install-WindowsFeature -Name Server-Media-Foundation -Source $MediaFoundationSource
     } else {
@@ -264,99 +220,88 @@ function Install-MediaFoundationIfNeeded {
     }
 
     if (-not $result.Success) {
-        throw "No se pudo instalar Server-Media-Foundation. ExitCode=$($result.ExitCode)."
+        throw "Could not install Server-Media-Foundation (exit code $($result.ExitCode))."
     }
 
     if ($result.RestartNeeded -eq "Yes") {
-        Write-Warn "Media Foundation instalado. Reinicia Windows para completar."
+        Write-Warn "Media Foundation installed; Windows must restart to finish."
         return $true
     }
 
-    Write-OK "Media Foundation instalado"
+    Write-OK "Media Foundation installed"
     return $false
 }
 
-function Install-DirectXIfNeeded {
-    Write-Step "Comprobando DirectX End-User Runtime (requerido por Unreal Engine 5)..."
+# ------------------------------------------------------ installation folder permissions (D8) --
+# The panel and the games run as LocalSystem from inside the installation folder, so only
+# Administrators and SYSTEM may change it (or read config.yaml and hub.db). Well-known SIDs keep
+# this independent of the Windows language ("Administradores").
+$script:AdministratorsSid = "S-1-5-32-544"
+$script:SystemSid = "S-1-5-18"
 
-    # DLLs que deben existir para que UE5 arranque en Windows Server
-    $requiredDlls = @("dsound.dll", "d3dx9_43.dll", "xinput1_3.dll")
-    $missingDlls = $requiredDlls | Where-Object { -not (Test-Path (Join-Path $env:WINDIR "System32\$_")) }
-
-    if (-not $missingDlls) {
-        Write-OK "DirectX End-User Runtime ya instalado"
-        return
+function Assert-DedicatedInstallRoot([string]$Path) {
+    # Refuses a drive root or a Windows, program or user profile folder (or one inside them): the
+    # permissions below would lock everyone else out of it.
+    $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+    $refuse = "The installation needs a folder of its own, such as C:\gamehub; $Path is not one, so nothing was changed."
+    if ($full.Length -le 2 -or $full -ieq ([IO.Path]::GetPathRoot($full)).TrimEnd('\')) { throw $refuse }
+    $system = @($env:WINDIR, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, (Join-Path $env:SystemDrive "Users"))
+    foreach ($base in $system) {
+        if (-not $base) { continue }
+        $base = $base.TrimEnd('\')
+        if ($full -ieq $base -or $full.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) { throw $refuse }
     }
+}
 
-    Write-Warn "Faltan DLLs de DirectX: $($missingDlls -join ', ')"
+function Invoke-AclTool([string[]]$Arguments) {
+    # One mockable entry point; returns the exit code.
+    & icacls @Arguments 2>&1 | Out-Null
+    return $LASTEXITCODE
+}
 
-    if ($SkipDirectXInstall) {
-        Write-Warn "Se indico -SkipDirectXInstall: no se instala. Los juegos con Unreal Engine pueden no arrancar."
-        return
-    }
-
-    # Preferir paquete offline completo (directx_Jun2010_redist.exe) sobre el web installer
-    $offlineInstaller = Join-Path $PSScriptRoot "redist\directx_Jun2010_redist.exe"
-    $webInstaller     = Join-Path $PSScriptRoot "redist\dxwebsetup.exe"
-
-    if (Test-Path -LiteralPath $offlineInstaller) {
-        Write-Warn "Instalando DirectX Runtime desde paquete offline completo..."
-        $extractDir = Join-Path $env:TEMP "dx_redist_$PID"
-        New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
-        $proc = Start-Process -FilePath $offlineInstaller -ArgumentList "/Q /T:$extractDir" -Wait -PassThru -WindowStyle Hidden
-        $dxSetup = Join-Path $extractDir "DXSETUP.exe"
-        if (Test-Path -LiteralPath $dxSetup) {
-            $proc2 = Start-Process -FilePath $dxSetup -ArgumentList "/silent" -Wait -PassThru -WindowStyle Hidden
-            if ($proc2.ExitCode -notin @(0, 3010)) {
-                Write-Warn "DXSETUP termino con codigo $($proc2.ExitCode)"
-            }
+function Test-InstallRootAccess([string]$Path) {
+    # True when the folder grants exactly Administrators and SYSTEM full control, inherited by its
+    # contents, and inherits nothing from its parent.
+    $acl = Get-Acl -LiteralPath $Path
+    if (-not $acl.AreAccessRulesProtected) { return $false }
+    $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+    if ($rules.Count -ne 2) { return $false }
+    $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+    $inherit = [System.Security.AccessControl.InheritanceFlags]"ContainerInherit, ObjectInherit"
+    $sids = @()
+    foreach ($rule in $rules) {
+        if ($rule.AccessControlType -ne "Allow" -or ($rule.FileSystemRights -band $full) -ne $full -or $rule.InheritanceFlags -ne $inherit) {
+            return $false
         }
-        Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
-    } elseif (Test-Path -LiteralPath $webInstaller) {
-        Write-Warn "Instalando DirectX Runtime desde dxwebsetup.exe (requiere internet para completar)..."
-        $proc = Start-Process -FilePath $webInstaller -ArgumentList "/silent" -Wait -PassThru -WindowStyle Hidden
-        if ($proc.ExitCode -notin @(0, 3010)) {
-            Write-Warn "dxwebsetup termino con codigo $($proc.ExitCode)"
-        }
-    } else {
-        $dxUrl = "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe"
-        $installer = Join-Path $env:TEMP "dxwebsetup.exe"
-        Write-Warn "Descargando DirectX End-User Runtime web installer..."
-        Invoke-Download -Url $dxUrl -Destination $installer
-        $proc = Start-Process -FilePath $installer -ArgumentList "/silent" -Wait -PassThru -WindowStyle Hidden
-        if ($proc.ExitCode -notin @(0, 3010)) {
-            Write-Warn "dxwebsetup termino con codigo $($proc.ExitCode)"
-        }
+        $sids += $rule.IdentityReference.Value
     }
+    return (@($sids | Sort-Object) -join ",") -eq (@($script:SystemSid, $script:AdministratorsSid | Sort-Object) -join ",")
+}
 
-    # Copiar DLLs desde redist si el instalador no los puso (dsound.dll no se instala en Windows Server)
-    $redistDir = Join-Path $PSScriptRoot "redist"
-    foreach ($dll in $requiredDlls) {
-        $sys32 = Join-Path $env:WINDIR "System32\$dll"
-        if (-not (Test-Path $sys32)) {
-            $src = Join-Path $redistDir $dll
-            if (Test-Path -LiteralPath $src) {
-                Copy-Item -LiteralPath $src -Destination $sys32 -Force
-                Write-OK "Copiado $dll a System32 desde redist"
-            }
-        }
+function Set-InstallRootAccess([string]$Path) {
+    if (Test-InstallRootAccess -Path $Path) { return }
+    Write-Step "Making $Path writable only by Administrators and SYSTEM..."
+    Write-Warn "This is done once; on large game folders it can take a few minutes."
+    $code = Invoke-AclTool -Arguments @($Path, "/inheritance:r", "/grant:r",
+        "*$($script:AdministratorsSid):(OI)(CI)F", "*$($script:SystemSid):(OI)(CI)F")
+    if ($code -ne 0) {
+        throw "Could not set the permissions of $Path (icacls ended with code $code). Run the installer as Administrator."
     }
-
-    # Verificar resultado
-    $stillMissing = $requiredDlls | Where-Object { -not (Test-Path (Join-Path $env:WINDIR "System32\$_")) }
-    if ($stillMissing) {
-        Write-Warn "Aun faltan DLLs tras la instalacion: $($stillMissing -join ', ')"
-        Write-Warn "Coloca los archivos en setup\redist\ para instalacion offline"
-    } else {
-        Write-OK "DirectX End-User Runtime instalado correctamente"
+    # A file a local user created while the folder was open must not let them change its permissions.
+    if ((Invoke-AclTool -Arguments @($Path, "/setowner", "*$($script:AdministratorsSid)", "/T", "/C", "/Q")) -ne 0) {
+        Write-Warn "Some files in $Path could not be given to Administrators; they keep their owner."
     }
+    if ((Invoke-AclTool -Arguments @((Join-Path $Path "*"), "/reset", "/T", "/C", "/Q")) -ne 0) {
+        Write-Warn "The permissions of some files in $Path could not be reset; they keep their own."
+    }
+    Write-OK "Only Administrators and SYSTEM can change $Path"
 }
 
 # Names (folders or files, at any depth; wildcards allowed) that are not needed to run the panel.
 # One list shared with deploy.ps1 (design D8): setup\runtime-exclude.txt.
 function Get-RuntimeExclusion([string]$Path = (Join-Path $PSScriptRoot "runtime-exclude.txt")) {
     if (-not (Test-Path -LiteralPath $Path)) {
-        throw "Falta la lista de exclusiones $Path; el paquete de instalacion esta incompleto. Vuelve a descargarlo."
+        throw "The exclusion list $Path is missing, so the installation package is incomplete. Download it again."
     }
     return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
 }
@@ -390,7 +335,7 @@ function Copy-ProjectItem([string]$Source, [string]$Destination, [string[]]$Excl
         # Never overwrite the production config on update: it holds secret_key,
         # the admin password and the chosen port.
         if ($item.Name -eq "config.yaml" -and (Test-Path -LiteralPath $Destination)) {
-            Write-Warn "config.yaml existente conservado: $Destination"
+            Write-Warn "Existing config.yaml kept: $Destination"
             $script:ConfigPreserved = $true
             return
         }
@@ -405,18 +350,18 @@ function Remove-DevelopmentLeftover([string]$TargetDir, [string[]]$Exclusions) {
     foreach ($item in Get-ChildItem -LiteralPath $TargetDir -Force) {
         if ($script:KeepInApplication -contains $item.Name) { continue }
         if (Test-RuntimeExcluded -Name $item.Name -Exclusions $Exclusions) {
-            Write-Warn "Eliminando de la aplicacion lo que no hace falta para funcionar: $($item.Name)"
+            Write-Warn "Removing from the application what it does not need to run: $($item.Name)"
             Remove-Item -LiteralPath $item.FullName -Recurse -Force
         }
     }
 }
 
 function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
-    Write-Step "Copiando aplicacion a $TargetDir..."
+    Write-Step "Copying the application to $TargetDir..."
     $resolvedSource = (Resolve-Path -LiteralPath $SourceRoot).Path
     $resolvedTarget = if (Test-Path -LiteralPath $TargetDir) { (Resolve-Path -LiteralPath $TargetDir).Path } else { $TargetDir }
     if ($resolvedSource.TrimEnd("\") -ieq $resolvedTarget.TrimEnd("\")) {
-        Write-OK "La aplicacion ya esta en $TargetDir"
+        Write-OK "The application is already in $TargetDir"
         return
     }
 
@@ -432,109 +377,125 @@ function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
     Get-ChildItem -LiteralPath $SourceRoot -Force | ForEach-Object {
         Copy-ProjectItem -Source $_.FullName -Destination (Join-Path $TargetDir $_.Name) -Exclusions $exclusions
     }
-    Write-OK "Aplicacion copiada"
+    Write-OK "Application copied"
 }
 
-function Invoke-Python([string]$Exe, [string[]]$Arguments) {
-    # Single entry point for python/pip: shows the output as it arrives and returns the lines and
-    # the exit code. Native stderr must not become a terminating error (pip writes to it).
-    $ErrorActionPreference = "Continue"
-    $lines = New-Object System.Collections.Generic.List[string]
-    & $Exe @Arguments 2>&1 | ForEach-Object {
-        $text = "$_"
-        $lines.Add($text)
-        Write-Host "    $text"
+# ---------------------------------------------------------------- private Python runtime (D4) --
+# The panel runs from <InstallRoot>\python: the embeddable Python plus the locked packages. A new
+# runtime is built in python.new while the service still runs, then swapped in; runtime.json
+# records what it was built from, so an update rebuilds it only when that changed.
+
+# The panel's direct dependencies (requirements.in), imported once to check a new runtime.
+$script:RuntimeSmokeImports = "fastapi, uvicorn, jinja2, sqlalchemy, alembic, bcrypt, itsdangerous, psutil, python_multipart, yaml, babel"
+
+function Get-RuntimeRecord($PythonEntry, [string]$Requirements, [string]$AppDir) {
+    return [ordered]@{
+        python_version = $PythonEntry.version
+        python_sha256 = $PythonEntry.sha256.ToLowerInvariant()
+        requirements_sha256 = (Get-Sha256 $Requirements)
+        app_dir = $AppDir
     }
-    return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Lines = $lines.ToArray() }
 }
 
-function Get-VenvState([string]$VenvDir) {
-    # Returns Ok, or the reason the virtual environment has to be recreated (design D7).
+function Write-RuntimeRecord([string]$RuntimeDir, $PythonEntry, [string]$Requirements, [string]$AppDir) {
+    $record = Get-RuntimeRecord -PythonEntry $PythonEntry -Requirements $Requirements -AppDir $AppDir
+    $record["built_at"] = (Get-Date).ToString("s")
+    [System.IO.File]::WriteAllText((Join-Path $RuntimeDir "runtime.json"), ($record | ConvertTo-Json), [System.Text.Encoding]::ASCII)
+}
+
+function Get-RuntimeState([string]$RuntimeDir, $PythonEntry, [string]$Requirements, [string]$AppDir) {
+    # Ok, or the reason the runtime has to be built again (spec "The runtime matches the pinned
+    # Python and lock").
     $result = { param($ok, $reason) [pscustomobject]@{ Ok = $ok; Reason = $reason } }
-    if (-not (Test-Path -LiteralPath $VenvDir)) { return & $result $false "no existe" }
-    if (-not (Test-Path -LiteralPath (Join-Path $VenvDir "Scripts\python.exe"))) { return & $result $false "falta Scripts\python.exe" }
-    $cfg = Join-Path $VenvDir "pyvenv.cfg"
-    if (-not (Test-Path -LiteralPath $cfg)) { return & $result $false "falta pyvenv.cfg" }
-    $values = @{}
-    foreach ($line in Get-Content -LiteralPath $cfg) {
-        if ($line -match '^\s*([^=]+?)\s*=\s*(.*?)\s*$') { $values[$Matches[1]] = $Matches[2] }
+    if (-not (Test-Path -LiteralPath $RuntimeDir)) { return & $result $false "there is none yet" }
+    if (-not (Test-Path -LiteralPath (Join-Path $RuntimeDir "python.exe"))) { return & $result $false "python.exe is missing" }
+    if (-not (Get-ChildItem -LiteralPath $RuntimeDir -Filter "python3*._pth" -File)) { return & $result $false "python314._pth is missing" }
+    $recordPath = Join-Path $RuntimeDir "runtime.json"
+    if (-not (Test-Path -LiteralPath $recordPath)) { return & $result $false "the build record is missing" }
+    $built = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
+    $wanted = Get-RuntimeRecord -PythonEntry $PythonEntry -Requirements $Requirements -AppDir $AppDir
+    if ($built.python_sha256 -ne $wanted.python_sha256) {
+        return & $result $false "it was built from another Python ($($built.python_version))"
     }
-    $version = $values["version"]
-    if (-not $version) { return & $result $false "pyvenv.cfg no indica la version" }
-    $minor = ($version -split '\.')[0..1] -join '.'
-    if ($minor -ne $PythonVersion) { return & $result $false "se creo con Python $version" }
-    $baseHome = $values["home"]
-    if ($baseHome -and -not (Test-Path -LiteralPath (Join-Path $baseHome "python.exe"))) {
-        return & $result $false "el Python con el que se creo ya no existe ($baseHome)"
-    }
+    if ($built.requirements_sha256 -ne $wanted.requirements_sha256) { return & $result $false "the dependency lock changed" }
+    if ($built.app_dir -ne $wanted.app_dir) { return & $result $false "it was built for another application folder ($($built.app_dir))" }
     return & $result $true ""
 }
 
-function Initialize-AppVenv([string]$PythonExe, [string]$AppDir) {
-    Write-Step "Preparando entorno virtual..."
-    $venvDir = Join-Path $AppDir ".venv"
-    $venvPython = Join-Path $venvDir "Scripts\python.exe"
-    $state = Get-VenvState $venvDir
-    if ($state.Ok) {
-        Write-OK "Entorno virtual reutilizado (Python $PythonVersion)"
-        return $venvPython
+function Test-RuntimePackageSet([string]$Python, [string]$PipWheel, [string]$SitePackages, [string]$Requirements) {
+    # Throws unless the runtime holds exactly the locked name==version set (spec "Intact locked set").
+    $run = Invoke-Python -Exe $Python -Arguments @((Join-Path $PipWheel "pip"), "list", "--path", $SitePackages,
+        "--format=json", "--disable-pip-version-check")
+    if ($run.ExitCode -ne 0) { throw "Could not list the packages of the new Python runtime (pip ended with code $($run.ExitCode))." }
+    $installed = @{}
+    foreach ($item in (($run.Lines -join "") | ConvertFrom-Json)) { $installed["$(Get-WheelKey $item.name)==$($item.version)"] = "$($item.name)==$($item.version)" }
+    $locked = @{}
+    foreach ($package in Get-LockedPackage $Requirements) { $locked["$(Get-WheelKey $package.Name)==$($package.Version)"] = "$($package.Name)==$($package.Version)" }
+    $missing = @($locked.Keys | Where-Object { -not $installed.ContainsKey($_) } | ForEach-Object { $locked[$_] } | Sort-Object)
+    $extra = @($installed.Keys | Where-Object { -not $locked.ContainsKey($_) } | ForEach-Object { $installed[$_] } | Sort-Object)
+    if ($missing -or $extra) {
+        throw ("The new Python runtime does not hold exactly the locked packages: missing " +
+            $(if ($missing) { $missing -join ", " } else { "none" }) + "; not locked " +
+            $(if ($extra) { $extra -join ", " } else { "none" }) + ".")
     }
-    if (Test-Path -LiteralPath $venvDir) {
-        # Only the venv folder is removed: config.yaml, data and games live elsewhere.
-        Write-Warn "Se vuelve a crear el entorno virtual: $($state.Reason). Esta actualizacion tardara un poco mas."
-        Remove-Item -LiteralPath $venvDir -Recurse -Force
-    }
-    $run = Invoke-Python -Exe $PythonExe -Arguments @("-m", "venv", $venvDir)
-    if ($run.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $venvPython)) {
-        throw "No se pudo crear el entorno virtual en $venvDir con $PythonExe (codigo $($run.ExitCode)). Revisa la salida de arriba."
-    }
-    Write-OK "Entorno virtual creado con Python $PythonVersion"
-    return $venvPython
 }
 
-function Get-PipFailureMessage([string[]]$Lines, [int]$ExitCode) {
-    # Turns pip's output into a message that names the package and what to do (spec scenarios
-    # "Hash mismatch" and "Package that would need compiling").
-    $mismatched = @(); $unhashed = @(); $missing = @(); $block = ""
-    foreach ($line in $Lines) {
-        if ($line -match 'DO NOT MATCH THE HASHES') { $block = "mismatch"; continue }
-        if ($line -match 'Hashes are required in --require-hashes mode') { $block = "unhashed"; continue }
-        if ($block -eq "mismatch" -and $line -match '^\s+(\S+==\S+) from ') { $mismatched += $Matches[1]; continue }
-        if ($block -eq "unhashed" -and $line -match '^\s+(\S+==\S+) --hash=') { $unhashed += $Matches[1]; continue }
-        if ($line -match 'No matching distribution found for (\S+)') { $missing += $Matches[1] }
+function New-PythonRuntime {
+    # Builds <InstallRoot>\python.new from the verified embeddable ZIP and wheelhouse, checks it and
+    # returns its path. On any failure python.new is removed and the current runtime is untouched.
+    param([string]$InstallRoot, [string]$PythonZip, [string]$PipWheel, [string]$WheelDir,
+          [string]$Requirements, [string]$AppDir, $PythonEntry)
+    $new = Join-Path $InstallRoot "python.new"
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    try {
+        Expand-PythonRuntime -Zip $PythonZip -Destination $new -AppDir $AppDir
+        $python = Join-Path $new "python.exe"
+        $sitePackages = Join-Path $new "Lib\site-packages"
+        $run = Invoke-Python -Exe $python -Arguments @((Join-Path $PipWheel "pip"), "install", "--no-index",
+            "--find-links", $WheelDir, "--require-hashes", "--only-binary=:all:", "--disable-pip-version-check",
+            "--no-input", "--target", $sitePackages, "-r", $Requirements)
+        if ($run.ExitCode -ne 0) { throw (Get-PipFailureMessage -Lines $run.Lines -ExitCode $run.ExitCode) }
+        Test-RuntimePackageSet -Python $python -PipWheel $PipWheel -SitePackages $sitePackages -Requirements $Requirements
+        $check = Invoke-Python -Exe $python -Arguments @("-c", "import $script:RuntimeSmokeImports")
+        if ($check.ExitCode -ne 0) {
+            throw "The new Python runtime cannot import the panel's packages: $($check.Lines -join ' ')"
+        }
+        Write-RuntimeRecord -RuntimeDir $new -PythonEntry $PythonEntry -Requirements $Requirements -AppDir $AppDir
+    } catch {
+        if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+        throw
     }
-    if ($unhashed) {
-        return ("Dependencias no instaladas: requirements.txt no trae el hash de $($unhashed -join ', '), asi que no se " +
-            "puede verificar. No se ha instalado nada. Usa el requirements.txt del proyecto, sin editarlo a mano.")
-    }
-    if ($mismatched) {
-        return ("Dependencias no instaladas: $($mismatched -join ', ') no coincide con el hash de requirements.txt " +
-            "(descarga corrupta o manipulada). No se ha instalado nada de ese paquete. Vuelve a intentarlo; " +
-            "si se repite, no sigas y avisa en el repositorio del proyecto.")
-    }
-    if ($missing) {
-        return ("Dependencias no instaladas: no hay paquete precompilado para Windows de $($missing -join ', ') " +
-            "y el instalador no compila paquetes. Comprueba la conexion a internet del servidor y que requirements.txt " +
-            "es el del proyecto.")
-    }
-    return "Dependencias no instaladas: pip termino con codigo $ExitCode. Revisa la salida de arriba."
+    return $new
 }
 
-function Install-AppDependency([string]$VenvPython, [string]$Requirements) {
-    # Exactly the locked set, every file checked against its hash, prebuilt wheels only (design D6).
-    # pip, setuptools and wheel are not upgraded: the pip bundled with Python 3.14 is used.
-    Write-Step "Instalando dependencias verificadas..."
-    $run = Invoke-Python -Exe $VenvPython -Arguments @(
-        "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
-        "--disable-pip-version-check", "--no-input", "-r", $Requirements)
-    if ($run.ExitCode -ne 0) {
-        throw (Get-PipFailureMessage -Lines $run.Lines -ExitCode $run.ExitCode)
-    }
-    Write-OK "Dependencias instaladas y verificadas"
+function Switch-PythonRuntime([string]$InstallRoot) {
+    # With the service stopped: python -> python.old, python.new -> python (renames on one volume).
+    $current = Join-Path $InstallRoot "python"
+    $new = Join-Path $InstallRoot "python.new"
+    $old = Join-Path $InstallRoot "python.old"
+    if (-not (Test-Path -LiteralPath $new)) { return }
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+    if (Test-Path -LiteralPath $current) { Rename-Item -LiteralPath $current -NewName "python.old" }
+    Rename-Item -LiteralPath $new -NewName "python"
 }
 
-function Initialize-AppConfig([string]$VenvPython, [string]$ConfigPath) {
-    Write-Step "Actualizando config.yaml y comprobando puerto..."
+function Restore-PythonRuntime([string]$InstallRoot) {
+    # After a failure once the runtime was swapped: put the previous runtime back. Without one (the
+    # first update from the venv layout) the new, verified runtime stays (design D4).
+    $current = Join-Path $InstallRoot "python"
+    $old = Join-Path $InstallRoot "python.old"
+    if (-not (Test-Path -LiteralPath $old)) { return }
+    if (Test-Path -LiteralPath $current) { Remove-Item -LiteralPath $current -Recurse -Force }
+    Rename-Item -LiteralPath $old -NewName "python"
+}
+
+function Complete-PythonRuntime([string]$InstallRoot) {
+    $old = Join-Path $InstallRoot "python.old"
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+}
+
+function Initialize-AppConfig([string]$Python, [string]$ConfigPath) {
+    Write-Step "Updating config.yaml and checking the port..."
     $configureScript = @'
 import socket
 import sys
@@ -571,7 +532,7 @@ def find_free_port(initial: int) -> int:
         if port_is_free(port):
             return port
         port += 1
-    raise RuntimeError("No hay puertos TCP libres entre el puerto configurado y 65535.")
+    raise RuntimeError("No free TCP port between the configured port and 65535.")
 
 configured_port = int(start_port or app.get("port") or 8080)
 selected_port = find_free_port(configured_port)
@@ -605,9 +566,9 @@ print(selected_port)
     try {
         Set-Content -LiteralPath $scriptPath -Value $configureScript -Encoding UTF8
         $preserveFlag = if ($script:ConfigPreserved) { "1" } else { "0" }
-        $output = & $VenvPython $scriptPath $ConfigPath $InstallRoot $StartPort $preserveFlag
+        $output = & $Python $scriptPath $ConfigPath $InstallRoot $StartPort $preserveFlag
         if ($LASTEXITCODE -ne 0) {
-            throw "No se pudo actualizar config.yaml."
+            throw "Could not update config.yaml. See the output above."
         }
     } finally {
         if (Test-Path -LiteralPath $scriptPath) {
@@ -616,82 +577,76 @@ print(selected_port)
     }
 
     $port = [int]($output | Select-Object -Last 1)
-    Write-OK "Puerto configurado: $port"
+    Write-OK "Port: $port"
     return $port
 }
 
-function Install-WinSW {
-    $toolsDir = Join-Path $InstallRoot "tools"
-    $winswExe = Join-Path $toolsDir "WinSW.exe"
-    if (Test-Path -LiteralPath $winswExe) {
-        return $winswExe
+function Import-InstalledWinSW($Entry, [string]$CacheRoot, [string]$ToolsDir) {
+    # Earlier installers left WinSW in tools\ (as WinSW.exe and as the service executable). A copy
+    # that matches the pinned hash fills the cache, so it is not downloaded again; any other copy
+    # is ignored here and overwritten by Install-Service (spec "WinSW is pinned and verified").
+    $target = Join-Path $CacheRoot (Get-PrerequisiteRelativePath $Entry)
+    if (Test-PinnedFile $target $Entry) { return }
+    foreach ($name in "WinSW.exe", "$ServiceName.exe") {
+        $candidate = Join-Path $ToolsDir $name
+        if (Test-PinnedFile $candidate $Entry) {
+            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+            Copy-Item -LiteralPath $candidate -Destination $target -Force
+            return
+        }
     }
+}
 
-    Write-Step "Obteniendo WinSW (Windows Service Wrapper)..."
-    New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
-
-    # 1. Copia local en setup\redist\WinSW.exe
-    $localExe = Join-Path $PSScriptRoot "redist\WinSW.exe"
-    if (Test-Path -LiteralPath $localExe) {
-        Copy-Item -LiteralPath $localExe -Destination $winswExe -Force
-        Write-OK "WinSW listo (copia local): $winswExe"
-        return $winswExe
-    }
-
-    # 2. Descarga desde GitHub oficial (winsw/winsw)
-    $winswUrl = "https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe"
-    try {
-        Write-Warn "Descargando WinSW desde GitHub..."
-        Invoke-WebRequest -Uri $winswUrl -OutFile $winswExe -UseBasicParsing -TimeoutSec 60
-    } catch {
-        throw "No se pudo descargar WinSW.`nColoca WinSW.exe en setup\redist\WinSW.exe y reintenta.`nDescarga: https://github.com/winsw/winsw/releases/latest`nDetalle: $($_.Exception.Message)"
-    }
-
-    Write-OK "WinSW listo: $winswExe"
-    return $winswExe
+function Invoke-ServiceWrapper([string]$Exe, [string]$Verb) {
+    # WinSW verbs (install, uninstall, stop); returns the exit code. One mockable entry point.
+    & $Exe $Verb 2>$null | Out-Null
+    return $LASTEXITCODE
 }
 
 function Install-Service([string]$WinSWExe, [int]$Port) {
-    Write-Step "Creando servicio $ServiceName..."
-    $servicePython = Join-Path $AppDir ".venv\Scripts\python.exe"
+    Write-Step "Creating the $ServiceName service..."
+    # The private runtime (design D4). -u: the embeddable Python ignores PYTHONUNBUFFERED, and the
+    # service log must show output as it is written.
+    $servicePython = Join-Path $InstallRoot "python\python.exe"
     $logsDir = Join-Path $InstallRoot "logs"
     New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
 
-    # WinSW requires the exe and its XML config to share the same name/location
+    # WinSW requires the exe and its XML config to share the same name and folder.
     $svcDir = Join-Path $InstallRoot "tools"
+    New-Item -ItemType Directory -Path $svcDir -Force | Out-Null
     $svcExe = Join-Path $svcDir "$ServiceName.exe"
     $svcXml = Join-Path $svcDir "$ServiceName.xml"
 
-    # Stop and uninstall existing service first
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
-        Write-Warn "Servicio existente encontrado. Reinstalando..."
+        Write-Warn "The $ServiceName service already exists; it is installed again."
         try {
             if ($existing.Status -ne "Stopped") {
-                & $svcExe stop 2>$null
+                Invoke-ServiceWrapper -Exe $svcExe -Verb "stop" | Out-Null
                 Start-Sleep -Seconds 2
             }
-            & $svcExe uninstall 2>$null
+            Invoke-ServiceWrapper -Exe $svcExe -Verb "uninstall" | Out-Null
             Start-Sleep -Seconds 1
         } catch { Write-Verbose "Old service wrapper not uninstalled: $($_.Exception.Message)" }
     }
 
+    # Always the verified, pinned WinSW: a copy that does not match is replaced (spec "WinSW is
+    # pinned and verified").
     Copy-Item -LiteralPath $WinSWExe -Destination $svcExe -Force
 
-    # Build XML line by line using concatenation (avoids PS redirection on bare < chars)
+    $x = { param($value) [Security.SecurityElement]::Escape($value) }
     $lines = @(
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<service>',
-        ('  <id>' + $ServiceName + '</id>'),
+        ('  <id>' + (& $x $ServiceName) + '</id>'),
         '  <name>Game Central Hub</name>',
         '  <description>Game Central Hub web panel and game server manager</description>',
-        ('  <executable>' + $servicePython + '</executable>'),
-        '  <arguments>run.py</arguments>',
-        ('  <workingdirectory>' + $AppDir + '</workingdirectory>'),
+        ('  <executable>' + (& $x $servicePython) + '</executable>'),
+        '  <arguments>-u run.py</arguments>',
+        ('  <workingdirectory>' + (& $x $AppDir) + '</workingdirectory>'),
         '  <startmode>Automatic</startmode>',
-        '  <env name="PYTHONUNBUFFERED" value="1"/>',
         '  <log mode="roll-by-size">',
-        ('    <logpath>' + $logsDir + '</logpath>'),
+        ('    <logpath>' + (& $x $logsDir) + '</logpath>'),
         '    <sizeThreshold>10240</sizeThreshold>',
         '    <keepFiles>5</keepFiles>',
         '  </log>',
@@ -702,23 +657,23 @@ function Install-Service([string]$WinSWExe, [int]$Port) {
     )
     [System.IO.File]::WriteAllLines($svcXml, $lines, [System.Text.UTF8Encoding]::new($false))
 
-    & $svcExe install
-    if ($LASTEXITCODE -ne 0) {
-        throw ('WinSW no pudo instalar el servicio (codigo ' + $LASTEXITCODE + ').')
+    $code = Invoke-ServiceWrapper -Exe $svcExe -Verb "install"
+    if ($code -ne 0) {
+        throw "WinSW could not install the $ServiceName service (exit code $code). See $logsDir for its log."
     }
 
-    Write-OK "Servicio instalado: $ServiceName"
+    Write-OK "Service installed: $ServiceName"
     return $svcExe
 }
 
 function Add-PanelFirewallRule([int]$Port) {
-    Write-Step "Configurando firewall para TCP $Port..."
+    Write-Step "Opening TCP $Port in the firewall..."
     $group = "Game Central Hub"
     $ruleName = "Game Central Hub ($ServiceName)"
     # Only replace this service's rule: other instances (e.g. gamehub_dev) keep theirs.
     Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     New-NetFirewallRule -DisplayName $ruleName -Group $group -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow | Out-Null
-    Write-OK "Firewall preparado"
+    Write-OK "Firewall ready"
 }
 
 function Test-Panel([int]$Port) {
@@ -728,124 +683,221 @@ function Test-Panel([int]$Port) {
         $response = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 10
         return "OK HTTP $($response.StatusCode)"
     } catch {
-        return "No verificado: $($_.Exception.Message)"
+        return "Not verified: $($_.Exception.Message)"
     }
 }
 
+function Get-OldVenvPython([string]$AppDir) {
+    # The system Python an earlier installer built app\.venv from (pyvenv.cfg "home"), or "".
+    $cfg = Join-Path $AppDir ".venv\pyvenv.cfg"
+    if (-not (Test-Path -LiteralPath $cfg)) { return "" }
+    foreach ($line in Get-Content -LiteralPath $cfg) {
+        if ($line -match '^\s*home\s*=\s*(.+?)\s*$') { return $Matches[1] }
+    }
+    return ""
+}
+
+function Get-AcquireAdvice {
+    if ($Offline) {
+        return ("Nothing was changed. Bring them with the deploy tool (deploy.bat, answer yes to 'Include the " +
+            "prerequisites'), or copy them into $(Join-Path $InstallRoot 'cache'), then run the installer again.")
+    }
+    return ("Nothing was changed. Check the server's internet access and run the installer again, or bring them " +
+        "with the deploy tool (deploy.bat, answer yes to 'Include the prerequisites').")
+}
+
 function Invoke-ServerSetup {
-    # The main program, as a function so tests can run it with every step mocked.
+    # The main program, as a function so tests can run it with every step mocked. Phases 1-4 run
+    # while the panel keeps running; nothing in the application or the service changes before
+    # phase 5 (design D9).
     Assert-Admin
     $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
     Write-Host "`n=== Game Central Hub - Windows Server setup ===" -ForegroundColor White
-    Write-Host "Origen:      $sourceRoot"
-    Write-Host "Base:        $InstallRoot"
-    Write-Host "Aplicacion:  $AppDir"
-    Write-Host "Servicio:    $ServiceName"
+    Write-Host "Source:       $sourceRoot"
+    Write-Host "Base:         $InstallRoot"
+    Write-Host "Application:  $AppDir"
+    Write-Host "Service:      $ServiceName"
+    if ($Offline) { Write-Host "Mode:         offline (no network access)" }
 
-    Write-Step "Creando estructura base..."
-    foreach ($dir in @($InstallRoot, $AppDir, (Join-Path $InstallRoot "data"), (Join-Path $InstallRoot "logs"), (Join-Path $InstallRoot "steamcmd"), (Join-Path $InstallRoot "gameservers"), (Join-Path $InstallRoot "gameservers\backups"))) {
+    # 1. Prepare: a folder of its own, protected before anything that runs as SYSTEM is put in it.
+    Assert-DedicatedInstallRoot -Path $InstallRoot
+    Write-Step "Creating the folders..."
+    $cacheRoot = Join-Path $InstallRoot "cache"
+    foreach ($dir in @($InstallRoot, $AppDir, (Join-Path $InstallRoot "data"), (Join-Path $InstallRoot "logs"),
+                       (Join-Path $InstallRoot "steamcmd"), (Join-Path $InstallRoot "gameservers"),
+                       (Join-Path $InstallRoot "gameservers\backups"), (Join-Path $InstallRoot "tools"), $cacheRoot)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    Write-OK "Directorios listos"
+    Set-InstallRootAccess -Path $InstallRoot
+    $manifest = Read-PrerequisiteManifest -Path (Join-Path $sourceRoot "prerequisites.json")
+    $packageRoot = Join-Path $sourceRoot "prerequisites"
+    $requirements = Join-Path $sourceRoot "requirements.txt"
+    $runtimeDir = Join-Path $InstallRoot "python"
+    $python = Join-Path $runtimeDir "python.exe"
+    $pythonEntry = Get-ManifestEntry -Manifest $manifest -Id "python"
 
+    # 2. Plan: what this server needs.
+    Write-Step "Checking what this server needs..."
+    $runtime = Get-RuntimeState -RuntimeDir $runtimeDir -PythonEntry $pythonEntry -Requirements $requirements -AppDir $AppDir
+    $needVc = (-not $SkipVcRuntimeInstall) -and (Test-VcRuntimeNeeded -Minimum (Get-ManifestEntry -Manifest $manifest -Id "vc_redist").version)
+    $needDx = (-not $SkipDirectXInstall) -and (Test-DirectXNeeded)
+    if ($SkipVcRuntimeInstall) { Write-Warn "-SkipVcRuntimeInstall: Visual C++ is not checked or installed; games may not start." }
+    if ($SkipDirectXInstall) { Write-Warn "-SkipDirectXInstall: DirectX is not checked or installed; Unreal Engine games may not start." }
+    $winswEntry = Get-ManifestEntry -Manifest $manifest -Id "winsw"
+    Import-InstalledWinSW -Entry $winswEntry -CacheRoot $cacheRoot -ToolsDir (Join-Path $InstallRoot "tools")
+    $wanted = @("winsw")
+    if (-not $runtime.Ok) { $wanted += @("python", "pip"); Write-Host "    Python runtime: to build ($($runtime.Reason))" }
+    if ($needVc) { $wanted += "vc_redist" }
+    if ($needDx) { $wanted += "directx" }
+    $oldVenvPython = Get-OldVenvPython -AppDir $AppDir
+
+    # 3. Acquire: every file, verified, collecting every failure into one error.
+    Write-Step "Obtaining the prerequisites..."
+    $files = @{}
+    $failures = @()
+    foreach ($id in $wanted) {
+        try {
+            $files[$id] = Get-Prerequisite -Entry (Get-ManifestEntry -Manifest $manifest -Id $id) -CacheRoot $cacheRoot -PackageRoot $packageRoot -Offline:$Offline
+        } catch { $failures += $_.Exception.Message }
+    }
+    if (-not $runtime.Ok -and $files["python"] -and $files["pip"]) {
+        $tool = Join-Path $InstallRoot "python.tool"
+        try {
+            $toolPython = New-ToolPython -Zip $files["python"] -Folder $tool
+            Get-Wheelhouse -Python $toolPython -PipWheel $files["pip"] -Requirements $requirements -WheelDir (Join-Path $cacheRoot "wheels") `
+                -PackageWheelDir (Join-Path $packageRoot "wheels") -Offline:$Offline
+        } catch { $failures += $_.Exception.Message } finally { Remove-ToolPython -Folder $tool }
+    }
+    if ($failures) {
+        throw ("These prerequisites could not be obtained:`n  - " + ($failures -join "`n  - ") + "`n" + (Get-AcquireAdvice))
+    }
+
+    # 4. Build the new runtime and install the system prerequisites; the panel keeps running.
+    if (-not $runtime.Ok) {
+        Write-Step "Building the Python runtime next to the current one..."
+        New-PythonRuntime -InstallRoot $InstallRoot -PythonZip $files["python"] -PipWheel $files["pip"] `
+            -WheelDir (Join-Path $cacheRoot "wheels") -Requirements $requirements -AppDir $AppDir -PythonEntry $pythonEntry | Out-Null
+        Write-OK "Python runtime built and checked"
+    }
+    $restarts = @()
+    if ($needVc) {
+        $vc = Install-VcRuntime -Installer $files["vc_redist"]
+        if ($vc.RestartNeeded) { $restarts += "Visual C++" }
+    }
+    try {
+        if (Install-ServerCoreAppCompatibilityIfNeeded) { $restarts += "Server Core App Compatibility" }
+    } catch {
+        Write-Warn ("Server Core App Compatibility: " + $_.Exception.Message + " The installation goes on.")
+        Write-Warn "If Windrose fails on OPENGL32.dll, install ServerCore.AppCompatibility by hand (docs\games.md)."
+    }
+    try {
+        if (Install-MediaFoundationIfNeeded) { $restarts += "Media Foundation" }
+    } catch {
+        Write-Warn ("Media Foundation: " + $_.Exception.Message + " The installation goes on.")
+        Write-Warn "If Windrose fails on ResampleDmo.dll, install Server-Media-Foundation by hand (docs\games.md)."
+    }
+    if ($needDx) {
+        try { Install-DirectX -Package $files["directx"] } catch {
+            Write-Warn ("DirectX: " + $_.Exception.Message + " The installation goes on.")
+        }
+    }
+
+    # 5. Switch: stop the panel, put the new application and runtime in place, define the service.
     $stoppedForUpdate = $false
-    $runningService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if ($runningService -and $runningService.Status -ne "Stopped") {
-        Write-Step "Deteniendo servicio existente antes de actualizar archivos..."
+    $running = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+    if ($running -and $running.Status -ne "Stopped") {
+        Write-Step "Stopping $ServiceName to update its files..."
         Stop-Service -Name $ServiceName -Force
         $stoppedForUpdate = $true
-        Write-OK "Servicio detenido"
+        Write-OK "Service stopped"
     }
-
+    $swapped = $false
     try {
-
-    $pythonExe = Install-PythonIfNeeded
-
-    try { Install-VcRuntimeIfNeeded } catch {
-        Write-Warn ('Visual C++ Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
-    }
-    $appCompatRestartNeeded = $false
-    try {
-        $appCompatRestartNeeded = Install-ServerCoreAppCompatibilityIfNeeded
+        Copy-Application -SourceRoot $sourceRoot -TargetDir $AppDir
+        Switch-PythonRuntime -InstallRoot $InstallRoot
+        $swapped = $true
+        Set-Location $AppDir
+        $port = Initialize-AppConfig -Python $python -ConfigPath (Join-Path $AppDir "config.yaml")
+        Add-PanelFirewallRule -Port $port
+        Install-Service -WinSWExe $files["winsw"] -Port $port | Out-Null
     } catch {
-        Write-Warn ('Server Core App Compatibility FOD: ' + $_.Exception.Message + '. Continua de todos modos.')
-        Write-Warn 'Si Windrose falla con OPENGL32.dll o ResampleDmo.dll, instala ServerCore.AppCompatibility manualmente.'
-    }
-    $mediaFoundationRestartNeeded = $false
-    try {
-        $mediaFoundationRestartNeeded = Install-MediaFoundationIfNeeded
-    } catch {
-        Write-Warn ('Media Foundation: ' + $_.Exception.Message + '. Continua de todos modos.')
-        Write-Warn 'Si Windrose falla con ResampleDmo.dll, instala Server-Media-Foundation manualmente.'
-    }
-    try { Install-DirectXIfNeeded } catch {
-        Write-Warn ('DirectX Runtime: ' + $_.Exception.Message + '. Continua de todos modos.')
-    }
-
-    Copy-Application -SourceRoot $sourceRoot -TargetDir $AppDir
-
-    Set-Location $AppDir
-    $venvPython = Initialize-AppVenv -PythonExe $pythonExe -AppDir $AppDir
-    Install-AppDependency -VenvPython $venvPython -Requirements (Join-Path $AppDir "requirements.txt")
-
-    $port = Initialize-AppConfig -VenvPython $venvPython -ConfigPath (Join-Path $AppDir "config.yaml")
-    Add-PanelFirewallRule -Port $port
-    $winswExe = Install-WinSW
-    Install-Service -WinSWExe $winswExe -Port $port
-    } catch {
-        # Don't leave the panel down: bring the previous service back if we stopped it.
+        # Do not leave the panel down: previous runtime back, previous service started again.
+        if ($swapped) { Restore-PythonRuntime -InstallRoot $InstallRoot }
         if ($stoppedForUpdate -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
-            Write-Warn "La instalacion fallo. Intentando volver a arrancar $ServiceName..."
-            try { Start-Service -Name $ServiceName; Write-Warn "Servicio arrancado de nuevo (revisa que funcione)." } catch {
-                Write-Warn ("No se pudo arrancar el servicio: " + $_.Exception.Message)
+            Write-Warn "The installation failed. Starting $ServiceName again..."
+            try { Start-Service -Name $ServiceName; Write-Warn "Service started again; check that the panel works." } catch {
+                Write-Warn ("Could not start the service: " + $_.Exception.Message)
             }
         }
         throw
     }
 
+    # 6. Finish: start, clean up what the new runtime replaced, report.
     if (-not $SkipServiceStart) {
-        Write-Step "Arrancando servicio..."
+        Write-Step "Starting the service..."
         Start-Service -Name $ServiceName
-        Write-OK "Servicio arrancado"
+        Write-OK "Service started"
     }
+    Complete-PythonRuntime -InstallRoot $InstallRoot
+    foreach ($leftover in (Join-Path $AppDir ".venv"), (Join-Path $InstallRoot "tools\WinSW.exe")) {
+        if (Test-Path -LiteralPath $leftover) {
+            try { Remove-Item -LiteralPath $leftover -Recurse -Force } catch {
+                Write-Warn "Could not remove $leftover (it is no longer used): $($_.Exception.Message)"
+            }
+        }
+    }
+    Remove-StaleCache -Manifest $manifest -CacheRoot $cacheRoot -Requirements $requirements
+    $report = @(Write-GamePrerequisiteReport -Python $python -AppDir $AppDir)
 
     $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    $health = if ($SkipServiceStart) { "No verificado: se uso -SkipServiceStart" } else { Test-Panel -Port $port }
+    $health = if ($SkipServiceStart) { "Not verified: -SkipServiceStart was given" } else { Test-Panel -Port $port }
 
     Write-Host ''
-    Write-Host '=== Instalacion completada ===' -ForegroundColor Green
+    Write-Host '=== Installation complete ===' -ForegroundColor Green
     Write-Host ''
-    Write-Host ('Base:             ' + $InstallRoot)                              -ForegroundColor Green
-    Write-Host ('Aplicacion:       ' + $AppDir)                                  -ForegroundColor Green
-    Write-Host ('Datos:            ' + (Join-Path $InstallRoot 'data'))           -ForegroundColor Green
-    Write-Host ('Servidores:       ' + (Join-Path $InstallRoot 'gameservers'))    -ForegroundColor Green
+    Write-Host ('Base:             ' + $InstallRoot) -ForegroundColor Green
+    Write-Host ('Application:      ' + $AppDir) -ForegroundColor Green
+    Write-Host ('Python runtime:   ' + $runtimeDir) -ForegroundColor Green
+    Write-Host ('Data:             ' + (Join-Path $InstallRoot 'data')) -ForegroundColor Green
+    Write-Host ('Game servers:     ' + (Join-Path $InstallRoot 'gameservers')) -ForegroundColor Green
     Write-Host ('Backups:          ' + (Join-Path $InstallRoot 'gameservers\backups')) -ForegroundColor Green
-    Write-Host ('SteamCMD:         ' + (Join-Path $InstallRoot 'steamcmd'))      -ForegroundColor Green
-    Write-Host ('Python:           ' + $venvPython)                              -ForegroundColor Green
-    Write-Host ('Servicio:         ' + $ServiceName + ' (' + $service.Status + ')') -ForegroundColor Green
-    Write-Host ('Puerto:           ' + $port)                                    -ForegroundColor Green
-    Write-Host ('Panel local:      http://127.0.0.1:' + $port)                  -ForegroundColor Green
-    Write-Host ('Panel red:        http://<IP_DEL_SERVIDOR>:' + $port)          -ForegroundColor Green
-    Write-Host ('Health check:     ' + $health)                                  -ForegroundColor Green
+    Write-Host ('SteamCMD:         ' + (Join-Path $InstallRoot 'steamcmd')) -ForegroundColor Green
+    Write-Host ('Prerequisites:    ' + $cacheRoot) -ForegroundColor Green
+    Write-Host ('Service:          ' + $ServiceName + ' (' + $service.Status + ')') -ForegroundColor Green
+    Write-Host ('Port:             ' + $port) -ForegroundColor Green
+    Write-Host ('Panel here:       http://127.0.0.1:' + $port) -ForegroundColor Green
+    Write-Host ('Panel on the LAN: http://<SERVER_IP>:' + $port) -ForegroundColor Green
+    Write-Host ('Health check:     ' + $health) -ForegroundColor Green
     Write-Host ''
-    Write-Host 'Logs:'                                                            -ForegroundColor Green
+    Write-Host 'What games need from Windows:' -ForegroundColor Green
+    if ($report) {
+        foreach ($line in $report) {
+            $color = if ($line -like '`[ok`]*') { 'Green' } else { 'Yellow' }
+            Write-Host ('  ' + $line) -ForegroundColor $color
+        }
+    } else {
+        Write-Host '  See the System page of the panel.' -ForegroundColor Yellow
+    }
+    Write-Host ''
+    Write-Host 'Logs:' -ForegroundColor Green
     Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.out.log'))) -ForegroundColor Green
     Write-Host ('  ' + (Join-Path $InstallRoot ('logs\' + $ServiceName + '.err.log'))) -ForegroundColor Green
     Write-Host ''
-    Write-Host 'Comandos utiles:'                                                 -ForegroundColor Green
-    Write-Host ('  Get-Service '     + $ServiceName)                             -ForegroundColor Green
-    Write-Host ('  Restart-Service ' + $ServiceName)                             -ForegroundColor Green
-    Write-Host ('  Stop-Service '    + $ServiceName)                             -ForegroundColor Green
+    Write-Host 'Useful commands:' -ForegroundColor Green
+    Write-Host ('  Get-Service ' + $ServiceName) -ForegroundColor Green
+    Write-Host ('  Restart-Service ' + $ServiceName) -ForegroundColor Green
+    Write-Host ('  Stop-Service ' + $ServiceName) -ForegroundColor Green
     Write-Host ''
-    Write-Host 'Notas:'                                                           -ForegroundColor Green
-    Write-Host '  El puerto se lee de config.yaml. Si estaba ocupado, se ha usado el siguiente libre.' -ForegroundColor Green
-    Write-Host ('  Cambia secret_key y default_admin_password en ' + $AppDir + '\config.yaml antes de exponer el panel.') -ForegroundColor Green
-    if ($appCompatRestartNeeded) {
-        Write-Host '  Reinicia Windows para completar Server Core App Compatibility FOD antes de arrancar Windrose.' -ForegroundColor Yellow
+    Write-Host 'Notes:' -ForegroundColor Green
+    Write-Host '  The port is read from config.yaml; if it was taken, the next free one was used.' -ForegroundColor Green
+    Write-Host '  The first login asks for a new admin password; set a new secret_key in Settings.' -ForegroundColor Green
+    if ($oldVenvPython) {
+        Write-Host ('  The Python in ' + $oldVenvPython + ' is no longer used by the panel; the installer has not removed it. ' +
+            'Uninstall it only if nothing else on this server uses it.') -ForegroundColor Green
     }
-    if ($mediaFoundationRestartNeeded) {
-        Write-Host '  Reinicia Windows para completar Media Foundation antes de arrancar Windrose.' -ForegroundColor Yellow
+    foreach ($what in $restarts) {
+        Write-Host ('  Restart Windows to finish installing ' + $what + ' before starting games.') -ForegroundColor Yellow
     }
     Write-Host ''
 }

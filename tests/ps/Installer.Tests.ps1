@@ -1,4 +1,5 @@
-# Pester 5 tests for setup\setup-server.ps1 (spec panel-installer, tasks 5.1-5.6).
+# Pester 5 tests for setup\setup-server.ps1: the main program, the service and the application copy
+# (spec panel-installer, prerequisites-cache; design D9).
 # The script is dot-sourced (its guard keeps the main program from running). External effects go
 # through mockable functions: Invoke-Python (python/pip), Invoke-Download, Start-Process and the
 # service cmdlets. Everything on disk happens under $TestDrive.
@@ -17,14 +18,6 @@ BeforeAll {
     Register-SideEffectBarrier
     . (Join-Path $script:RepoRoot 'setup\setup-server.ps1')
 
-    function New-FakeVenv([string]$Dir, [string]$Version, [string]$BaseHome, [switch]$NoPython) {
-        New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'Scripts') | Out-Null
-        if (-not $NoPython) { Set-Content -LiteralPath (Join-Path $Dir 'Scripts\python.exe') -Value 'fake' }
-        Set-Content -LiteralPath (Join-Path $Dir 'pyvenv.cfg') -Encoding ASCII -Value @(
-            "home = $BaseHome", 'include-system-site-packages = false', "version = $Version",
-            "executable = $BaseHome\python.exe")
-    }
-
     function Get-TreeHash([string]$Path) {
         Get-ChildItem -LiteralPath $Path -Recurse -File | Sort-Object FullName |
             ForEach-Object { $_.FullName.Substring($Path.Length) + '=' + (Get-FileHash -LiteralPath $_.FullName).Hash }
@@ -37,211 +30,22 @@ Describe 'Side-effect barrier' {
         @{ Name = 'Start-Process'; Call = { Start-Process -FilePath 'notepad.exe' } }
         @{ Name = 'Invoke-WebRequest'; Call = { Invoke-WebRequest -Uri 'https://example.invalid' } }
         @{ Name = 'Stop-Service'; Call = { Stop-Service -Name 'gamehub_service' } }
+        @{ Name = 'icacls'; Call = { icacls 'C:\gamehub' /inheritance:r } }
+        @{ Name = 'Set-Acl'; Call = { Set-Acl -Path 'C:\gamehub' -AclObject (New-Object System.Security.AccessControl.DirectorySecurity) } }
     ) {
         $Call | Should -Throw '*side-effect barrier*'
     }
 }
 
-Describe 'Installer defaults' {
-    It 'installs Python 3.14.10 by default and only accepts 3.14' {
-        $PythonInstallerVersion | Should -BeExactly '3.14.10'
-        $PythonVersion | Should -BeExactly '3.14'
-    }
-}
-
-Describe 'Get-PythonExe' {
-    BeforeEach {
-        $savedPath = $env:Path
-        $bin = Join-Path $TestDrive 'bin'
-        New-Item -ItemType Directory -Force -Path $bin | Out-Null
-        $env:Path = "$bin;$env:SystemRoot\System32"
-        Mock Get-Command { $null } -ParameterFilter { $Name -eq 'py' }
-    }
-    AfterEach { $env:Path = $savedPath }
-
-    It 'rejects a python on PATH with another minor version' {
-        Set-Content -LiteralPath (Join-Path $bin 'python.cmd') -Encoding ASCII -Value '@echo 3.12'
-        Get-PythonExe | Should -BeNullOrEmpty
-    }
-
-    It 'accepts a python 3.14 on PATH' {
-        Set-Content -LiteralPath (Join-Path $bin 'python.cmd') -Encoding ASCII -Value '@echo 3.14'
-        Get-PythonExe | Should -BeExactly (Join-Path $bin 'python.cmd')
-    }
-}
-
-Describe 'Install-PythonIfNeeded' {
-    BeforeEach {
-        Mock Write-Host { }
-        Mock Invoke-Download { }
-        Mock Start-Process { [pscustomobject]@{ ExitCode = 0 } }
-    }
-
-    It 'uses an installed Python 3.14 without installing another (Python 3.14 already installed)' {
-        Mock Get-PythonExe { 'C:\Python314\python.exe' }
-        Install-PythonIfNeeded | Should -BeExactly 'C:\Python314\python.exe'
-        Should -Invoke Invoke-Download -Times 0 -Exactly
-        Should -Invoke Start-Process -Times 0 -Exactly
-    }
-
-    It 'installs 3.14.10 from python.org when only another version is present (Only another Python version present)' {
-        $script:lookups = 0
-        Mock Get-PythonExe { $script:lookups++; if ($script:lookups -eq 1) { $null } else { 'C:\Program Files\Python314\python.exe' } }
-        Install-PythonIfNeeded | Should -BeExactly 'C:\Program Files\Python314\python.exe'
-        Should -Invoke Invoke-Download -Times 1 -Exactly -ParameterFilter {
-            $Url -eq 'https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe' }
-        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
-            $FilePath -like '*python-3.14.10-amd64.exe' -and "$ArgumentList" -like '*InstallAllUsers=1*' }
-    }
-
-    It 'refuses an installer version of another minor before downloading anything' {
-        Mock Get-PythonExe { $null }
-        $PythonInstallerVersion = '3.13.5'
-        { Install-PythonIfNeeded } | Should -Throw '*3.13.5*3.14*'
-        Should -Invoke Invoke-Download -Times 0 -Exactly
-    }
-
-    It 'fails naming the exit code when the Python installer fails' {
-        Mock Get-PythonExe { $null }
-        Mock Start-Process { [pscustomobject]@{ ExitCode = 1603 } }
-        { Install-PythonIfNeeded } | Should -Throw '*1603*'
-    }
-
-    It 'fails explaining how to install Python when installing it is disabled (No Python 3.14 and Python installation disabled)' {
-        Mock Get-PythonExe { $null }
-        $SkipPythonInstall = $true
-        { Install-PythonIfNeeded } | Should -Throw '*3.14*python.org*'
-        Should -Invoke Invoke-Download -Times 0 -Exactly
-        Should -Invoke Start-Process -Times 0 -Exactly
-    }
-}
-
-Describe 'Install-DirectXIfNeeded' {
-    It 'does nothing with -SkipDirectXInstall even when DLLs are missing' {
-        Mock Write-Host { }
-        Mock Test-Path { $false } -ParameterFilter { "$Path" -like '*System32*' }
-        Mock Invoke-Download { }
-        $SkipDirectXInstall = $true
-        Install-DirectXIfNeeded
-        Should -Invoke Invoke-Download -Times 0 -Exactly
-        Should -Invoke Start-Process -Times 0 -Exactly
-    }
-}
-
-Describe 'Initialize-AppVenv' {
-    BeforeEach {
-        Mock Write-Host { }
-        # TestDrive is shared by the tests of a Describe: give each test its own folder.
-        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
-        $base = Join-Path $root 'Python314'
-        New-Item -ItemType Directory -Force -Path $base | Out-Null
-        Set-Content -LiteralPath (Join-Path $base 'python.exe') -Value 'fake'
-        $InstallRoot = Join-Path $root 'gamehub'
-        $app = Join-Path $InstallRoot 'app'
-        $venv = Join-Path $app '.venv'
-        foreach ($d in $app, (Join-Path $InstallRoot 'data'), (Join-Path $InstallRoot 'gameservers\game1')) {
-            New-Item -ItemType Directory -Force -Path $d | Out-Null
+Describe 'No system Python' {
+    It 'never looks for, runs or installs a Python of the machine (Server without Python, Python 3.14 already installed)' {
+        foreach ($file in 'setup\setup-server.ps1', 'setup\prerequisites.ps1') {
+            $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot $file) -Raw
+            $text | Should -Not -Match '(?m)^[^#]*&\s*py\b' -Because "$file must not use the py launcher"
+            $text | Should -Not -Match 'Get-Command\s+(py|python)\b' -Because "$file must not look for a Python on the PATH"
+            $text | Should -Not -Match 'python-[\d.$A-Za-z{}()]+-amd64\.exe' -Because "$file must not download the python.org installer"
+            $text | Should -Not -Match 'InstallAllUsers' -Because "$file must not install Python for the machine"
         }
-        Set-Content -LiteralPath (Join-Path $app 'config.yaml') -Value 'app: {secret_key: keep-me}'
-        Set-Content -LiteralPath (Join-Path $InstallRoot 'data\hub.db') -Value 'db'
-        Set-Content -LiteralPath (Join-Path $InstallRoot 'gameservers\game1\save.bin') -Value 'save'
-        $script:Base = $base
-        Mock Invoke-Python {
-            New-FakeVenv -Dir $Arguments[2] -Version '3.14.10' -BaseHome $script:Base
-            [pscustomobject]@{ ExitCode = 0; Lines = @() }
-        } -ParameterFilter { $Arguments[0] -eq '-m' -and $Arguments[1] -eq 'venv' }
-    }
-
-    It 'recreates a venv built with another Python version and leaves config, data and games alone (Virtual environment from another version)' {
-        # The 3.12 base still exists, so only the version can trigger the recreation.
-        $base312 = Join-Path $root 'Python312'
-        New-Item -ItemType Directory -Force -Path $base312 | Out-Null
-        Set-Content -LiteralPath (Join-Path $base312 'python.exe') -Value 'fake'
-        New-FakeVenv -Dir $venv -Version '3.12.8' -BaseHome $base312
-        Set-Content -LiteralPath (Join-Path $venv 'old-marker.txt') -Value 'old'
-        $before = Get-TreeHash $InstallRoot | Where-Object { $_ -notlike '\app\.venv\*' }
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Should -BeExactly (Join-Path $venv 'Scripts\python.exe')
-        Should -Invoke Invoke-Python -Times 1 -Exactly -ParameterFilter { $Exe -eq 'C:\Python314\python.exe' -and $Arguments[2] -eq $venv }
-        Join-Path $venv 'old-marker.txt' | Should -Not -Exist
-        (Get-Content -LiteralPath (Join-Path $venv 'pyvenv.cfg')) | Should -Contain 'version = 3.14.10'
-        $after = Get-TreeHash $InstallRoot | Where-Object { $_ -notlike '\app\.venv\*' }
-        $after | Should -Be $before
-    }
-
-    It 'reuses a venv built with Python 3.14 (Correct virtual environment)' {
-        New-FakeVenv -Dir $venv -Version '3.14.4' -BaseHome $base
-        Set-Content -LiteralPath (Join-Path $venv 'marker.txt') -Value 'kept'
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Should -BeExactly (Join-Path $venv 'Scripts\python.exe')
-        Should -Invoke Invoke-Python -Times 0 -Exactly
-        Join-Path $venv 'marker.txt' | Should -Exist
-    }
-
-    It 'recreates a venv whose python.exe is missing (Damaged virtual environment)' {
-        New-FakeVenv -Dir $venv -Version '3.14.10' -BaseHome $base -NoPython
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Out-Null
-        Should -Invoke Invoke-Python -Times 1 -Exactly
-        Join-Path $venv 'Scripts\python.exe' | Should -Exist
-    }
-
-    It 'recreates a venv whose pyvenv.cfg is missing' {
-        New-FakeVenv -Dir $venv -Version '3.14.10' -BaseHome $base
-        Remove-Item -LiteralPath (Join-Path $venv 'pyvenv.cfg')
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Out-Null
-        Should -Invoke Invoke-Python -Times 1 -Exactly
-    }
-
-    It 'recreates a venv whose base Python no longer exists' {
-        New-FakeVenv -Dir $venv -Version '3.14.4' -BaseHome (Join-Path $root 'removed-python')
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Out-Null
-        Should -Invoke Invoke-Python -Times 1 -Exactly
-    }
-
-    It 'creates the venv when there is none' {
-        Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app | Out-Null
-        Should -Invoke Invoke-Python -Times 1 -Exactly
-    }
-
-    It 'fails when Python cannot create the venv' {
-        # Same filter as the BeforeEach mock: Pester prefers filtered mocks, newest first.
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = @('Error: boom') } } -ParameterFilter { $Arguments[1] -eq 'venv' }
-        { Initialize-AppVenv -PythonExe 'C:\Python314\python.exe' -AppDir $app } | Should -Throw "*$venv*"
-    }
-}
-
-Describe 'Install-AppDependency' {
-    BeforeEach { Mock Write-Host { } }
-
-    It 'installs exactly the hashed lock, binaries only, without upgrading pip, setuptools or wheel' {
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 0; Lines = @('Successfully installed x') } }
-        Install-AppDependency -VenvPython 'C:\gamehub\app\.venv\Scripts\python.exe' -Requirements 'C:\gamehub\app\requirements.txt'
-        Should -Invoke Invoke-Python -Times 1 -Exactly -ParameterFilter {
-            $Exe -eq 'C:\gamehub\app\.venv\Scripts\python.exe' -and
-            ($Arguments -join ' ') -eq '-m pip install --require-hashes --only-binary=:all: --disable-pip-version-check --no-input -r C:\gamehub\app\requirements.txt'
-        }
-        Should -Invoke Invoke-Python -Times 0 -Exactly -ParameterFilter { $Arguments -contains '--upgrade' -or $Arguments -contains '-U' }
-    }
-
-    It 'names the package whose hash does not match (Hash mismatch)' {
-        $lines = Get-Content -LiteralPath (Join-Path $script:Fixtures 'pip-hash-mismatch.txt')
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = $lines } }
-        { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*idna==3.20*hash*'
-    }
-
-    It 'names the package listed without a hash (Dependency file without hashes)' {
-        $lines = Get-Content -LiteralPath (Join-Path $script:Fixtures 'pip-hashes-missing.txt')
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = $lines } }
-        { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*hash de idna==3.20*'
-    }
-
-    It 'names the package that has no prebuilt package (Package that would need compiling)' {
-        $lines = Get-Content -LiteralPath (Join-Path $script:Fixtures 'pip-no-matching-distribution.txt')
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 1; Lines = $lines } }
-        { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*pycparser==2.10*'
-    }
-
-    It 'reports the pip exit code for any other failure' {
-        Mock Invoke-Python { [pscustomobject]@{ ExitCode = 2; Lines = @('ERROR: something else') } }
-        { Install-AppDependency -VenvPython 'py.exe' -Requirements 'r.txt' } | Should -Throw '*2*'
     }
 }
 
@@ -250,51 +54,181 @@ Describe 'Invoke-ServerSetup (main program)' {
         $InstallRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         $AppDir = Join-Path $InstallRoot 'app'
         $ServiceName = 'gamehub_pester'
-        $SkipServiceStart = $true
-        Mock Write-Host { }
+        $SkipServiceStart = $false
+        $Offline = $false
+        $script:calls = New-Object System.Collections.Generic.List[string]
+        $script:summary = New-Object System.Collections.Generic.List[string]
+        Mock Write-Host { $script:summary.Add("$Object") }
         Mock Assert-Admin { }
-        Mock Install-PythonIfNeeded { 'C:\Python314\python.exe' }
-        Mock Install-VcRuntimeIfNeeded { }
+        Mock Assert-DedicatedInstallRoot { $script:calls.Add('guard') }
+        Mock Set-InstallRootAccess { $script:calls.Add('access') }
+        Mock Get-RuntimeState { [pscustomobject]@{ Ok = $false; Reason = 'there is none yet' } }
+        Mock Test-VcRuntimeNeeded { $true }
+        Mock Test-DirectXNeeded { $true }
+        Mock Import-InstalledWinSW { }
+        Mock Get-Prerequisite { $script:calls.Add("get:$($Entry.id)"); "C:\cache\$($Entry.id)\$($Entry.file)" }
+        Mock New-ToolPython { 'C:\tool\python.exe' }
+        Mock Remove-ToolPython { }
+        Mock Get-Wheelhouse { $script:calls.Add('wheels') }
+        Mock New-PythonRuntime { $script:calls.Add('build'); Join-Path $InstallRoot 'python.new' }
+        Mock Install-VcRuntime { $script:calls.Add('vc'); [pscustomobject]@{ RestartNeeded = $false; Failed = $false } }
         Mock Install-ServerCoreAppCompatibilityIfNeeded { $false }
         Mock Install-MediaFoundationIfNeeded { $false }
-        Mock Install-DirectXIfNeeded { }
-        Mock Copy-Application { }
-        Mock Initialize-AppVenv { 'C:\gamehub\app\.venv\Scripts\python.exe' }
-        Mock Install-AppDependency { }
-        Mock Initialize-AppConfig { 9090 }
-        Mock Add-PanelFirewallRule { }
-        Mock Install-WinSW { 'C:\gamehub\tools\WinSW.exe' }
-        Mock Install-Service { }
+        Mock Install-DirectX { $script:calls.Add('dx') }
         Mock Get-Service { [pscustomobject]@{ Name = 'gamehub_pester'; Status = 'Running' } }
-        Mock Stop-Service { }
-        Mock Start-Service { }
-        Mock Test-Panel { 'OK' }
+        Mock Stop-Service { $script:calls.Add('stop') }
+        Mock Start-Service { $script:calls.Add('start') }
+        Mock Copy-Application { $script:calls.Add('copy') }
+        Mock Switch-PythonRuntime { $script:calls.Add('swap') }
+        Mock Restore-PythonRuntime { $script:calls.Add('restore') }
+        Mock Initialize-AppConfig { $script:calls.Add('config'); 9090 }
+        Mock Add-PanelFirewallRule { }
+        Mock Install-Service { $script:calls.Add('service') }
+        Mock Test-Panel { 'OK HTTP 200' }
+        Mock Complete-PythonRuntime { $script:calls.Add('complete') }
+        Mock Remove-StaleCache { $script:calls.Add('prune') }
+        Mock Write-GamePrerequisiteReport { $script:calls.Add('report'); @('[missing] DirectSound (dsound.dll): Needed by: Windrose.') }
         Push-Location $TestDrive
     }
     AfterEach { Pop-Location }
 
-    It 'builds the venv with the chosen Python and installs the lock of the installed app' {
+    It 'obtains everything and builds the runtime before it stops the service, then switches and finishes' {
         Invoke-ServerSetup
-        Should -Invoke Initialize-AppVenv -Times 1 -Exactly -ParameterFilter { $PythonExe -eq 'C:\Python314\python.exe' -and $AppDir -eq $AppDir }
-        Should -Invoke Install-AppDependency -Times 1 -Exactly -ParameterFilter {
-            $VenvPython -eq 'C:\gamehub\app\.venv\Scripts\python.exe' -and $Requirements -eq (Join-Path $AppDir 'requirements.txt') }
+        $order = @($script:calls)
+        foreach ($early in 'access', 'get:winsw', 'get:python', 'get:pip', 'get:vc_redist', 'get:directx', 'wheels', 'build', 'vc', 'dx') {
+            [array]::IndexOf($order, $early) | Should -BeLessThan ([array]::IndexOf($order, 'stop')) -Because "$early happens while the panel still runs"
+        }
+        [array]::IndexOf($order, 'guard') | Should -Be 0
+        ($order | Where-Object { $_ -in 'stop', 'copy', 'swap', 'config', 'service', 'start', 'complete', 'prune', 'report' }) |
+            Should -Be @('stop', 'copy', 'swap', 'config', 'service', 'start', 'complete', 'prune', 'report')
+        Should -Invoke Initialize-AppConfig -Times 1 -Exactly -ParameterFilter { $Python -eq (Join-Path $InstallRoot 'python\python.exe') }
+        Should -Invoke Install-Service -Times 1 -Exactly -ParameterFilter { $WinSWExe -eq 'C:\cache\winsw\WinSW-x64.exe' }
     }
 
-    It 'starts the service again when installing the dependencies fails (Failure after stopping the service)' {
-        Mock Install-AppDependency { throw 'idna==3.20 does not match its hash' }
-        { Invoke-ServerSetup } | Should -Throw '*idna==3.20*'
-        Should -Invoke Stop-Service -Times 1 -Exactly
-        Should -Invoke Start-Service -Times 1 -Exactly
-        Should -Invoke Initialize-AppConfig -Times 0 -Exactly
-        Should -Invoke Install-Service -Times 0 -Exactly
+    It 'reuses a runtime that matches and then needs neither Python, pip nor the wheels' {
+        Mock Get-RuntimeState { [pscustomobject]@{ Ok = $true; Reason = '' } }
+        Mock Test-VcRuntimeNeeded { $false }
+        Mock Test-DirectXNeeded { $false }
+        Invoke-ServerSetup
+        @($script:calls | Where-Object { $_ -like 'get:*' }) | Should -Be @('get:winsw')
+        Should -Invoke Get-Wheelhouse -Times 0 -Exactly
+        Should -Invoke New-PythonRuntime -Times 0 -Exactly
+        Should -Invoke Install-VcRuntime -Times 0 -Exactly
+        Should -Invoke Install-DirectX -Times 0 -Exactly
     }
 
-    It 'does not touch the installed application when Python 3.14 is missing (No Python 3.14 and Python installation disabled)' {
-        Mock Install-PythonIfNeeded { throw 'Falta Python 3.14' }
-        { Invoke-ServerSetup } | Should -Throw '*Python 3.14*'
+    It 'lists every file it could not obtain and changes nothing (Download fails during an update)' {
+        Mock Get-Prerequisite { throw "Could not download $($Entry.name) from $($Entry.url): no route" } -ParameterFilter { $Entry.id -in 'vc_redist', 'directx' }
+        { Invoke-ServerSetup } | Should -Throw '*Visual C++*DirectX*internet access*deploy*'
+        Should -Invoke Stop-Service -Times 0 -Exactly
         Should -Invoke Copy-Application -Times 0 -Exactly
-        Should -Invoke Initialize-AppVenv -Times 0 -Exactly
-        Should -Invoke Install-AppDependency -Times 0 -Exactly
+        Should -Invoke New-PythonRuntime -Times 0 -Exactly
+        Should -Invoke Remove-StaleCache -Times 0 -Exactly -Because 'nothing is removed from the cache after a failure (Installation fails)'
+    }
+
+    It 'leaves the service alone when building the runtime fails (Building the new runtime fails)' {
+        Mock New-PythonRuntime { throw 'Dependencies not installed: idna==3.20 does not match its hash' }
+        { Invoke-ServerSetup } | Should -Throw '*idna==3.20*'
+        Should -Invoke Stop-Service -Times 0 -Exactly
+        Should -Invoke Copy-Application -Times 0 -Exactly
+    }
+
+    It 'never downloads offline and says how to bring what is missing (Offline with files missing)' {
+        $Offline = $true
+        Mock Get-Prerequisite { throw "$($Entry.name) $($Entry.version) ($($Entry.file)) is in neither the cache nor the package." } -ParameterFilter { $Entry.id -eq 'vc_redist' }
+        Mock Get-Wheelhouse { throw 'Python packages in neither the cache nor the package: idna==3.20, pyyaml==6.0.3.' }
+        { Invoke-ServerSetup } | Should -Throw '*VC_redist.x64.exe*idna==3.20, pyyaml==6.0.3*deploy*'
+        Should -Invoke Get-Prerequisite -ParameterFilter { -not $Offline } -Times 0 -Exactly
+        Should -Invoke Get-Wheelhouse -ParameterFilter { -not $Offline } -Times 0 -Exactly
+        Should -Invoke Stop-Service -Times 0 -Exactly
+    }
+
+    It 'completes offline when everything is available (Offline with everything available)' {
+        $Offline = $true
+        Invoke-ServerSetup
+        Should -Invoke Get-Prerequisite -ParameterFilter { $Offline } -Times 5 -Exactly
+        Should -Invoke Install-Service -Times 1 -Exactly
+    }
+
+    It 'puts the previous runtime back and starts the service again when the switch fails (Failure after stopping the service)' {
+        Mock Install-Service { throw 'WinSW could not install the gamehub_pester service (exit code 1060).' }
+        { Invoke-ServerSetup } | Should -Throw '*1060*'
+        $order = @($script:calls)
+        [array]::IndexOf($order, 'restore') | Should -BeGreaterThan ([array]::IndexOf($order, 'swap'))
+        [array]::IndexOf($order, 'start') | Should -BeGreaterThan ([array]::IndexOf($order, 'restore'))
+        Should -Invoke Complete-PythonRuntime -Times 0 -Exactly
+        Should -Invoke Remove-StaleCache -Times 0 -Exactly
+    }
+
+    It 'removes the old virtual environment and the old WinSW copy only after success (Old virtual environment removed)' {
+        New-Item -ItemType Directory -Force -Path (Join-Path $AppDir '.venv\Scripts'), (Join-Path $InstallRoot 'tools') | Out-Null
+        Set-Content -LiteralPath (Join-Path $AppDir '.venv\pyvenv.cfg') -Value 'home = C:\Program Files\Python314'
+        Set-Content -LiteralPath (Join-Path $InstallRoot 'tools\WinSW.exe') -Value 'old copy'
+        Invoke-ServerSetup
+        Join-Path $AppDir '.venv' | Should -Not -Exist
+        Join-Path $InstallRoot 'tools\WinSW.exe' | Should -Not -Exist
+        ($script:summary -join "`n") | Should -BeLike '*C:\Program Files\Python314*no longer*not removed*'
+    }
+
+    It 'keeps the old virtual environment when the update fails (Old virtual environment kept on failure)' {
+        New-Item -ItemType Directory -Force -Path (Join-Path $AppDir '.venv\Scripts') | Out-Null
+        Mock Install-Service { throw 'boom' }
+        { Invoke-ServerSetup } | Should -Throw
+        Join-Path $AppDir '.venv' | Should -Exist
+    }
+
+    It 'prints the game prerequisite report and the restart notice in the summary' {
+        Mock Install-VcRuntime { [pscustomobject]@{ RestartNeeded = $true; Failed = $false } }
+        Invoke-ServerSetup
+        $text = $script:summary -join "`n"
+        $text | Should -BeLike '*DirectSound (dsound.dll)*Windrose*'
+        $text | Should -BeLike '*Restart Windows*'
+    }
+
+    It 'skips Visual C++ and DirectX when told to' {
+        $SkipVcRuntimeInstall = $true
+        $SkipDirectXInstall = $true
+        Invoke-ServerSetup
+        Should -Invoke Test-VcRuntimeNeeded -Times 0 -Exactly
+        Should -Invoke Install-VcRuntime -Times 0 -Exactly
+        Should -Invoke Install-DirectX -Times 0 -Exactly
+    }
+}
+
+Describe 'Install-Service' {
+    BeforeEach {
+        Mock Write-Host { }
+        $InstallRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        $AppDir = Join-Path $InstallRoot 'app'
+        $ServiceName = 'gamehub_pester'
+        $winsw = Join-Path $InstallRoot 'cache\winsw\2.12.0\WinSW-x64.exe'
+        New-Item -ItemType Directory -Force -Path (Split-Path $winsw) | Out-Null
+        Set-Content -LiteralPath $winsw -Value 'verified winsw'
+        Mock Get-Service { $null }
+        Mock Invoke-ServiceWrapper { 0 }
+    }
+
+    It 'runs the panel with the private runtime, unbuffered, from the application folder' {
+        Install-Service -WinSWExe $winsw -Port 8080 | Should -BeExactly (Join-Path $InstallRoot 'tools\gamehub_pester.exe')
+        [xml]$xml = Get-Content -LiteralPath (Join-Path $InstallRoot 'tools\gamehub_pester.xml') -Raw
+        $xml.service.executable | Should -BeExactly (Join-Path $InstallRoot 'python\python.exe')
+        $xml.service.arguments | Should -BeExactly '-u run.py' -Because 'the embeddable Python ignores PYTHONUNBUFFERED'
+        $xml.service.workingdirectory | Should -BeExactly $AppDir
+        Get-Content -LiteralPath (Join-Path $InstallRoot 'tools\gamehub_pester.exe') | Should -BeExactly 'verified winsw'
+        Should -Invoke Invoke-ServiceWrapper -Times 1 -Exactly -ParameterFilter { $Verb -eq 'install' }
+    }
+
+    It 'escapes paths so the service definition stays valid XML' {
+        $InstallRoot = Join-Path $TestDrive 'Games & Co'
+        $AppDir = Join-Path $InstallRoot 'app'
+        Install-Service -WinSWExe $winsw -Port 8080 | Out-Null
+        [xml]$xml = Get-Content -LiteralPath (Join-Path $InstallRoot 'tools\gamehub_pester.xml') -Raw
+        $xml.service.workingdirectory | Should -BeExactly $AppDir
+    }
+
+    It 'names the exit code when WinSW cannot install the service' {
+        Mock Invoke-ServiceWrapper { 1060 }
+        { Install-Service -WinSWExe $winsw -Port 8080 } | Should -Throw '*1060*'
     }
 }
 

@@ -1,18 +1,22 @@
-"""Integration: the installer's verified dependency installation with real pip (spec panel-installer,
-scenarios "Intact locked set" and "Hash mismatch"; task 5.7).
+"""Integration: the installer builds the private Python runtime with real pip (spec panel-installer
+"Verified dependency installation", scenarios "Intact locked set", "Dependency file without hashes",
+"Hash mismatch"; "The runtime matches the pinned Python and lock", scenario "Building the new runtime
+fails"; design D3, D4 of change prerequisites-cache).
 
-The installer function itself (Install-AppDependency in setup/setup-server.ps1, dot-sourced in
-Windows PowerShell 5.1) runs against a throwaway venv. These tests need PyPI: they download the
-locked wheels once into a temporary pip cache shared by both tests, and ignore the user's pip
-configuration, so they never read or write the real pip cache or settings.
+The installer's own functions (setup/prerequisites.ps1 and New-PythonRuntime in
+setup/setup-server.ps1, dot-sourced in Windows PowerShell 5.1) run against a temporary installation
+folder. These tests need the network once: the module fixture downloads the pinned embeddable Python
+and pip (checked against prerequisites.json) and fills a wheelhouse from PyPI (checked against the
+lock's hashes); every build then installs from that wheelhouse with --no-index. The user's pip
+configuration is ignored and no real cache or path is touched.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -21,41 +25,55 @@ pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SETUP_SCRIPT = REPO_ROOT / "setup" / "setup-server.ps1"
+MANIFEST = REPO_ROOT / "prerequisites.json"
 LOCK = REPO_ROOT / "requirements.txt"
 PIN = re.compile(r"^([A-Za-z0-9._-]+)==([^\s;\\]+)")
 
 
+def _powershell(command: str, env: dict[str, str], timeout: int = 900) -> subprocess.CompletedProcess[str]:
+    script = f"$ErrorActionPreference = 'Stop'; . '{SETUP_SCRIPT}'; {command}"
+    return subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+        capture_output=True, text=True, timeout=timeout, env=env,
+    )
+
+
 @pytest.fixture(scope="module")
-def pip_env(tmp_path_factory) -> dict[str, str]:
+def prepared(tmp_path_factory) -> dict:
+    """The pinned Python and pip, verified, and a wheelhouse of the lock, in a temporary cache."""
     env = dict(os.environ)
     env["PIP_CACHE_DIR"] = str(tmp_path_factory.mktemp("pip-cache"))
     env["PIP_CONFIG_FILE"] = os.devnull
     env.pop("GAMEHUB_CONFIG", None)
-    return env
+    cache = tmp_path_factory.mktemp("prereq-cache")
+    tool = tmp_path_factory.mktemp("tool") / "python"
+    result = _powershell(
+        f"$m = Read-PrerequisiteManifest -Path '{MANIFEST}'; "
+        f"$py = Get-Prerequisite -Entry (Get-ManifestEntry -Manifest $m -Id 'python') -CacheRoot '{cache}'; "
+        f"$pip = Get-Prerequisite -Entry (Get-ManifestEntry -Manifest $m -Id 'pip') -CacheRoot '{cache}'; "
+        f"$tool = New-ToolPython -Zip $py -Folder '{tool}'; "
+        f"Get-Wheelhouse -Python $tool -PipWheel $pip -Requirements '{LOCK}' -WheelDir '{cache / 'wheels'}' | Out-Null; "
+        "Write-Output ('ZIP=' + $py); Write-Output ('PIP=' + $pip)", env)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-3000:]
+    values = dict(line.split("=", 1) for line in result.stdout.splitlines() if line[:4] in ("ZIP=", "PIP="))
+    return {"env": env, "zip": values["ZIP"], "pip": values["PIP"], "wheels": str(cache / "wheels")}
 
 
-def _new_venv(path: Path) -> Path:
-    subprocess.run([sys.executable, "-m", "venv", str(path)], check=True, timeout=300)
-    return path / "Scripts" / "python.exe"
+def _build(root: Path, requirements: Path, prepared: dict) -> subprocess.CompletedProcess[str]:
+    app = root / "app"
+    app.mkdir(parents=True, exist_ok=True)
+    return _powershell(
+        f"$m = Read-PrerequisiteManifest -Path '{MANIFEST}'; "
+        f"New-PythonRuntime -InstallRoot '{root}' -PythonZip '{prepared['zip']}' -PipWheel '{prepared['pip']}' "
+        f"-WheelDir '{prepared['wheels']}' -Requirements '{requirements}' -AppDir '{app}' "
+        "-PythonEntry (Get-ManifestEntry -Manifest $m -Id 'python')", prepared["env"])
 
 
-def _install(venv_python: Path, requirements: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    command = (
-        f". '{SETUP_SCRIPT}'; "
-        f"Install-AppDependency -VenvPython '{venv_python}' -Requirements '{requirements}'"
-    )
-    return subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-        capture_output=True, text=True, timeout=900, env=env,
-    )
-
-
-def _installed(venv_python: Path) -> dict[str, str]:
-    out = subprocess.run([str(venv_python), "-m", "pip", "list", "--format=freeze", "--disable-pip-version-check"],
+def _installed(runtime: Path, pip_wheel: str) -> dict[str, str]:
+    out = subprocess.run([str(runtime / "python.exe"), str(Path(pip_wheel) / "pip"), "list", "--path",
+                          str(runtime / "Lib" / "site-packages"), "--format=json", "--disable-pip-version-check"],
                          capture_output=True, text=True, check=True, timeout=120).stdout
-    pins = dict(line.split("==", 1) for line in out.splitlines() if "==" in line)
-    pins.pop("pip", None)  # bundled with Python, not part of the lock
-    return {name.lower().replace("_", "-"): version for name, version in pins.items()}
+    return {item["name"].lower().replace("_", "-"): item["version"] for item in json.loads(out)}
 
 
 def _locked() -> dict[str, str]:
@@ -67,29 +85,31 @@ def _locked() -> dict[str, str]:
     return pins
 
 
-def test_the_installer_installs_exactly_the_locked_set(tmp_path, pip_env):
+def test_the_runtime_holds_exactly_the_locked_set(tmp_path, prepared):
     # Scenario: Intact locked set
-    venv_python = _new_venv(tmp_path / "venv")
-    result = _install(venv_python, LOCK, pip_env)
+    result = _build(tmp_path, LOCK, prepared)
     assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-3000:]
-    assert "Dependencias instaladas y verificadas" in result.stdout
-    assert _installed(venv_python) == _locked()
+    runtime = tmp_path / "python.new"
+    assert _installed(runtime, prepared["pip"]) == _locked()
+    record = json.loads((runtime / "runtime.json").read_text(encoding="ascii"))
+    assert record["python_version"] == "3.14.10"
+    check = subprocess.run([str(runtime / "python.exe"), "-c", "import sys, fastapi, yaml; print(sys.flags.isolated)"],
+                           capture_output=True, text=True, timeout=60)
+    assert check.returncode == 0 and check.stdout.strip() == "1", check.stderr
 
 
-def test_a_dependency_file_without_hashes_is_refused(tmp_path, pip_env):
-    # Scenario: Dependency file without hashes. pip turns hash checking on by itself only when some
-    # line has a hash; --require-hashes is what stops a fully unhashed file from installing anything.
+def test_a_dependency_file_without_hashes_is_refused(tmp_path, prepared):
+    # Scenario: Dependency file without hashes. --require-hashes is what stops a fully unhashed file.
     unhashed = tmp_path / "requirements.txt"
     unhashed.write_text("idna==3.20\n", encoding="utf-8")
-    venv_python = _new_venv(tmp_path / "venv")
-    result = _install(venv_python, unhashed, pip_env)
+    result = _build(tmp_path / "root", unhashed, prepared)
     assert result.returncode != 0
-    assert "idna==3.20" in result.stderr
-    assert _installed(venv_python) == {}
+    assert "no hash for idna==3.20" in result.stderr
+    assert not (tmp_path / "root" / "python.new").exists(), "a failed build leaves nothing behind"
 
 
-def test_a_hash_mismatch_stops_the_installer_naming_the_package(tmp_path, pip_env):
-    # Scenario: Hash mismatch. Every hash of idna is altered, as if the download had been tampered with.
+def test_a_hash_mismatch_stops_the_build_naming_the_package(tmp_path, prepared):
+    # Scenario: Hash mismatch. Every hash of idna is altered, as if the wheel had been tampered with.
     lines, in_idna = [], False
     for line in LOCK.read_text(encoding="utf-8").splitlines():
         if line.startswith("idna=="):
@@ -103,9 +123,11 @@ def test_a_hash_mismatch_stops_the_installer_naming_the_package(tmp_path, pip_en
     tampered.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert tampered.read_text(encoding="utf-8") != LOCK.read_text(encoding="utf-8")
 
-    venv_python = _new_venv(tmp_path / "venv")
-    result = _install(venv_python, tampered, pip_env)
+    root = tmp_path / "root"
+    (root / "python").mkdir(parents=True)
+    (root / "python" / "marker.txt").write_text("current runtime", encoding="ascii")
+    result = _build(root, tampered, prepared)
     assert result.returncode != 0
-    assert "idna==3.20" in result.stderr and "hash" in result.stderr
-    assert "Dependencias instaladas y verificadas" not in result.stdout
-    assert _installed(venv_python) == {}, "pip must not install anything when a hash does not match"
+    assert "idna==3.20 does not match its hash" in result.stderr
+    assert not (root / "python.new").exists()
+    assert (root / "python" / "marker.txt").read_text(encoding="ascii") == "current runtime"

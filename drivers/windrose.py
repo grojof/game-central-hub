@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 class WindroseDriver(UE5DriverMixin, GameDriver):
     driver_name = "windrose"
     display_name = "Windrose"
+    prerequisites = ("vc_runtime", "directx", "app_compat", "media_foundation", "dsound")
     description = "Naval survival game - Unreal Engine 5, Windows only. No native RCON."
     steam_app_id = 4129620
     server_executable = "R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe"  # the real server, not the wrapper

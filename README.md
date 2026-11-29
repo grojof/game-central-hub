@@ -37,8 +37,10 @@ flowchart LR
 
 Installing and updating are the same steps: the deploy tool detects an existing installation and
 updates it, keeping `config.yaml`, users, game servers and saves, and saves a copy of the previous
-version (menu **9** rolls back). It downloads Python 3.14 and the panel's packages (checked by hash)
-from their official sources, so the server needs internet access.
+version (menu **9** rolls back). The panel runs with its own Python 3.14, so the server needs none.
+Every third-party file is pinned in `prerequisites.json` and checked by hash. The server downloads
+it from its official source, or the deploy tool brings it from your PC when the server has no
+internet ([deploy.md](docs/deploy.md#prerequisites)).
 
 **On the server itself** (Server Core too). Log on as Administrator, type `powershell` and run:
 

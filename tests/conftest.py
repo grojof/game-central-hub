@@ -143,7 +143,7 @@ def guard_real_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(database, "_db_path", database._db_path)  # restored after the test
 
 
-RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py",
+RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py", "prerequisites.json",
                  "core", "routers", "drivers", "templates", "static", "migrations", "locales")
 
 

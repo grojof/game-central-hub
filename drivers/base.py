@@ -55,6 +55,9 @@ class GameDriver(ABC):
     # None for drivers without a Steam app (generic).
     server_executable: Optional[str] = None
     requires: list[str] = []  # e.g. ["steamcmd"] — checked before install/add
+    # What the game needs from Windows: ids of "game_prerequisites" in prerequisites.json. The
+    # System page and the installer summary list the games that need a missing one.
+    prerequisites: tuple[str, ...] = ()
 
     @abstractmethod
     def get_start_command(self, install_path: str, config: dict) -> list[str]:

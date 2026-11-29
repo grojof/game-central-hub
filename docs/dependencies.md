@@ -46,17 +46,29 @@ lock file with a hash for each package.
 
 ## How the server installs them
 
-`setup-server.ps1` runs, inside the application's virtual environment:
+The server has no system Python. `setup-server.ps1` builds the panel's own runtime in
+`C:\gamehub\python` from the embeddable Python pinned in `prerequisites.json`, and runs pip from its
+pinned wheel. First it fills the wheelhouse (`C:\gamehub\cache\wheels`): from the cache and the
+package without any network request when every wheel is there, otherwise from PyPI. Then it
+installs from the wheelhouse alone:
 
 ```powershell
-python -m pip install --require-hashes --only-binary=:all: --disable-pip-version-check --no-input -r requirements.txt
+python.exe pip-<version>-py3-none-any.whl\pip install --no-index --find-links C:\gamehub\cache\wheels `
+    --require-hashes --only-binary=:all: --disable-pip-version-check --no-input `
+    --target C:\gamehub\python.new\Lib\site-packages -r requirements.txt
 ```
+
+The new runtime must then hold exactly the locked `name==version` set and import the direct
+dependencies; only then is it swapped in.
 
 - `--require-hashes`: every package must have a hash in the lock and the download must match it.
   pip turns hash checking on by itself only when *some* line has a hash; the flag also refuses a
   file without any.
 - `--only-binary=:all:`: prebuilt wheels only, nothing is compiled on the server.
-- `pip`, `setuptools` and `wheel` are not upgraded: the `pip` bundled with Python 3.14.10 is used.
+- pip is the version bundled with CPython 3.14.10, pinned in `prerequisites.json`; `setuptools` and
+  `wheel` are not installed.
+- The deploy tool fills the same wheelhouse on the PC (`pip download` with
+  `--platform win_amd64 --python-version 3.14`) when the server has no internet.
 
 If something does not match, the installer stops, names the package and leaves the previous
 service running ([setup-production.md](setup-production.md)).
@@ -84,3 +96,20 @@ for the browser tests; it downloads no browser and is never installed on the ser
 New dependencies are pinned to the newest release that has been public for at least 14 days.
 
 `winloop` is optional and not in the lock: `run.py` uses it automatically if it is installed.
+
+## Prerequisites outside Python
+
+`prerequisites.json` pins every other third-party file the installer uses (embeddable Python, pip,
+Visual C++, DirectX, WinSW): version, official HTTPS address and SHA256. The repository never
+contains them. To bump one:
+
+1. Pick the newest release that has been public for at least 14 days, at an address that never
+   changes content (versioned, or carrying the hash in the path, like Microsoft's Visual C++ CDN).
+2. Download it twice, compute its SHA256 (`Get-FileHash -Algorithm SHA256`) and compare it with what
+   the publisher shows (python.org release page, GitHub's digest, the winget manifest).
+3. Update the entry; for Visual C++ also `vc_runtime_min` in `game_prerequisites`.
+4. `tests/unit/test_prerequisites_manifest.py` checks the shape; the `installer-e2e` workflow
+   downloads every entry and checks its hash.
+
+A new Python patch version means a new embeddable ZIP and the pip bundled with it; servers rebuild
+their runtime on the next update.

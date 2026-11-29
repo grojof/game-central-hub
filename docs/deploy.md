@@ -1,7 +1,7 @@
 ---
 type: how-to
 title: "Install, update and set up games with deploy.bat"
-description: "Step-by-step guide to the deploy tool: install or update Game Central Hub on a Windows Server (Server Core too) locally or over the network, secure the panel, install a game and restore a save."
+description: "Step-by-step guide to the deploy tool: install or update Game Central Hub on a Windows Server (Server Core too) locally or over the network, bring the prerequisites to a server without internet, secure the panel, install a game and restore a save."
 tags: [deploy, windows-server, server-core, winrm, powershell, production]
 audience: operator
 related: [setup-production.md, backups.md, games.md, configuration.md]
@@ -17,8 +17,8 @@ When it opens, it asks where to work:
 
 | Mode | Where you run `deploy.bat` | When to use it |
 |------|-----------------------------|---------------|
-| **1. En ESTE equipo** (on THIS machine) | On the server itself (Server Core console) | First installation while sitting at the server |
-| **2. Servidor remoto por red** (remote server over the network) | On any PC running Windows 10/11 | Install or update without touching the server (asks for IP, user and password) |
+| **1. On THIS computer** | On the server itself (Server Core console) | First installation while sitting at the server |
+| **2. On a remote server over the network** | On any PC running Windows 10/11 | Install or update without touching the server (asks for IP, user and password) |
 
 ```mermaid
 flowchart LR
@@ -56,20 +56,22 @@ ZIP, so you don't need `Unblock-File` or to change the execution policy.
    .\deploy.bat
    ```
 
-2. Choose **1. En ESTE equipo** and then **1. Instalar / Actualizar** (install/update). It takes about 10-20 minutes
-   (Python, Visual C++, DirectX, Server Core features, dependencies).
+2. Choose **1. On THIS computer** and then **1. Install / update the panel**. It takes about 10-20
+   minutes (the panel's own Python, Visual C++, DirectX, Server Core features, dependencies).
+   **Include the prerequisites** (yes by default on a first installation) puts them in the
+   package, so the server needs no internet for them: see [Prerequisites](#prerequisites).
 3. When the installation finishes, the tool asks a series of questions (Enter = yes):
-   - **Asegurar el panel** (secure the panel): new `admin` password and a random `secret_key`.
-   - **Permitir actualizar este servidor desde otro PC** (allow updating this server from another PC): enables WinRM for your local network only
+   - **Secure the panel now**: new `admin` password and a random `secret_key`.
+   - **Allow updating this server from another PC**: enables WinRM for your local network only
      (or also for a specific IP). That way, next time you use option B from another PC.
-   - **Instalar un juego** (install a game): see [Install a game](#install-a-game).
+   - **Install a game now**: see [Install a game](#install-a-game).
 4. If the installer asks you to restart Windows (Server Core features), run
    `Restart-Computer`, open `deploy.bat` again and repeat option 1.
 
 ## Option B — Install or update from another PC over the network
 
 1. **Once, on the server**: enable remote management. Any of these works:
-   - Option A, step 3, answering *sí* (yes) to "Permitir actualizar este servidor desde otro PC".
+   - Option A, step 3, answering *yes* to "Allow updating this server from another PC".
    - `sconfig` → **4) Remote management** → **Enable**.
    - `Enable-PSRemoting -Force` in PowerShell.
 
@@ -81,10 +83,34 @@ ZIP, so you don't need `Unblock-File` or to change the execution policy.
    powershell -ExecutionPolicy Bypass -File .\setup\deploy.ps1
    ```
 
-3. Choose **2. Servidor remoto por red**, type the IP, the user (`Administrator`) and its
-   password. The first time, it asks whether to add the IP to *TrustedHosts*: answer **s** (sí, yes).
-4. **1. Instalar / Actualizar**: if nothing is installed, it installs (and asks the same
+3. Choose **2. On a remote server over the network**, type the IP, the user (`Administrator`) and
+   its password. The first time, it asks whether to add the IP to *TrustedHosts*: answer **y**.
+4. **1. Install / update the panel**: if nothing is installed, it installs (and asks the same
    questions as option A); if it is already installed, it updates.
+
+## Prerequisites
+
+Every third-party file the server needs is pinned in `prerequisites.json` with its version,
+official address and SHA256:
+
+- the embeddable Python 3.14.10 and pip;
+- Visual C++ 2015-2022 x64;
+- DirectX June 2010;
+- WinSW;
+- the Python packages of `requirements.txt` (the wheelhouse), checked against the hashes in the lock.
+
+When you answer **yes** to *Include the prerequisites*:
+
+1. The PC downloads them into the project's `cache\`, verifying each one. The project does not
+   need a Python for this: it uses the downloaded embeddable Python.
+   Files already there and still matching are not downloaded again.
+2. It asks the server which of them its own cache (`C:\gamehub\cache`) already holds, verified,
+   and puts only the others in the package (`prerequisites\`).
+3. The server verifies them again, keeps them in its cache and installs offline from there.
+
+A download that fails on the PC stops the deploy with the file's name: no partial package is sent.
+Answer **no** when the server has internet: it then downloads what its cache lacks by itself.
+Files left in the old `setup\redist\` folder are no longer used or sent.
 
 From outside the server's network you need port 5985 forwarded on its router and restricted to
 your IP (when you enable WinRM with option **R** you can specify that IP), or a VPN. Don't open 5985 to
@@ -98,14 +124,14 @@ Menu option **3** (or the question at the end of the first installation):
 2. Choose the game (Enshrouded by default), the name it will have in the panel and the folder
    (Enter = `C:\gamehub\gameservers\<name>`).
 3. Downloads the server with SteamCMD; the output is shown on screen. The first time it is several GB.
-4. It asks whether you want to **restaurar una copia de partida** (restore a save backup): give the folder or ZIP **on the machine
-   where you run deploy.bat** and, if needed, extra files for the root. Enshrouded example:
+4. It asks whether you want to **restore an old save copy**: give the folder or ZIP **on the
+   machine where you run deploy.bat** and, if needed, extra files for the root. Enshrouded example:
    - Folder: `C:\Users\yo\Desktop\Enshrouded\MyWorld\savegame_backup`
    - Extra: `C:\Users\yo\Desktop\Enshrouded\MyWorld\enshrouded_server.json`
    - Or directly an already prepared ZIP, such as `MyWorld_restore_23012026.zip`.
 5. Shows the ports you need to forward on the router (e.g. `UDP 17000 -> 192.168.1.50`).
    The driver opens the Windows firewall when the game starts.
-6. It asks whether to **arrancar el servidor de juego** (start the game server); it asks for the panel password.
+6. It asks whether to **start the game server now**; it asks for the panel password.
 
 A restore first moves the current save aside (`savegame.pre-restore-<date>`), fixes the bind
 IP if it came from another host and leaves the backup in the panel's *Backups* tab. Details in
@@ -114,16 +140,16 @@ IP if it came from another host and leaves the backup in the panel's *Backups* t
 ## Update (every other time)
 
 1. Copy the new version of the project (new ZIP, `git pull`…).
-2. `deploy.bat` → local or network mode → **1. Instalar / Actualizar**. You will see `ACTUALIZAR` (update).
+2. `deploy.bat` → local or network mode → **1. Install / update the panel**. You will see `UPDATE`.
 3. If games are running it warns you: restarting the panel stops them.
 4. If something fails, it offers to roll back right away to the backup it just made.
 
 | Kept | Replaced |
 |-------------|--------------|
 | `C:\gamehub\app\config.yaml` (port, `secret_key`, paths) | Python code, templates, static files |
-| `C:\gamehub\data` (users, registered servers, backups) | Dependencies from `requirements.txt` |
+| `C:\gamehub\data` (users, registered servers, backups) | `C:\gamehub\python`, only when the pinned Python or `requirements.txt` changed |
 | `C:\gamehub\gameservers` (games, saves, backups) | `gamehub_service` service (same configuration) |
-| `C:\gamehub\steamcmd`, `C:\gamehub\app\.venv` | |
+| `C:\gamehub\steamcmd`, `C:\gamehub\cache` | |
 
 Before updating, it saves `C:\gamehub\deploy\backups\app-<date>.zip` (code + `data`); the
 last 5 are kept.
@@ -132,28 +158,30 @@ last 5 are kept.
 
 | Option | What it does |
 |--------|----------|
-| 1. Instalar / Actualizar el panel (install/update the panel) | Detects the current state and does what is needed |
-| 2. Asegurar el panel (secure the panel) | New `admin` password + random `secret_key`, and restarts the panel |
-| 3. Instalar un juego (install a game) | SteamCMD + game server + optional save backup + start |
-| 4. Restaurar una copia de partida (restore a save backup) | On an existing game server (it must be stopped) |
-| 5. Arrancar un servidor de juego (start a game server) | Starts it through the panel |
-| 6. Estado (status) | Version, service, URLs, free disk space, game servers |
-| 7. Reiniciar panel (restart panel) | `Restart-Service gamehub_service` |
-| 8. Ver logs del panel (view panel logs) | Last lines of `C:\gamehub\logs\*.log` |
-| 9. Rollback | Restores a previous `app-<date>.zip` backup |
-| R. Habilitar administración remota (enable remote management) | Local mode only: WinRM for your network (and optionally one IP) |
+| 1. Install / update the panel | Detects the current state and does what is needed |
+| 2. Secure the panel | New `admin` password + random `secret_key`, and restarts the panel |
+| 3. Install a game | SteamCMD + game server + optional save copy + start |
+| 4. Restore a save copy | On an existing game server (it must be stopped) |
+| 5. Start a game server | Starts it through the panel |
+| 6. State | Version, service, URLs, free disk space, game servers |
+| 7. Restart the panel | `Restart-Service gamehub_service` |
+| 8. Show the panel logs | Last lines of `C:\gamehub\logs\*.log` |
+| 9. Roll back | Restores a previous `app-<date>.zip` backup |
+| R. Enable remote management | Local mode only: WinRM for your network (and optionally one IP) |
 
 Optional parameters (skip questions): `-Local`, `-ComputerName 192.168.1.50`,
 `-UserName Administrator`, `-UseSSL`, `-InstallRoot D:\gamehub`.
 
 Server operations are performed by `C:\gamehub\app\manage.py`, which reuses the panel's
-code. You can also use it by hand on the server:
+code, run with the panel's own Python (`C:\gamehub\python\python.exe`; on a server not yet
+updated to it, `app\.venv`). You can also use it by hand on the server:
 
 ```powershell
 cd C:\gamehub\app
-.\.venv\Scripts\python.exe manage.py servers
-.\.venv\Scripts\python.exe manage.py install-game --id 1            # install or update
-.\.venv\Scripts\python.exe manage.py install-game --id 1 --repair   # validate every file
+C:\gamehub\python\python.exe manage.py servers
+C:\gamehub\python\python.exe manage.py install-game --id 1            # install or update
+C:\gamehub\python\python.exe manage.py install-game --id 1 --repair   # validate every file
+C:\gamehub\python\python.exe manage.py prerequisites                  # what games need from Windows
 ```
 
 `install-game` runs the same verified install as the panel's **Install / Update** button and shares

@@ -204,6 +204,43 @@ network = "The panel could not be reached. Check the connection and try again."
 title = "System status"
 refresh_note = "Updated every 3 s while this page is open."
 
+[system.prereq]
+title = "Prerequisites for games"
+intro = "What games need from Windows. Checked each time this page opens, so a fix made by hand shows up here without reinstalling."
+needed_by = "Needed by: {games}"
+missing_files = "Missing: {files}"
+outdated = "Installed {installed}; {required} or newer is needed."
+
+[system.prereq.state]
+present = "Present"
+missing = "Missing"
+outdated = "Outdated"
+
+[system.prereq.vc_runtime]
+name = "Microsoft Visual C++ Redistributable (x64)"
+impact = "Games built with Visual C++ close at startup with code 0xC0000135."
+advice = "Run the panel installer again (setup-server.ps1 or deploy.bat): it installs the version it needs. Then start the game again."
+
+[system.prereq.directx]
+name = "DirectX End-User Runtime (June 2010)"
+impact = "Unreal Engine games may close at startup."
+advice = "Run the panel installer again: it installs the runtime from Microsoft's offline package."
+
+[system.prereq.app_compat]
+name = "Server Core App Compatibility"
+impact = "On Server Core, Unreal Engine games may close at startup because OPENGL32.dll is missing."
+advice = "Run the panel installer again: it adds this Windows feature from Windows Update or a Windows ISO. Restart Windows when it asks."
+
+[system.prereq.media_foundation]
+name = "Media Foundation"
+impact = "Unreal Engine games may close at startup because ResampleDmo.dll is missing."
+advice = "Run the panel installer again: it adds the Server-Media-Foundation feature. Restart Windows when it asks."
+
+[system.prereq.dsound]
+name = "DirectSound (dsound.dll)"
+impact = "This edition of Windows does not include dsound.dll, so Unreal Engine games such as Windrose may not start."
+advice = "Windows Server with Desktop Experience includes it. The panel never copies system files from another Windows."
+
 [server.steamcmd]
 missing = "SteamCMD is not installed. Install it to use Install / Update."
 loading = "SteamCMD: checking..."
