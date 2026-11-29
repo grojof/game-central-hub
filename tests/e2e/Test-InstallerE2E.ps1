@@ -1,12 +1,15 @@
-# End-to-end check of setup\setup-server.ps1 on a real Windows machine (design D9, task 7.3).
+# End-to-end check of setup\setup-server.ps1 on a real Windows machine (design D9 of change
+# server-runtime-and-jobs; design D12 of change prerequisites-cache).
 # It installs the panel as a real Windows service, so run it ONLY on a disposable machine: the CI
 # runner (installer-e2e job) or a test VM, as Administrator. Never on a production server.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\Test-InstallerE2E.ps1 -Root C:\gamehub-e2e
 #
-# Steps: fresh install -> panel answers /login, venv is Python 3.14, no development files ->
-# change secret_key and add a leftover folder -> second run (update) -> secret_key kept, leftover
-# removed, panel answers again. Remove-InstallerE2E cleans up the service and firewall rule.
+# Steps: every pinned prerequisite still downloads and matches -> fresh install -> panel answers
+# /login from the private Python runtime, no venv, no development files, only Administrators and
+# SYSTEM in the folder -> change secret_key and add a leftover folder -> update -> secret_key kept,
+# leftover removed -> offline update that rebuilds the runtime from the cache alone -> a running
+# game survives a service restart. Remove-InstallerE2E cleans up the service and firewall rule.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'The parameters are read by the functions below; the rule only checks the declaring scope')]
@@ -21,7 +24,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $setup = Join-Path $repoRoot "setup\setup-server.ps1"
 $app = Join-Path $Root "app"
-$venvPython = Join-Path $app ".venv\Scripts\python.exe"
+$python = Join-Path $Root "python\python.exe"
 $configPath = Join-Path $app "config.yaml"
 
 function Write-Check([string]$Message) { Write-Host "[e2e] $Message" -ForegroundColor Cyan }
@@ -31,11 +34,41 @@ function Assert-True([bool]$Condition, [string]$Message) {
     Write-Host "[ok] $Message" -ForegroundColor Green
 }
 
-function Invoke-Installer {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $Root -AppDir $app `
+function Invoke-Installer([switch]$Offline) {
+    # Returns the installer's output lines, also shown as they arrive.
+    $extra = @()
+    if ($Offline) { $extra += "-Offline" }
+    $lines = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $Root -AppDir $app `
         -ServiceName $ServiceName -StartPort $Port `
-        -SkipServerCoreAppCompatInstall -SkipMediaFoundationInstall -SkipDirectXInstall
+        -SkipServerCoreAppCompatInstall -SkipMediaFoundationInstall -SkipDirectXInstall @extra 2>&1 |
+        ForEach-Object { $text = "$_"; Write-Host $text; $text })
     if ($LASTEXITCODE -ne 0) { throw "setup-server.ps1 exited with code $LASTEXITCODE" }
+    return $lines
+}
+
+function Assert-PrivateRuntime {
+    # The service runs the panel with <Root>\python\python.exe (-u run.py), whose module path is
+    # exactly the embeddable standard library, the runtime, its packages and the application.
+    [xml]$definition = Get-Content -LiteralPath (Join-Path $Root "tools\$ServiceName.xml") -Raw
+    Assert-True ($definition.service.executable -eq $python) "the service runs $python (got $($definition.service.executable))"
+    Assert-True ($definition.service.arguments -eq "-u run.py") "the service runs -u run.py"
+    $pth = [IO.File]::ReadAllText((Join-Path $Root "python\python314._pth"))
+    Assert-True ($pth -eq "python314.zip`r`n.`r`nLib\site-packages`r`n$app`r`n") "python314._pth lists exactly the stdlib, the runtime, its packages and $app"
+    $version = (& $python -c "import sys; print('%d.%d.%d' % sys.version_info[:3])").Trim()
+    Assert-True ($version -eq "3.14.10") "the private runtime is Python 3.14.10 (got $version)"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $app ".venv"))) "there is no app\.venv"
+    $running = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -eq $python })
+    Assert-True ($running.Count -ge 1) "the panel process runs from the private runtime"
+}
+
+function Assert-InstallRootAccess {
+    $acl = Get-Acl -LiteralPath $Root
+    $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+    $sids = @($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object)
+    Assert-True $acl.AreAccessRulesProtected "$Root inherits nothing from its parent"
+    Assert-True (($sids -join ",") -eq "S-1-5-18,S-1-5-32-544") "only SYSTEM and Administrators have access to $Root (got $($sids -join ','))"
+    $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+    Assert-True (@($rules | Where-Object { ($_.FileSystemRights -band $full) -ne $full }).Count -eq 0) "both have full control"
 }
 
 function Wait-Login([int]$TimeoutSeconds = 90) {
@@ -54,7 +87,7 @@ function Wait-Login([int]$TimeoutSeconds = 90) {
 }
 
 function Get-SecretKey {
-    $value = & $venvPython -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))['app']['secret_key'])" $configPath
+    $value = & $python -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))['app']['secret_key'])" $configPath
     if ($LASTEXITCODE -ne 0) { throw "could not read $configPath" }
     return "$value".Trim()
 }
@@ -76,29 +109,55 @@ function Remove-InstallerE2E {
 
 if ($CleanupOnly) { Remove-InstallerE2E; return }
 
-Write-Check "1/2 fresh installation into $Root"
-Invoke-Installer
+Write-Check "1/5 every pinned prerequisite still downloads from its official address and matches"
+. (Join-Path $repoRoot "setup\prerequisites.ps1")
+$manifest = Read-PrerequisiteManifest -Path (Join-Path $repoRoot "prerequisites.json")
+$checkCache = Join-Path $env:TEMP "gamehub-e2e-manifest-$PID"
+try {
+    foreach ($entry in $manifest.downloads) {
+        Get-Prerequisite -Entry $entry -CacheRoot $checkCache | Out-Null
+        Assert-True $true "$($entry.name) $($entry.version) downloads and matches its SHA256"
+    }
+} finally { Remove-Item -LiteralPath $checkCache -Recurse -Force -ErrorAction SilentlyContinue }
+
+Write-Check "2/5 fresh installation into $Root"
+Invoke-Installer | Out-Null
 Wait-Login
 Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "service $ServiceName is running"
-$minor = (& $venvPython -c "import sys; print('%d.%d' % sys.version_info[:2])").Trim()
-Assert-True ($minor -eq "3.14") "the venv runs Python 3.14 (got $minor)"
-& $venvPython -m pip check | Write-Host
-Assert-True ($LASTEXITCODE -eq 0) "pip check reports no broken requirements"
-foreach ($name in "tests", "openspec", "analysis", "docs", "tools", "setup", ".github", "pyproject.toml") {
+Assert-PrivateRuntime
+Assert-InstallRootAccess
+foreach ($name in "tests", "openspec", "analysis", "docs", "tools", "setup", ".github", "pyproject.toml", "prerequisites", "cache") {
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $app $name))) "$name was not installed"
 }
+Assert-True (Test-Path -LiteralPath (Join-Path $app "prerequisites.json")) "the prerequisites manifest was installed"
+foreach ($id in "python", "pip", "winsw") {
+    $entry = Get-ManifestEntry -Manifest $manifest -Id $id
+    Assert-True (Test-PinnedFile (Join-Path $Root "cache\$(Get-PrerequisiteRelativePath $entry)") $entry) "the cache holds a verified $($entry.file)"
+}
+$missingWheels = @(Get-MissingWheel -Requirements (Join-Path $app "requirements.txt") -Folders @((Join-Path $Root "cache\wheels")))
+Assert-True ($missingWheels.Count -eq 0) "the cache holds a wheel of every locked package"
 
-Write-Check "2/2 update keeps config.yaml and removes development leftovers"
-& $venvPython -c "import sys, yaml; p = sys.argv[1]; d = yaml.safe_load(open(p, encoding='utf-8')); d['app']['secret_key'] = 'e2e-installed-secret'; yaml.safe_dump(d, open(p, 'w', encoding='utf-8'), sort_keys=False)" $configPath
+Write-Check "3/5 update keeps config.yaml and removes development leftovers"
+& $python -c "import sys, yaml; p = sys.argv[1]; d = yaml.safe_load(open(p, encoding='utf-8')); d['app']['secret_key'] = 'e2e-installed-secret'; yaml.safe_dump(d, open(p, 'w', encoding='utf-8'), sort_keys=False)" $configPath
 if ($LASTEXITCODE -ne 0) { throw "could not edit $configPath" }
 New-Item -ItemType Directory -Force -Path (Join-Path $app "openspec") | Out-Null
 Set-Content -LiteralPath (Join-Path $app "openspec\left-over.md") -Value "from an older installer"
-Invoke-Installer
+$update = Invoke-Installer
 Wait-Login
 Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the update kept the installed secret_key"
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $app "openspec"))) "the update removed the openspec leftover"
+Assert-True (@($update | Where-Object { $_ -like "*Downloading*" }).Count -eq 0) "the update downloaded nothing: everything came from the cache"
 
-Write-Check "3/3 a running game survives a restart of the service and is re-attached"
+Write-Check "4/5 offline update rebuilds the runtime from the cache alone"
+Remove-Item -LiteralPath (Join-Path $Root "python\runtime.json")    # forces a rebuild of the runtime
+$offline = Invoke-Installer -Offline
+Wait-Login
+Assert-True (@($offline | Where-Object { $_ -like "*Building the Python runtime*" }).Count -eq 1) "the offline run built the runtime again"
+Assert-True (@($offline | Where-Object { $_ -like "*Downloading*" }).Count -eq 0) "the offline run downloaded nothing"
+Assert-PrivateRuntime
+Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the offline update kept the installed secret_key"
+
+Write-Check "5/5 a running game survives a restart of the service and is re-attached"
 $mock = Join-Path $repoRoot "tools\mock_server.py"   # tools\ is not installed: use the checkout's copy
 # First login with the default password: the panel asks for a new one before anything else.
 $login = @{ username = "admin"; password = "admin" }
@@ -112,11 +171,11 @@ $gameDir = Join-Path $Root "gameservers\e2e-mock"
 New-Item -ItemType Directory -Force -Path $gameDir | Out-Null
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers" -Method Post -WebSession $web `
     -Body @{ name = "E2E Mock"; driver_name = "generic"; install_path = $gameDir } | Out-Null
-$serverId = (& $venvPython (Join-Path $app "manage.py") servers | Select-String -Pattern '^(\d+)\|E2E Mock\|' |
+$serverId = (& $python (Join-Path $app "manage.py") servers | Select-String -Pattern '^(\d+)\|E2E Mock\|' |
     ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1)
 Assert-True ([bool]$serverId) "a generic server was created through the panel (id $serverId)"
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/config" -Method Post -WebSession $web `
-    -Body @{ executable = $venvPython; arguments = $mock } | Out-Null
+    -Body @{ executable = $python; arguments = $mock } | Out-Null
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/start" -Method Post -WebSession $web | Out-Null
 
 function Get-ServerState([object]$Session) {

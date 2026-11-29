@@ -1,12 +1,15 @@
-# Installs the panel for real on a disposable Windows runner, twice (install, then update), and
-# checks it answers and keeps its configuration (design D9). Only runs when the installer or the
-# locks change; it is slower and needs PyPI and GitHub (WinSW) downloads.
+# Installs the panel for real on a disposable Windows runner: install, update and an offline update,
+# and checks it answers from its private Python runtime, keeps its configuration and locks its
+# folder to Administrators and SYSTEM. It also downloads every pinned prerequisite and checks its
+# hash. Only runs when the installer, the manifest or the locks change; it is slower and needs
+# python.org, PyPI, Microsoft and GitHub downloads.
 name: installer-e2e
 
 on:
   pull_request:
     paths:
       - "setup/**"
+      - "prerequisites.json"
       - "requirements*.txt"
       - "tests/e2e/**"
       - ".github/workflows/installer-e2e.yml"
@@ -31,10 +34,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The installer uses a Python 3.14 already on PATH, as on a server that has it.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14.10"
+      # No setup-python: the installer brings its own embeddable Python and never uses the runner's.
 
       - name: Install, update and check the panel
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\Test-InstallerE2E.ps1 -Root "$env:RUNNER_TEMP\gamehub-e2e"

@@ -61,8 +61,8 @@ flowchart LR
 Example with Enshrouded: you have the save folder `savegame_backup` and its
 `enshrouded_server.json` on your PC.
 
-**With the deploy tool (recommended).** `deploy.bat` → **3. Instalar un juego** (install a game), if the
-server doesn't exist yet, or **4. Restaurar una copia de partida** (restore a save backup), if it already exists and is stopped:
+**With the deploy tool (recommended).** `deploy.bat` → **3. Install a game**, if the
+server doesn't exist yet, or **4. Restore a save copy**, if it already exists and is stopped:
 
 - Folder or ZIP: `...\MyWorld\savegame_backup`
 - Extra files: `...\MyWorld\enshrouded_server.json`

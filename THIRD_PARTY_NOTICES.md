@@ -36,7 +36,7 @@ Never committed to this repository and never included in its releases.
 
 | Software | Source | Terms |
 |----------|--------|-------|
-| Python for Windows | python.org | PSF License 2.0 |
+| Python for Windows (embeddable package) and pip | python.org, PyPI | PSF License 2.0; pip: MIT |
 | Microsoft Visual C++ Redistributable (x64) | Microsoft | Microsoft Software License Terms |
 | DirectX End-User Runtime | Microsoft | Microsoft Software License Terms |
 | [WinSW](https://github.com/winsw/winsw) (Windows service wrapper) | GitHub releases | MIT |

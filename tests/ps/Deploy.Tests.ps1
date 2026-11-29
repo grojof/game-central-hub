@@ -69,13 +69,13 @@ Describe 'Confirm-Action' {
     ) {
         Mock Read-Host { $Answer }
         Confirm-Action 'Continue?' | Should -Be $Expected
-        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -eq 'Continue? (s/N)' }
+        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -eq 'Continue? (y/N)' }
     }
 
-    It 'returns the default on an empty answer and shows (S/n) when the default is yes' {
+    It 'returns the default on an empty answer and shows (Y/n) when the default is yes' {
         Mock Read-Host { '' }
         Confirm-Action 'Continue?' $true | Should -BeTrue
-        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -eq 'Continue? (S/n)' }
+        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -eq 'Continue? (Y/n)' }
     }
 }
 
@@ -143,7 +143,7 @@ Describe 'Invoke-Manage' {
         }
     }
 
-    Context 'running manage.py with the app venv on this machine' {
+    Context 'running manage.py on this machine' {
         BeforeAll {
             $script:Python = Find-TestPython
             $script:Root = Join-Path $TestDrive 'gamehub'
@@ -160,8 +160,19 @@ print("to stderr", file=sys.stderr)
 print("args=" + ",".join(sys.argv[1:]))
 print("env=" + os.environ.get("GAMEHUB_TEST_VALUE", "<unset>"))
 print("cwd-ok=" + str(os.path.basename(os.getcwd()) == "app"))
+print("exe=" + sys.executable)
 sys.exit(3)
 '@
+            # The private runtime of a newer installation: a venv whose launcher sits where the
+            # embeddable python.exe would be (<root>\python\python.exe).
+            $script:Private = Join-Path $TestDrive 'private'
+            if ($script:Python) {
+                & $script:Python -m venv --without-pip (Join-Path $script:Private 'python')
+                if ($LASTEXITCODE -ne 0) { throw 'could not create the test runtime' }
+                Copy-Item -LiteralPath (Join-Path $script:Private 'python\Scripts\python.exe') -Destination (Join-Path $script:Private 'python\python.exe')
+                New-Item -ItemType Directory -Force -Path (Join-Path $script:Private 'app') | Out-Null
+                Copy-Item -LiteralPath (Join-Path $app 'manage.py') -Destination (Join-Path $script:Private 'app\manage.py')
+            }
         }
 
         BeforeEach {
@@ -180,12 +191,25 @@ sys.exit(3)
             (Get-Location).Path | Should -Be $before -Because 'the working directory is restored'
         }
 
-        It 'fails with code 1 and an ERROR line when the panel is not installed' {
+        It 'uses the app venv on a server not yet updated (Server still on the old layout)' {
+            $InstallRoot = $script:Root
+            $r = Invoke-Manage -Conn @{ Local = $true } -Arguments @('servers') -Quiet
+            $r.Lines | Should -Contain ('exe=' + (Join-Path $script:Root 'app\.venv\Scripts\python.exe'))
+        }
+
+        It 'uses the private runtime once the server has it (Running a command after the update)' {
+            $InstallRoot = $script:Private
+            $r = Invoke-Manage -Conn @{ Local = $true } -Arguments @('servers') -Quiet
+            $r.Code | Should -Be 3
+            $r.Lines | Should -Contain ('exe=' + (Join-Path $script:Private 'python\python.exe'))
+        }
+
+        It 'fails with code 1 and an ERROR line when the panel is not installed (Panel not installed)' {
             $InstallRoot = Join-Path $TestDrive 'empty'
             $r = Invoke-Manage -Conn @{ Local = $true } -Arguments @('servers') -Quiet
             $r.Code | Should -Be 1
             $r.Lines.Count | Should -Be 1
-            $r.Lines[0] | Should -BeLike 'ERROR:*'
+            $r.Lines[0] | Should -BeLike 'ERROR:*not installed*option 1*'
         }
     }
 }

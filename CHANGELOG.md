@@ -9,6 +9,17 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Security
 
+- **Only administrators can change the installation folder.** The installer makes `C:\gamehub`
+  readable and writable only by Administrators and SYSTEM. Until now any local user could replace
+  a program there that Windows runs as SYSTEM, or read `config.yaml` and its `secret_key`. The first
+  update does this once for the whole folder, which can take a few minutes with large game folders.
+  ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- **Every third-party file the installer uses is pinned and checked.** `prerequisites.json` gives
+  each one its version, official address and SHA256: the Python embeddable package 3.14.10, pip,
+  Visual C++ 14.52, DirectX June 2010 and WinSW 2.12.0. A file is used only if it matches, every
+  time it is used. A file that does not match is deleted and named, and is never run.
+  ([#16](https://github.com/grojof/game-central-hub/pull/16))
+
 - Upgraded `starlette` to 1.10.0, `python-multipart` to 0.0.34, `anyio` to 4.16.0 and `idna` to
   3.20, fixing known vulnerabilities: on Windows a crafted static-file URL could make the panel
   connect to a network share and leak the service account's credentials
@@ -25,6 +36,16 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   from one computer in total) that computer waits 15 minutes. ([#9](https://github.com/grojof/game-central-hub/pull/9))
 
 ### Added
+
+- **Install without internet.** `deploy.bat` can download the prerequisites on your PC, verify them
+  and send only what the server lacks (*Include the prerequisites*). The server then installs with
+  `-Offline` and makes no network request. Verified files are kept in `C:\gamehub\cache` and are
+  not downloaded again on later updates. ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- **What games need from Windows** on the **System** page: Visual C++, DirectX, Server Core App
+  Compatibility, Media Foundation and `dsound.dll`. Each one says whether it is present, which games
+  need it and, if not, what to do. It is checked each time the page opens, so a fix made by hand
+  shows up at once. The installer ends with the same list, and `manage.py prerequisites` prints it.
+  ([#16](https://github.com/grojof/game-central-hub/pull/16))
 
 - States, CPU and memory, and install progress update by themselves as they change, on the
   dashboard and on each server page, also when the change comes from another browser or from
@@ -91,6 +112,20 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Changed
 
+- **The panel runs with its own Python** (3.14.10, in `C:\gamehub\python`). The installer no
+  longer installs or uses a Python of the system, and no longer creates `app\.venv`. On the first
+  update, `app\.venv` is removed once the service runs on the new runtime. A system Python an
+  earlier version installed is left in place; the summary says the panel no longer uses it.
+  ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- **Updates no longer stop the panel to download.** Everything is downloaded, verified and the new
+  Python runtime built while the panel keeps running; the service stops only to switch. A download
+  that fails leaves the panel running as it was. If a later step fails, the previous runtime is
+  put back. ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- Visual C++ is installed only when the installed version is missing or older than the pinned one.
+  WinSW is the pinned, verified copy, also when the server already had one. ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- The installer and the deploy tool show their messages in English, like the rest of the
+  repository; the panel stays in English and Spanish. ([#16](https://github.com/grojof/game-central-hub/pull/16))
+
 - Stopping or restarting the panel's service no longer waits for open pages: it takes at most a few
   seconds. ([#14](https://github.com/grojof/game-central-hub/pull/14))
 
@@ -141,6 +176,14 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   ([#4](https://github.com/grojof/game-central-hub/pull/4))
 
 ### Removed
+
+- **The `dsound.dll` copy.** The installer no longer copies system files from another Windows into
+  `System32`. On Server Core, `dsound.dll` is reported as missing, with what to do; a copy an
+  earlier version made is left as it is. ([#16](https://github.com/grojof/game-central-hub/pull/16))
+- **Breaking:** the installer options `-SkipPythonInstall`, `-PythonInstallerVersion` and
+  `-PythonInstallerUrl`. A script that passes them stops at once, before changing anything; the
+  Python version is pinned in `prerequisites.json`. `setup\redist\` is no longer read: bring the
+  prerequisites with the deploy tool. ([#16](https://github.com/grojof/game-central-hub/pull/16))
 
 - The unused log WebSocket (`/ws/logs/<id>`); the live console replaces it.
   ([#14](https://github.com/grojof/game-central-hub/pull/14))

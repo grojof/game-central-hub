@@ -106,6 +106,7 @@ the install folder; a path elsewhere is treated as absent.
 | Hook | Default | Use it to |
 |------|-------------|------------|
 | `requires = ["steamcmd"]` | `[]` | Require SteamCMD before installing |
+| `prerequisites = ("vc_runtime", ...)` | `()` | What the game needs from Windows: ids of `game_prerequisites` in `prerequisites.json`. The System page and the installer summary list the game as "needed by" when one is missing |
 | `get_log_path(path)` | `None` | File that the panel console follows with *tail* |
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |

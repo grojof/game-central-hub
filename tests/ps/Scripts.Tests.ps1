@@ -38,7 +38,7 @@ Describe 'setup-server.ps1 can be loaded without running its main program' {
     }
 
     It 'defines its functions' {
-        foreach ($name in 'Install-PythonIfNeeded', 'Copy-ProjectItem', 'Copy-Application', 'Install-Service', 'Initialize-AppConfig') {
+        foreach ($name in 'Invoke-ServerSetup', 'Get-Prerequisite', 'New-PythonRuntime', 'Set-InstallRootAccess', 'Copy-ProjectItem', 'Copy-Application', 'Install-Service', 'Initialize-AppConfig') {
             Get-Command $name -CommandType Function -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because "$name must be defined"
         }
     }

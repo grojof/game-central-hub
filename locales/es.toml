@@ -203,6 +203,43 @@ network = "No se pudo contactar con el panel. Comprueba la conexión y vuelve a 
 title = "Estado del sistema"
 refresh_note = "Se actualiza cada 3 s mientras esta página está abierta."
 
+[system.prereq]
+title = "Requisitos de los juegos"
+intro = "Lo que los juegos necesitan de Windows. Se comprueba cada vez que se abre esta página, así que un arreglo hecho a mano aparece aquí sin reinstalar."
+needed_by = "Lo necesitan: {games}"
+missing_files = "Falta: {files}"
+outdated = "Instalada la {installed}; hace falta la {required} o posterior."
+
+[system.prereq.state]
+present = "Presente"
+missing = "Falta"
+outdated = "Desactualizado"
+
+[system.prereq.vc_runtime]
+name = "Microsoft Visual C++ Redistributable (x64)"
+impact = "Los juegos hechos con Visual C++ se cierran al arrancar con el código 0xC0000135."
+advice = "Vuelve a ejecutar el instalador del panel (setup-server.ps1 o deploy.bat): instala la versión que hace falta. Después arranca el juego otra vez."
+
+[system.prereq.directx]
+name = "DirectX End-User Runtime (junio de 2010)"
+impact = "Los juegos con Unreal Engine pueden cerrarse al arrancar."
+advice = "Vuelve a ejecutar el instalador del panel: lo instala desde el paquete sin conexión de Microsoft."
+
+[system.prereq.app_compat]
+name = "Compatibilidad de aplicaciones de Server Core"
+impact = "En Server Core, los juegos con Unreal Engine pueden cerrarse al arrancar porque falta OPENGL32.dll."
+advice = "Vuelve a ejecutar el instalador del panel: añade esta característica de Windows desde Windows Update o una ISO de Windows. Reinicia Windows cuando lo pida."
+
+[system.prereq.media_foundation]
+name = "Media Foundation"
+impact = "Los juegos con Unreal Engine pueden cerrarse al arrancar porque falta ResampleDmo.dll."
+advice = "Vuelve a ejecutar el instalador del panel: añade la característica Server-Media-Foundation. Reinicia Windows cuando lo pida."
+
+[system.prereq.dsound]
+name = "DirectSound (dsound.dll)"
+impact = "Esta edición de Windows no incluye dsound.dll, así que los juegos con Unreal Engine como Windrose pueden no arrancar."
+advice = "Windows Server con Experiencia de escritorio lo incluye. El panel nunca copia archivos del sistema de otro Windows."
+
 [server.steamcmd]
 missing = "SteamCMD no está instalado. Instálalo para poder usar Instalar / Actualizar."
 loading = "SteamCMD: comprobando..."

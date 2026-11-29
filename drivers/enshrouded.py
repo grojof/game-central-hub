@@ -81,6 +81,7 @@ TOP_LEVEL_FIELDS = {
 class EnshroudedDriver(GameDriver):
     driver_name = "enshrouded"
     display_name = "Enshrouded"
+    prerequisites = ("vc_runtime",)
     description = "Survival-crafting RPG (Keen Games). Windows only. No RCON, no graceful stop."
     steam_app_id = 2278520
     server_executable = "enshrouded_server.exe"

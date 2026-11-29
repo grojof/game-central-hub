@@ -21,10 +21,10 @@ data/
 .env
 /cache/
 
-# Heavy third-party binaries: downloaded by the installer from their official
-# sources and cached on the server, never committed.
-setup/redist/*
-!setup/redist/COLOCA_AQUI.txt
+# Third-party binaries are never committed: the installer downloads them from their
+# official sources (prerequisites.json) into the cache above. setup/redist/ is the folder older
+# versions read; it is ignored so copies left in it are never committed. Local tool executables:
+setup/redist/
 tools/*.exe
 
 # Build / packaging artefacts

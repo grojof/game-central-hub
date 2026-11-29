@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
     driver_name = "conan_exiles_enhanced"
     display_name = "Conan Exiles Enhanced"
+    prerequisites = ("vc_runtime",)
     description = "Conan Exiles - Unreal Engine 5 remaster (May 2026). Steam only. No native RCON."
     steam_app_id = 443030       # dedicated server depot
     server_executable = "ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe"
