@@ -113,6 +113,17 @@
     border: 1px solid var(--color-control);
   }
   .gh-field::placeholder { color: var(--color-faint); }
+  /* Selects draw their own arrow with room for it (the native one ignores the padding). */
+  select.gh-field {
+    appearance: none; -webkit-appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3abbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 0.65rem center; background-size: 1rem;
+    cursor: pointer;
+  }
+  select.gh-field option { background: var(--color-surface-2); color: var(--color-text); }
+  .gh-field-sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+  select.gh-field.gh-field-sm { padding-right: 1.9rem; background-position: right 0.45rem center; background-size: 0.85rem; }
   .gh-field:read-only:not(select) { opacity: .7; }
   .gh-check { width: 1rem; height: 1rem; accent-color: var(--color-accent-strong); }
 

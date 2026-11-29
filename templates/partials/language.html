@@ -1,7 +1,7 @@
 {%- from "partials/icons.html" import icon -%}
 <form action="/language" method="post" class="flex items-center gap-2 text-xs text-faint">
   <label for="language-select" class="flex items-center gap-1.5 shrink-0">{{ icon('languages', 'w-3.5 h-3.5') }}{{ t('ui.language.label') }}</label>
-  <select id="language-select" name="lang" onchange="this.form.submit()" class="gh-field !py-1 !px-2 !text-xs">
+  <select id="language-select" name="lang" onchange="this.form.submit()" class="gh-field gh-field-sm !w-auto">
     {% for code, name in languages().items() %}
     <option value="{{ code }}" lang="{{ code }}" {% if code == page_language(request) %}selected{% endif %}>{{ name }}</option>
     {% endfor %}

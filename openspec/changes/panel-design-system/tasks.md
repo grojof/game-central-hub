@@ -10,7 +10,7 @@
 - [x] 2.1 Rebuild `base.html` (glass sidebar, header with the language selector, `#alerts` region kept, menu button on small screens) and `login.html`/`account_password.html` with the components; verify the existing API and browser tests still pass and the pages leave the expected-failure list.
 - [x] 2.2 Write failing tests for the state badge with its next step (every state has `state.<s>.next` in both catalogs, the badge shows name, icon and phrase; crashed points to the reason) and implement the badge macro and keys (scenarios "Every state has its phrase", "Crashed server"); verify they pass.
 - [x] 2.3 Write failing tests for `core/process_stats.py` (figures from a verified mock game process incl. children, cached CPU samples, none for a stopped server or a pid with another identity) and implement it (D5); rebuild the dashboard as server cards (game, badge with next step, address, CPU and memory while running) fed by the existing poll (scenarios "Running server", "Stopped server"); verify the tests pass.
-- [ ] 2.4 Visual checkpoint: take Edge screenshots of the dashboard (empty, one running, one crashed) and of the login at desktop and phone width, show them to the owner and apply the feedback (token values may change within the contrast test); verify the owner's approval is recorded in the PR.
+- [x] 2.4 Visual checkpoint: take Edge screenshots of the dashboard (empty, one running, one crashed) and of the login at desktop and phone width, show them to the owner and apply the feedback (token values may change within the contrast test); verify the owner's approval is recorded in the PR.
 
 ## 3. Server page
 

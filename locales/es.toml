@@ -49,6 +49,8 @@ copied = "Copiado"
 copy_named = "Copiar {name}"
 after_restart = "Se aplica al reiniciar"
 
+close_menu = "Cerrar el menú"
+
 [ui.install]
 confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
 

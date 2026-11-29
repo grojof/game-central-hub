@@ -26,16 +26,25 @@
       <span class="text-accent">{{ icon('gamepad-2', 'w-5 h-5') }}</span>GAME HUB</a>
     <button id="sidebar-toggle" type="button" class="gh-btn gh-btn-ghost gh-btn-sm" aria-controls="sidebar"
             aria-expanded="false" aria-label="{{ t('nav.menu') }}">
-      <span id="icon-open">{{ icon('menu', 'w-5 h-5') }}</span><span id="icon-close" class="hidden">{{ icon('x', 'w-5 h-5') }}</span>
+      {{ icon('menu', 'w-5 h-5') }}
     </button>
   </header>
 
   <div class="flex min-h-screen lg:h-screen overflow-hidden">
 
     <!-- Sidebar -->
-    <aside id="sidebar"
-           class="app-sidebar glass fixed inset-y-0 left-0 z-40 w-64 h-screen flex flex-col shrink-0 border-r border-line
-                  transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:flex">
+    <aside id="sidebar" aria-label="{{ t('nav.menu') }}"
+           class="app-sidebar glass fixed top-0 right-0 z-40 w-[min(18rem,85vw)] h-dvh flex flex-col shrink-0
+                  border-l border-line shadow-2xl shadow-black/60 translate-x-full transition-transform duration-200
+                  lg:static lg:w-64 lg:h-screen lg:border-l-0 lg:border-r lg:shadow-none lg:translate-x-0">
+
+      <!-- Drawer header on small screens: the logo and a close button where the menu button was -->
+      <div class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-line">
+        <span class="flex items-center gap-2 font-display font-semibold tracking-wide text-text">
+          <span class="text-accent">{{ icon('gamepad-2', 'w-5 h-5') }}</span>GAME HUB</span>
+        <button type="button" class="gh-btn gh-btn-ghost gh-btn-sm" onclick="closeSidebar()" aria-label="{{ t('ui.close_menu') }}">
+          {{ icon('x', 'w-5 h-5') }}</button>
+      </div>
 
       <div class="hidden lg:flex items-center gap-3 px-5 py-5">
         <span class="grid place-items-center w-9 h-9 rounded-xl bg-surface-3 text-accent glow">{{ icon('gamepad-2', 'w-5 h-5') }}</span>
@@ -82,36 +91,32 @@
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
     const toggle = document.getElementById('sidebar-toggle');
-    const iconOpen = document.getElementById('icon-open');
-    const iconClose = document.getElementById('icon-close');
     const wide = () => window.matchMedia('(min-width: 1024px)').matches;
 
     function openSidebar() {
-      sidebar.classList.remove('-translate-x-full');
+      sidebar.classList.remove('translate-x-full');
       backdrop.classList.remove('hidden');
-      iconOpen.classList.add('hidden');
-      iconClose.classList.remove('hidden');
+      document.documentElement.classList.add('overflow-hidden');   // the page does not scroll under it
       toggle?.setAttribute('aria-expanded', 'true');
+      sidebar.querySelector('a, button')?.focus();
     }
     function closeSidebar() {
       if (wide()) return;
-      sidebar.classList.add('-translate-x-full');
+      sidebar.classList.add('translate-x-full');
       backdrop.classList.add('hidden');
-      iconOpen.classList.remove('hidden');
-      iconClose.classList.add('hidden');
+      document.documentElement.classList.remove('overflow-hidden');
       toggle?.setAttribute('aria-expanded', 'false');
     }
     toggle?.addEventListener('click', () => {
-      sidebar.classList.contains('-translate-x-full') ? openSidebar() : closeSidebar();
+      sidebar.classList.contains('translate-x-full') ? openSidebar() : closeSidebar();
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSidebar(); });
     sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', closeSidebar));
     window.addEventListener('resize', () => {
       if (wide()) {
-        sidebar.classList.remove('-translate-x-full');
+        sidebar.classList.remove('translate-x-full');
         backdrop.classList.add('hidden');
-        iconOpen.classList.remove('hidden');
-        iconClose.classList.add('hidden');
+        document.documentElement.classList.remove('overflow-hidden');
       }
     });
   </script>
