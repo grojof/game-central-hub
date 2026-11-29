@@ -94,7 +94,7 @@
   - the log has every step.
 
   Scenario: "Installer fails". Verify they fail; implement; verify they pass with PSScriptAnalyzer and the ASCII check.
-- [ ] 5.2 Extend `tests/e2e/Test-InstallerE2E.ps1` (installer-e2e) after its install:
+- [x] 5.2 Extend `tests/e2e/Test-InstallerE2E.ps1` (installer-e2e) after its install:
   - build a release package of the same checkout as 9.9.9 with `build-release.ps1`, run `update-panel.ps1` against it, and check that the panel answers, `app\VERSION` is 9.9.9, the result is `succeeded`, `data` and `config.yaml` are unchanged, and a backup exists;
   - build a package whose `setup-server.ps1` fails in phase 5, run it, and check that the result is `failed`, the panel answers, and `VERSION` is 9.9.9 again.
 
