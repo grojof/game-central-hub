@@ -86,3 +86,19 @@ def test_copy_over_plain_http_uses_the_fallback_and_copies_exactly_the_value(edg
             assert page.evaluate("window.__copied.at(-1)") == value
     finally:
         context.close()
+
+
+def test_the_address_on_a_dashboard_card_stays_on_one_line(page, panel):
+    # A copied address that wraps in the middle of its port reads as another address.
+    _ensh_server(panel)
+    panel.http.post("/settings/public-address", data={"public_address": "mygames.duckdns.org"},
+                    headers={"HX-Request": "true"})
+    for width in (1440, 1024, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto("/")
+        code = page.locator("[data-copy-row] code", has_text="mygames.duckdns.org:17061")
+        lines = code.evaluate("""el => { const s = getComputedStyle(el);
+            const inner = el.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)
+                          - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth);
+            return Math.round(inner / parseFloat(s.lineHeight)); }""")
+        assert lines == 1, f"wraps at {width}px"

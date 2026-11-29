@@ -39,7 +39,7 @@
 
 ## 7. Final checks
 
-- [ ] 7.1 Run the full pytest suite (browser tests included, raise `fail_under` if coverage grew), `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and that every CI workflow (CI and installer-e2e) passes on the PR.
+- [x] 7.1 Run the full pytest suite (browser tests included, raise `fail_under` if coverage grew), `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and that every CI workflow (CI and installer-e2e) passes on the PR.
 - [ ] 7.2 Run the real panel locally in Edge in Spanish and English at desktop and phone width; attach screenshots of every page to the PR and record the checks; verify no leftover processes.
 
 ## Workflow follow-up

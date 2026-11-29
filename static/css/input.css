@@ -156,7 +156,7 @@
   .gh-code {
     font-family: var(--font-mono); font-size: 0.85rem; padding: 0.3rem 0.6rem; border-radius: 0.5rem;
     color: var(--color-accent-2); background: var(--color-surface-3); border: 1px solid var(--color-line);
-    word-break: break-all;
+    overflow-wrap: anywhere;   /* breaks only when the value cannot fit at all */
   }
   .gh-meter { display: block; height: 0.35rem; border-radius: 999px; background: var(--color-surface-3); overflow: hidden; }
   .gh-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
