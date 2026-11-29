@@ -41,8 +41,8 @@
 
 ## 7. Final checks
 
-- [ ] 7.1 Run the full suite as CI does (`pytest --cov`, browser tests included; raise `fail_under` if coverage grew), `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and that every CI workflow on the PR passes.
-- [ ] 7.2 Run the real panel locally with mock servers in Edge: watch a start, a crash and an install arrive live, follow the console, pause it by hiding the tab, download each log; stop the panel with a page open and confirm it exits quickly and leaves no processes; record the checks in the PR.
+- [x] 7.1 Run the full suite as CI does (`pytest --cov`, browser tests included; raise `fail_under` if coverage grew), `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and that every CI workflow on the PR passes. (Done: 868 passed with `pytest --cov`, coverage 82.76% and the ratchet raised to 82; pip-audit clean; validate and docs-check pass; CI changes, python, powershell and specs pass on the PR; installer-e2e does not apply to this PR.)
+- [x] 7.2 Run the real panel locally with mock servers in Edge: watch a start, a crash and an install arrive live, follow the console, pause it by hiding the tab, download each log; stop the panel with a page open and confirm it exits quickly and leaves no processes; record the checks in the PR. (Done: 12 of 12 checks against the real panel in Edge, recorded in the PR; the service stopped in 5.3 s with a live page open; no leftover processes.)
 
 ## Workflow follow-up
 
