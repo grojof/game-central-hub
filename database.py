@@ -30,7 +30,7 @@ __all__ = ["DatabaseError", "DatabaseUpgradeError", "DatabaseVersionError", "Int
            "SCHEMA_HEAD", "init_db", "migrate", "get_engine"]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-SCHEMA_HEAD = "0004"          # newest revision in migrations/versions (checked by a test)
+SCHEMA_HEAD = "0005"          # newest revision in migrations/versions (checked by a test)
 PRE_VERSIONING_REVISION = "0001"
 
 _db_path: str = ""

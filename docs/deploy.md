@@ -136,8 +136,8 @@ Menu option **3** (or the question at the end of the first installation):
    - Extra: `C:\Users\yo\Desktop\Enshrouded\MyWorld\enshrouded_server.json`
    - Or directly an already prepared ZIP, such as `MyWorld_restore_23012026.zip`.
 5. Shows the ports you need to forward on the router (e.g. `UDP 17000 -> 192.168.1.50`).
-   Enshrouded's driver opens the Windows firewall when the game starts; for other games, open
-   the ports in the firewall yourself ([games.md](games.md#how-players-connect)).
+   The panel opens them in Windows Firewall when the game starts, unless that is turned off in
+   Settings > Network ([games.md](games.md#how-players-connect)).
 6. It asks whether to **start the game server now**; it asks for the panel password.
 
 A restore first moves the current save aside (`savegame.pre-restore-<date>`), fixes the bind
@@ -220,7 +220,7 @@ On your PC: `powershell -ExecutionPolicy Bypass -File .\setup\deploy.ps1 -UseSSL
 | `Access is denied` | Wrong user or password. On Spanish-language Windows the built-in account is **`Administrador`**; or the account is an admin but not the built-in one | The tool tries `.\user` and `IP\user` (only two: each failure counts toward the Windows account lockout). On the server, security event **4625** gives the exact reason (`0xC000006A` password, `0xC0000064` user, `0xC0000234` locked out). For non-built-in admin accounts, `LocalAccountTokenFilterPolicy = 1` (option **R** in local mode does this). If that doesn't solve it, install in local mode (option A) |
 | `WinRM cannot complete the operation` / timeout | WinRM not enabled or firewall | Step 1 of option B; check with `Test-NetConnection IP -Port 5985` |
 | `the panel is not installed on this server` in options 2-5 | Option 1 is missing, or it is a version older than `manage.py` | Run option 1 |
-| `El servidor de juego esta arrancado` (the game server is running) | A running game is not restored or updated | Stop it in the panel and try again |
+| `The game server is running. Stop it from the panel before ...` | A running game is not restored or updated | Stop it in the panel and try again |
 | `setup-server.ps1 ended with code 1` | Installer failure (see output) | During an update, accept the rollback it offers; otherwise, fix the problem and try again |
 
 Manual installation without the tool: [setup-production.md](setup-production.md).

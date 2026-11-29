@@ -15,6 +15,7 @@ $script:SideEffectCommands = @(
     'winget', 'msiexec', 'Start-Process', 'Invoke-WebRequest', 'Invoke-RestMethod', 'Start-BitsTransfer',
     'Stop-Service', 'Start-Service', 'Restart-Service', 'New-Service', 'Set-Service',
     'Install-WindowsFeature', 'Get-WindowsFeature', 'Add-WindowsCapability', 'Get-WindowsCapability',
+    'Get-NetFirewallRule',
     'Mount-DiskImage', 'Dismount-DiskImage', 'New-NetFirewallRule', 'Remove-NetFirewallRule',
     'New-PSSession', 'Invoke-Command', 'Enable-PSRemoting', 'Read-Host',
     'icacls', 'Set-Acl'
@@ -22,7 +23,7 @@ $script:SideEffectCommands = @(
 
 # The first Mock of a command fixes its parameter types for every later Mock in the file, so the
 # barrier already relaxes the ones tests need to fake (a PSSession cannot be built without WinRM).
-$script:RemoveParameterType = @{ 'Invoke-Command' = @('Session'); 'New-PSSession' = @('Credential') }
+$script:RemoveParameterType = @{ 'Invoke-Command' = @('Session'); 'New-PSSession' = @('Credential'); 'Remove-NetFirewallRule' = @('InputObject') }
 
 function Register-SideEffectBarrier {
     foreach ($name in $script:SideEffectCommands) {

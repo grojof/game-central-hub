@@ -77,6 +77,7 @@ def panel(app_copy: Path, tmp_path: Path) -> Iterator[Panel]:
     port = _free_port()
     config = {
         "app": {"host": "127.0.0.1", "port": port, "secret_key": "browser-test-secret",
+                "manage_firewall": False,   # a panel process: no test fixture can stop its netsh
                 "session_expire_hours": 1, "default_admin_username": "admin",
                 "default_admin_password": "test-admin-password"},
         "paths": {"steamcmd": str(tmp_path / "steamcmd"), "steamcmd_auto_detect": False,

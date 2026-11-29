@@ -125,3 +125,35 @@ def test_an_unknown_kind_is_refused(logged_in_client, steam, server):
     # Invalid input: 422 (spec panel-ui "Outcomes use matching status codes")
     assert logged_in_client.post(f"/servers/{server}/install", data={"kind": "rm -rf"}).status_code == 422
     assert jobs.last_job(server) is None
+
+
+# --- the Repair button (spec game-install-jobs "Repair from the server page"; change game-firewall-and-repair D7)
+
+def test_the_page_of_an_installed_steam_game_offers_repair(logged_in_client, tmp_path, server):
+    # Scenario "Repair an installed game": the page offers it; the button posts kind=repair
+    page = logged_in_client.get(f"/servers/{server}").text
+    assert 'id="btn-repair"' in page and "confirmRepair()" in page
+    assert "kind: 'repair'" in page
+
+
+def test_a_generic_server_offers_no_repair(logged_in_client, tmp_path):
+    # Scenario "Repair not offered"
+    (tmp_path / "gen").mkdir()
+    response = logged_in_client.post("/servers", data={"name": "Gen", "driver_name": "generic",
+                                                       "install_path": str(tmp_path / "gen")}, follow_redirects=False)
+    sid = int(response.headers["location"].rsplit("/", 1)[1])
+    assert 'id="btn-repair"' not in logged_in_client.get(f"/servers/{sid}").text
+
+
+def test_repair_is_refused_while_the_game_runs(logged_in_client, steam, server):
+    # Scenario "Repair while the game runs"
+    steam.runs([WARMUP_OK, _installed_run()])
+    logged_in_client.post(f"/servers/{server}/install")
+    _wait_job_done(server)
+    runtime.transition(server, State.STARTING)
+    runtime.transition(server, State.RUNNING)
+    before = jobs.last_job(server)["id"]
+    response = logged_in_client.post(f"/servers/{server}/install", data={"kind": "repair"},
+                                     headers={"HX-Request": "true"})
+    assert response.status_code == 409
+    assert jobs.last_job(server)["id"] == before, "no job was created"

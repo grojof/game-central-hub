@@ -5,4 +5,10 @@
 {%- if reason %}
 <p class="mt-3 text-xs text-bad" data-crash-reason="1">{{ reason }}</p>
 {%- endif %}
-<span class="hidden" data-running="{{ '1' if running else '0' }}" data-busy="{{ '1' if busy else '0' }}"></span>
+{%- if notice %}
+{%- from "partials/icons.html" import icon %}
+<p class="mt-3 text-xs text-warn flex items-start gap-1.5" role="status" data-firewall-notice="1">
+  <span class="mt-0.5">{{ icon('triangle-exclamation-point', 'w-3.5 h-3.5') }}</span><span>{{ notice }}</span></p>
+{%- endif %}
+<span class="hidden" data-running="{{ '1' if running else '0' }}" data-busy="{{ '1' if busy else '0' }}"
+      data-installed="{{ '0' if live.state in ('not_installed', 'installing') else '1' }}"></span>

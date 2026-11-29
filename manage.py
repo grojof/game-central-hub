@@ -15,9 +15,11 @@ Commands
   drivers         List drivers:  name|display name|steam app id
   servers         List servers:  id|name|driver|install path
   create-server   --driver D --name N [--path P]  -> prints the id (reuses same name)
-  install-game    --id N   Install/update the game with SteamCMD (streams output).
+  install-game    --id N [--repair]   Install/update the game with SteamCMD (streams output);
+                  --repair validates every file.
   restore         --id N --zip Z   Register Z as a backup of N and restore it.
   ports           --id N   Ports players need (to forward on the router).
+  prerequisites   What games need from Windows, one line each (the installer prints it).
 
 Output is ASCII on purpose: it travels through PowerShell remoting pipes.
 Exit code 0 = success, 1 = error (message on stdout prefixed with "ERROR:").
@@ -86,7 +88,7 @@ def steamcmd_command(steamcmd_path: Path) -> list[str]:
 async def get_instance(instance_id: int) -> dict:
     inst = await database.get_instance(instance_id)
     if not inst:
-        raise CliError(f"No existe el servidor con id {instance_id}.")
+        raise CliError(f"There is no server with id {instance_id}.")
     return inst
 
 
@@ -110,7 +112,7 @@ def game_running(install_path: str) -> bool:
 async def cmd_secure(args, cfg) -> None:
     raw = os.environ.get("GAMEHUB_NEW_PASSWORD_B64", "")
     if not raw:
-        raise CliError("Falta GAMEHUB_NEW_PASSWORD_B64.")
+        raise CliError("GAMEHUB_NEW_PASSWORD_B64 is missing: the deploy tool passes the new password in it.")
     password = base64.b64decode(raw).decode("utf-8")
     # The panel's rules (length, not the default). Not "same as current": deploy.bat may set the
     # same password again on an update.
@@ -126,27 +128,27 @@ async def cmd_secure(args, cfg) -> None:
         await database.change_user_password(user["id"], hash_password(password))   # ends old sessions
     else:
         await database.create_user(username, hash_password(password))
-    out(f"Contrasena de '{username}' actualizada.")
+    out(f"Password of '{username}' updated.")
 
     cfg["app"]["secret_key"] = secrets.token_hex(32)
     save_config(cfg)
-    out("secret_key nueva guardada en config.yaml (reinicia el servicio).")
+    out("New secret_key saved in config.yaml (restart the service).")
 
 
 async def cmd_steamcmd(args, cfg) -> None:
     status = detect_steamcmd(cfg, include_version=False)
     if status["detected"]:
-        out(f"SteamCMD ya instalado: {status['path']}")
+        out(f"SteamCMD is already installed: {status['path']}")
         return
     target = cfg.get("paths", {}).get("steamcmd") or r"C:\gamehub\steamcmd"
-    out(f"Instalando SteamCMD en {target} ...")
+    out(f"Installing SteamCMD in {target} ...")
     result = install_steamcmd(cfg, target)
     for line in result.get("logs", [])[-5:]:
         out(f"  {messages.render(line)}")
     if not result["ok"]:
         raise CliError(f"{messages.render(result['message'])} {result.get('error', '')}".strip())
     save_config(cfg)  # install_steamcmd stores paths.steamcmd in cfg
-    out(f"SteamCMD instalado: {result['path']}")
+    out(f"SteamCMD installed: {result['path']}")
 
 
 async def cmd_drivers(args, cfg) -> None:
@@ -184,19 +186,19 @@ async def cmd_create_server(args, cfg) -> None:
     load_drivers()
     driver = get_driver(args.driver)
     if not driver:
-        raise CliError(f"Driver desconocido: {args.driver}")
+        raise CliError(f"Unknown driver: {args.driver}")
     await open_db(cfg)
     for inst in await database.list_instances():
         if inst["name"].lower() == args.name.lower():
             if inst["driver_name"] != args.driver:
-                raise CliError(f"Ya existe '{inst['name']}' con otro driver ({inst['driver_name']}).")
-            out(f"Ya existe: id {inst['id']} en {inst['install_path']}")
+                raise CliError(f"'{inst['name']}' already exists with another driver ({inst['driver_name']}).")
+            out(f"Already exists: id {inst['id']} in {inst['install_path']}")
             out(f"ID={inst['id']}")
             return
     path = args.path or str(Path(cfg["paths"]["servers_base"]) / safe_name(args.name))
     Path(path).mkdir(parents=True, exist_ok=True)
     new_id = await database.create_instance(args.name, args.driver, path)
-    out(f"Servidor creado: id {new_id} en {path}")
+    out(f"Server created: id {new_id} in {path}")
     out(f"ID={new_id}")
 
 
@@ -206,12 +208,12 @@ async def cmd_install_game(args, cfg) -> None:
     inst = await get_instance(args.id)
     driver = get_driver(inst["driver_name"])
     if not driver:
-        raise CliError(f"Driver no encontrado: {inst['driver_name']}")
+        raise CliError(f"Driver not found: {inst['driver_name']}")
     if game_running(inst["install_path"]):
-        raise CliError("El servidor de juego esta arrancado. Paralo desde el panel antes de actualizar.")
+        raise CliError("The game server is running. Stop it from the panel before updating it.")
     status = detect_steamcmd(cfg, include_version=False)
     if not status["detected"]:
-        raise CliError("SteamCMD no encontrado. Ejecuta primero: manage.py steamcmd")
+        raise CliError("SteamCMD was not found. Install it first: manage.py steamcmd")
     steamcmd = Path(status["path"])
 
     # The same rules and verified runner as the panel; the job is the lock between both.
@@ -222,9 +224,9 @@ async def cmd_install_game(args, cfg) -> None:
             cfg["paths"]["data"], "cli")
     except server_service.Refused as exc:
         raise CliError(messages.render(exc.message)) from None
-    out(f"Job {job['id']} ({job['kind']}): {driver.display_name} en {inst['install_path']}")
-    out(f"Log del job: {Path(cfg['paths']['data']) / 'jobs' / (str(job['id']) + '.log')}")
-    out("(la primera vez puede tardar bastante: se descargan varios GB)")
+    out(f"Job {job['id']} ({job['kind']}): {driver.display_name} in {inst['install_path']}")
+    out(f"Job log: {Path(cfg['paths']['data']) / 'jobs' / (str(job['id']) + '.log')}")
+    out("(the first time can take a while: several GB are downloaded)")
 
     task = asyncio.create_task(asyncio.to_thread(steamcmd_job.run_install_job, job["id"], request))
     shown = None
@@ -250,9 +252,9 @@ async def cmd_restore(args, cfg) -> None:
     driver = get_driver(inst["driver_name"])
     src = Path(args.zip)
     if not src.is_file():
-        raise CliError(f"No existe el ZIP: {src}")
+        raise CliError(f"The ZIP does not exist: {src}")
     if game_running(inst["install_path"]):
-        raise CliError("El servidor de juego esta arrancado. Paralo desde el panel antes de restaurar.")
+        raise CliError("The game server is running. Stop it from the panel before restoring.")
 
     # 1. Keep it as a regular backup (visible and re-restorable from the panel).
     backup_dir = Path(cfg["paths"]["backups"])
@@ -262,7 +264,7 @@ async def cmd_restore(args, cfg) -> None:
     dest = backup_dir / filename
     shutil.copy2(src, dest)
     await database.create_backup_record(inst["id"], filename, str(dest), dest.stat().st_size)
-    out(f"Backup registrado en el panel: {filename}")
+    out(f"Backup registered in the panel: {filename}")
 
     # 2. Same restore logic as the panel's Restaurar button.
     install_path = inst["install_path"]
@@ -270,17 +272,17 @@ async def cmd_restore(args, cfg) -> None:
     fallback = partial(driver.restore_fallback_path, install_path) if driver else None
     plan = plan_restore(dest, Path(install_path), allowed, fallback)
     if not plan:
-        raise CliError("El ZIP no contiene ningun archivo reconocible para este juego.")
+        raise CliError("The ZIP holds no file this game recognises.")
     notes = []
     if driver and (note := driver.pre_restore(install_path, [d for _, d in plan])):
         notes.append(note)
     try:
         count = apply_restore(dest, plan)
     except Exception as e:
-        raise CliError(f"Fallo restaurando: {e}. " + " ".join(messages.render(n) for n in notes))
+        raise CliError(f"The restore failed: {e}. " + " ".join(messages.render(n) for n in notes))
     if driver and (note := driver.post_restore(install_path)):
         notes.append(note)
-    out(f"Restaurados {count} archivos.")
+    out(f"Restored {count} files.")
     for n in notes:
         out("  " + messages.render(n))
 

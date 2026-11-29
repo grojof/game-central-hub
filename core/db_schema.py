@@ -60,6 +60,7 @@ server_runtime = Table(
     Column("last_exit_at", Text),
     Column("last_reason", Text),
     Column("last_lines", Text),
+    Column("notice", Text),                                     # last start notice (stored message), e.g. firewall
     Column("updated_at", Text, nullable=False),
 )
 

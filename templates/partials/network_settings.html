@@ -1,6 +1,7 @@
 {#- Settings › Network: the public address players outside the network use (spec server-connection
     "Public address setting", "Public address detected only on request"). Swapped in place by its
-    two forms; `public_address` is the saved value, `network_saved` says it was just saved. -#}
+    forms; `public_address` and `manage_firewall` are the saved values, `network_saved` says which
+    was just saved ("address" or "firewall"). -#}
 {%- from "partials/icons.html" import icon -%}
 <section id="network" class="gh-card" aria-labelledby="network-title">
   <h2 id="network-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
@@ -18,7 +19,20 @@
             hx-disable="this">{{ icon('wifi') }}<span>{{ t('settings.network.detect') }}</span></button>
   </form>
   <p id="public-address-help" class="gh-help">{{ t('settings.network.help') }}</p>
-  {%- if network_saved %}
+  {%- if network_saved == 'address' %}
   <p class="mt-3 text-sm text-ok flex items-center gap-2" role="status">{{ icon('circle-check', 'w-4 h-4') }}{{ t('settings.network.saved') }}</p>
   {%- endif %}
+
+  <form hx-post="/settings/firewall" hx-target="#network" hx-swap="outerHTML" class="mt-5 pt-5 border-t border-line">
+    <label class="flex items-center gap-2 cursor-pointer text-sm text-text">
+      <input id="manage-firewall" name="manage_firewall" type="checkbox" value="1" {{ 'checked ' if manage_firewall }}class="gh-check"
+             aria-describedby="manage-firewall-help">
+      {{ t('settings.network.firewall') }}
+    </label>
+    <p id="manage-firewall-help" class="gh-help ml-6">{{ t('settings.network.firewall_help') }}</p>
+    <button type="submit" class="gh-btn gh-btn-sm mt-3 ml-6">{{ icon('check') }}<span>{{ t('settings.network.save') }}</span></button>
+    {%- if network_saved == 'firewall' %}
+    <p class="mt-3 text-sm text-ok flex items-center gap-2" role="status">{{ icon('circle-check', 'w-4 h-4') }}{{ t('settings.network.firewall_saved') }}</p>
+    {%- endif %}
+  </form>
 </section>

@@ -312,7 +312,7 @@ def test_0004_adds_the_ports_confirmation_and_keeps_the_servers(tmp_path):
     with closing(sqlite3.connect(db)) as conn:
         conn.execute("INSERT INTO server_instances (name, driver_name, install_path) VALUES ('S', 'generic', 'C:/s')")
         conn.commit()
-    assert database.migrate(db) == ["0004"]
+    assert database.migrate(db)[0] == "0004"
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         row = dict(conn.execute("SELECT * FROM server_instances").fetchone())
@@ -324,3 +324,25 @@ def test_confirming_the_ports_is_recorded(db):
     sid = database.create_instance_sync("S", "generic", "C:/s")
     database.confirm_ports_sync(sid)
     assert database.get_instance_sync(sid)["ports_confirmed_at"]
+
+
+# --- 0005: a notice about the server's last start, e.g. the firewall (change game-firewall-and-repair)
+
+def test_0005_adds_the_runtime_notice_and_keeps_the_states(tmp_path):
+    scripts = tmp_path / "migrations-0004"
+    shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for later in (scripts / "versions").glob("*.py"):
+        if later.name[:4] > "0004":
+            later.unlink()
+    db = tmp_path / "hub.db"
+    database.migrate(db, script_location=scripts)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO server_instances (id, name, driver_name, install_path) VALUES (1, 'S', 'generic', 'C:/s')")
+        conn.execute("INSERT INTO server_runtime (server_id, state, updated_at) VALUES (1, 'stopped', '2026-11-29T10:00:00')")
+        conn.commit()
+    assert database.migrate(db) == ["0005"]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = dict(conn.execute("SELECT * FROM server_runtime").fetchone())
+    assert row["state"] == "stopped" and row["notice"] is None
+    assert (tmp_path / "hub.db.0004.bak").exists()

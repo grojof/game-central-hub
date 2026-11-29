@@ -18,11 +18,11 @@ stopping = "Deteniéndose"
 crashed = "Caído"
 
 [exit]
-access_violation = "El juego se cerró por una violación de acceso (0xC0000005). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+access_violation = "El juego se cerró por una violación de acceso (0xC0000005). Repara los archivos del juego (Reparar, en la página del servidor) y revisa sus últimas líneas, más abajo."
 dll_not_found = "El juego no pudo arrancar porque falta una DLL que necesita (0xC0000135). Instala Microsoft Visual C++ Redistributable (x64) y, en Server Core, la característica App Compatibility; después arráncalo de nuevo."
 dll_init_failed = "Una DLL que necesita el juego no se pudo inicializar (0xC0000142). Reinicia la máquina y arranca el juego de nuevo; si vuelve a pasar, reinstala Visual C++ Redistributable (x64)."
-bad_image = "El juego o una de sus DLL está dañado o compilado para otra arquitectura (0xC000007B). Repara los archivos del juego."
-stack_buffer_overrun = "El juego se detuvo solo al detectar memoria corrupta (0xC0000409). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+bad_image = "El juego o una de sus DLL está dañado o compilado para otra arquitectura (0xC000007B). Repara los archivos del juego (Reparar, en la página del servidor)."
+stack_buffer_overrun = "El juego se detuvo solo al detectar memoria corrupta (0xC0000409). Repara los archivos del juego (Reparar, en la página del servidor) y revisa sus últimas líneas, más abajo."
 stack_overflow = "El juego se cerró por un desbordamiento de pila (0xC00000FD). Revisa sus últimas líneas, más abajo, y su configuración."
 console_closed = "El juego se cerró desde su consola (Ctrl+C o se cerró la ventana) (0xC000013A)."
 game_error = "El juego se detuvo con un error propio (código de salida -1). Revisa su configuración (puertos, dirección IP, nombre del servidor) y sus últimas líneas, más abajo."
@@ -95,7 +95,7 @@ up_to_date = "El juego ya estaba actualizado."
 
 [job.failed]
 not_downloaded = "SteamCMD terminó, pero el juego no se descargó (no se encontró una instalación completa). Vuelve a lanzar la instalación."
-executable_missing = "SteamCMD dio el juego por instalado, pero falta su programa de servidor {executable}. Haz una reparación."
+executable_missing = "SteamCMD dio el juego por instalado, pero falta su programa de servidor {executable}. Pulsa Reparar en la página del servidor."
 steamcmd = "SteamCMD falló: «{reason}». Últimas líneas de su salida:\n{last_lines}"
 no_subscription = "Este juego solo se puede descargar con una cuenta de Steam que lo tenga, y por ahora el panel solo usa la cuenta anónima. Comprueba que el App ID es el del servidor dedicado y no el del juego."
 missing_configuration = "Steam no tiene un servidor dedicado para Windows con el App ID {app_id} (no existe o no está disponible para cuentas anónimas). Comprueba el App ID."
@@ -199,6 +199,9 @@ unexpected = "Error inesperado."
 
 network = "No se pudo contactar con el panel. Comprueba la conexión y vuelve a intentarlo."
 
+[firewall]
+failed = "No se pudo abrir el Firewall de Windows para este juego. Abre {ports} (entrada) a mano, o comprueba que el panel funciona como su servicio de Windows; el panel lo vuelve a intentar en el siguiente arranque."
+
 [system]
 title = "Estado del sistema"
 refresh_note = "Se actualiza cada 3 s mientras esta página está abierta."
@@ -249,6 +252,8 @@ start = "Arrancar"
 stop = "Detener"
 restart = "Reiniciar"
 install = "Instalar / Actualizar"
+repair = "Reparar"
+repair_help = "Comprueba con SteamCMD cada archivo del juego y descarga lo que falte o esté dañado. Las partidas y la configuración se conservan."
 
 [server.tab]
 console = "Consola"
@@ -285,6 +290,7 @@ saved = "Configuración guardada."
 file_not_written = "La configuración se guardó en el panel, pero no se pudo escribir el archivo de configuración del juego: {reason}"
 
 invalid_number = "{field}: escribe un número (por ejemplo 8 o 1,5). No se ha guardado nada."
+invalid_ports = "{field}: escribe cada puerto como UDP o TCP seguido de un número del 1 al 65535, separados por comas (por ejemplo UDP 7777, TCP 27015). No se ha guardado nada."
 required = "{field} no puede estar vacío. No se ha guardado nada."
 invalid_choice = "{field}: elige una de las opciones de la lista. No se ha guardado nada."
 
@@ -351,6 +357,9 @@ imported = "Importada. Pulsa Restaurar en la fila nueva."
 [js.install]
 confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
 
+
+[js.repair]
+confirm = "¿Reparar este juego? SteamCMD comprueba cada archivo y descarga lo que falte o esté dañado; tarda más que una actualización. Las partidas y la configuración se conservan."
 [js.server]
 delete_confirm = "¿Quitar este servidor del panel? (sus archivos no se borran)"
 
@@ -551,6 +560,11 @@ label = "Argumentos de arranque"
 help = "Argumentos separados por espacios que se añaden al ejecutable."
 placeholder = "--port 7777 --maxplayers 20"
 
+
+[driver.generic.field.ports]
+label = "Puertos"
+help = "Los puertos que usan los jugadores, separados por comas. El panel los abre en el Firewall de Windows para el ejecutable de este servidor y los muestra en Cómo conectarse."
+placeholder = "UDP 7777, TCP 27015"
 [driver.windrose]
 name = "Windrose"
 description = "Juego de supervivencia naval - Unreal Engine 5, solo Windows. Sin RCON nativo."
@@ -681,9 +695,14 @@ other = "{count} en marcha"
 one = "{count} servidor"
 other = "{count} servidores"
 
+[connect.firewall]
+on = "El panel abre {ports} en el Firewall de Windows para este juego cuando arranca."
+off = "El panel no abre {ports} en el Firewall de Windows: ábrelos tú, o actívalo en"
+settings = "Configuración > Red"
+
 [connect]
 title = "Cómo conectarse"
-unknown = "El panel no sabe qué puertos usa este juego. Mira la documentación del juego para saber qué puertos abrir y cómo se entra."
+unknown = "El panel no sabe qué puertos usa este juego. Escríbelos en el campo Puertos de la pestaña Configuración (la documentación del juego dice cuáles), para que el panel los abra y muestre cómo entrar."
 
 [connect.invite]
 label = "Código de invitación"
@@ -747,6 +766,9 @@ saved = "Dirección pública guardada."
 invalid = "Dirección pública: escribe una dirección IP o un nombre como mygames.duckdns.org (letras, números, guiones y puntos)."
 detect_failed = "No se ha podido detectar la dirección pública ({reason}). Escríbela a mano: busca «cuál es mi IP» desde un ordenador de esta red."
 
+firewall = "Abrir los puertos de cada juego en el Firewall de Windows"
+firewall_help = "Cuando un juego arranca, el panel deja entrar solo al programa de ese juego por los puertos que usa, y quita la regla al eliminar el servidor. Desactívalo si gestionas el firewall tú; las reglas ya creadas se quedan hasta que elimines su servidor."
+firewall_saved = "Ajuste del firewall guardado."
 [settings.data_confirm]
 help = "Carpeta de la base de datos y los registros del panel. La base de datos no se mueve: muévela tú con el panel parado, o el panel arrancará con una vacía."
 label = "Entiendo que la base de datos no se mueve a la carpeta nueva."

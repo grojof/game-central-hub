@@ -81,8 +81,9 @@ def _encode(fields: dict[str, Any]) -> dict[str, Any]:
     if unknown:
         raise TypeError(f"unknown runtime fields: {sorted(unknown)}")
     encoded = dict(fields)
-    if "last_reason" in encoded:
-        encoded["last_reason"] = messages.dumps(encoded["last_reason"])
+    for key in ("last_reason", "notice"):          # stored catalog messages
+        if key in encoded:
+            encoded[key] = messages.dumps(encoded[key])
     if "last_lines" in encoded:
         lines = encoded["last_lines"]
         encoded["last_lines"] = None if lines is None else json.dumps(list(lines), ensure_ascii=False)
@@ -94,6 +95,7 @@ def _encode(fields: dict[str, Any]) -> dict[str, Any]:
 def _decode(row) -> dict[str, Any]:
     data = dict(row)
     data["last_reason"] = messages.loads(data.get("last_reason"))
+    data["notice"] = messages.loads(data.get("notice"))
     data["last_lines"] = json.loads(data["last_lines"]) if data.get("last_lines") else []
     data["stop_requested"] = bool(data.get("stop_requested"))
     return data

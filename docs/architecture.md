@@ -151,6 +151,15 @@ purpose), an invite code, or that the panel does not know (`Connection(known=Fal
   verified, 5 s timeout, at most 4 KB read). The answer is accepted only if it is an address the
   internet can reach. The test suite fails any connection that leaves the machine.
 
+**Windows Firewall (`core/firewall.py`).** Before each start, `core/game_runs.start` makes the
+server's rules match the ports its driver declares: one inbound allow rule per protocol, named
+`Game Central Hub - server <id> (UDP|TCP)`, limited to the executable it launches, replaced
+(delete, then add) on every start. Deleting the server removes them. `netsh` runs only through
+`firewall.RUNNER`. A failure never stops the start: it is written to the run log and kept as the
+runtime `notice`, which the server page shows with the ports to open by hand. `app.manage_firewall`
+(Settings → Network) turns it off. Drivers never touch the firewall. The installer removes the
+`GameHub Enshrouded UDP *` rules of earlier versions.
+
 The server page shows this in the *How to connect* block. It also shows a step guide for new
 servers (`core/guide.py`): install, configure, open the ports, start. The guide is worked out from
 the real state, and the ports step from the operator's confirmation (`ports_confirmed_at`).

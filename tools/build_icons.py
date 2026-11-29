@@ -12,7 +12,7 @@ NAMES = ["play", "square", "rotate-cw", "download", "upload", "copy", "check", "
          "memory-stick", "hard-drive", "globe", "wifi", "shield", "settings", "triangle-exclamation-point", "info",
          "chevron-right", "menu", "x", "log-out", "plus", "gamepad-2", "layout-dashboard", "activity",
          "folder-open", "trash", "terminal", "archive", "puzzle", "circle-check", "circle-x", "loader-circle",
-         "network", "lock", "key-round", "languages", "external-link", "circle-dot", "pause"]
+         "network", "lock", "key-round", "languages", "external-link", "circle-dot", "pause", "wrench"]
 out = Path(sys.argv[1])
 paths = {}
 for name in NAMES:

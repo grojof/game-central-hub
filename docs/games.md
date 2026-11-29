@@ -20,8 +20,12 @@ All Steam drivers are installed and updated with **Install / Update** (anonymous
 None of them has RCON or a clean shutdown: **Stop** terminates the process (the games save with their
 autosave). Make a backup before stopping if you have just made important changes.
 
-The panel's Windows firewall rule only opens the web port. You have to open the game ports
-(except for Enshrouded, whose driver does it) and forward them on the router.
+**Windows Firewall.** Before each start, the panel opens the game's ports for that game's program
+only: one rule per server and protocol, named `Game Central Hub - server <id> (UDP|TCP)`. The rule
+is replaced when the ports change and removed when you delete the server. Turn this off in
+**Settings → Network** if you manage the firewall yourself. If a rule cannot be created, the game
+starts anyway and its page says which ports to open by hand, until a later start succeeds. You still
+forward the ports on the router.
 
 ## How players connect
 
@@ -39,7 +43,7 @@ Each address comes joined with the game's port and has a **Copy** button that co
 | Enshrouded | `address:queryPort` in the server browser or *Join by IP* | `queryPort` UDP |
 | Conan Exiles Enhanced | `address:Port` with *Direct connect* | `Port` UDP (game) and `QueryPort` UDP |
 | Windrose | The invite code, shown after the first start | None (peer to peer) |
-| Generic | Whatever the game uses | The panel does not know them |
+| Generic | Whatever the game uses | The ones you enter in its **Ports** field (e.g. `UDP 7777, TCP 27015`); without them the panel does not know them |
 
 A new server also shows a step guide: install, configure, open the ports, start. The panel cannot
 see your router, so the ports step is ticked when you press **Done, they are open**. The guide
@@ -92,7 +96,7 @@ The panel says what happened; the job log (link under the result) has every Stea
 | The game was not downloaded (SteamCMD ended without a result) | Start the install again; it was already tried 3 times. Check the server's internet connection |
 | Needs a Steam account that owns it | Check that the App ID is the **dedicated server's**; games that need an account are not supported yet |
 | Steam has no dedicated server for Windows with this App ID | Check the App ID |
-| Its server program is missing | Run **Repair** (it validates every file) |
+| Its server program is missing | Press **Repair** on the server page: SteamCMD checks every file and downloads what is missing or damaged (saves and settings are kept) |
 | SteamCMD stopped working for 20 minutes | Start it again; if it repeats, check disk space and connection |
 | Interrupted because the panel stopped | Start it again |
 
@@ -104,8 +108,8 @@ The reason comes from the game's exit code; the last lines usually say exactly w
 |-----------|-------------|
 | `-1` (4294967295) | The game rejected its own configuration or could not start its network (ports, IP, invalid config). The last lines say which |
 | `0xC0000135` | A DLL is missing: Visual C++ Redistributable or, on Server Core, App Compatibility (see Windrose below) |
-| `0xC0000005` | The game crashed: repair the files, check mods |
-| `0xC000007B` | Damaged or wrong-architecture DLL: repair the files |
+| `0xC0000005` | The game crashed: **Repair** the files, check mods |
+| `0xC000007B` | Damaged or wrong-architecture DLL: **Repair** the files |
 
 ## Enshrouded
 

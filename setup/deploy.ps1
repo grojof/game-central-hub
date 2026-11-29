@@ -833,7 +833,7 @@ function Show-GamePort($Conn, [int]$ServerId) {
     Write-Host ""
     Write-Host "For players to join from the Internet, forward on the router:" -ForegroundColor White
     foreach ($p in $ports) { Write-Host "  $p  ->  $ip" -ForegroundColor White }
-    Write-Host "(The game driver opens the Windows firewall when the game starts.)"
+    Write-Host "(The panel opens these ports in Windows Firewall when the game starts; Settings > Network turns that off.)"
 }
 
 function Invoke-RestoreCopy($Conn, [int]$ServerId = 0) {

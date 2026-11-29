@@ -11,6 +11,7 @@ on:
     paths:
       - "setup/**"
       - "prerequisites.json"
+      - "core/firewall.py"
       - "requirements*.txt"
       - "tests/e2e/**"
       - ".github/workflows/installer-e2e.yml"
@@ -54,7 +55,7 @@ jobs:
           .github/scripts/Test-PushNeedsTests.ps1
           -BaseSha $env:BASE_SHA -BeforeSha $env:BEFORE_SHA -Action $env:EVENT_ACTION
           -Workflow $env:WORKFLOW_NAME -Repository $env:REPOSITORY
-          -Include '^(setup/|prerequisites\.json$|requirements[^/]*\.txt$|tests/e2e/|\.github/workflows/installer-e2e\.yml$|\.github/scripts/)'
+          -Include '^(setup/|prerequisites\.json$|core/firewall\.py$|requirements[^/]*\.txt$|tests/e2e/|\.github/workflows/installer-e2e\.yml$|\.github/scripts/)'
 
   installer-e2e:
     name: installer-e2e
