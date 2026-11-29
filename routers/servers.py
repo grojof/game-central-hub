@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request, Form, Depends
 from fastapi.responses import Response, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from core import connection, console, driver_texts, guide, process_stats, tail
-from drivers.base import Connection
+from drivers.base import Connection, format_ports, parse_ports
 from core import i18n
 from core.server_service import Refused
 from core.web import request_language, templates
@@ -24,7 +24,7 @@ from core.steamcmd_manager import detect_steamcmd
 import time
 from html import escape
 
-from core import game_runs, jobs, messages, server_service, steamcmd_job
+from core import firewall, game_runs, jobs, messages, server_service, steamcmd_job
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -144,9 +144,12 @@ def _connection_of(inst: dict, driver, config: dict) -> Connection:
 
 def _connect_view(request: Request, inst: dict, driver, config: dict) -> dict:
     """The "How to connect" block's data (spec server-connection)."""
-    app_cfg = _cfg(request)["app"]
-    return connection.view(_connection_of(inst, driver, config),
+    cfg = _cfg(request)
+    app_cfg = cfg["app"]
+    view = connection.view(_connection_of(inst, driver, config),
                            connection.local_addresses(app_cfg.get("host")), app_cfg.get("public_address"))
+    view["firewall_managed"] = firewall.managed(cfg)
+    return view
 
 
 @router.post("/{instance_id}/guide/ports", response_class=HTMLResponse)
@@ -185,7 +188,9 @@ async def server_controls(request: Request, instance_id: int, user=Depends(get_c
 def _start(request: Request, inst: dict, driver) -> dict:
     server_service.runtime_row(inst, driver)
     config = json.loads(inst["config_json"] or "{}")
-    return game_runs.start(inst["id"], driver, inst["install_path"], config, _cfg(request)["paths"]["data"])
+    cfg = _cfg(request)
+    return game_runs.start(inst["id"], driver, inst["install_path"], config, cfg["paths"]["data"],
+                           firewall_enabled=firewall.managed(cfg))
 
 
 @router.post("/{instance_id}/start", response_class=HTMLResponse)
@@ -227,12 +232,15 @@ def _controls_fragment(request: Request, row: dict) -> str:
     """The polled status (partials/server_controls.html); its ``data-running`` and ``data-busy``
     markers tell the page's script which buttons the state allows."""
     state = row["state"]
+    lang = request_language(request)
     reason = None
     if state == "crashed" and row.get("last_reason"):
-        reason = messages.render(row["last_reason"], request_language(request))
+        reason = messages.render(row["last_reason"], lang)
+    # The last start's notice, e.g. the firewall could not be opened (spec game-firewall).
+    notice = messages.render(row["notice"], lang) if row.get("notice") else None
     return templates.get_template("partials/server_controls.html").render(
         request=request, live={"id": row["server_id"], "state": state, "figures": process_stats.figures(row)},
-        reason=reason, running=state in ACTIVE_STATES, busy=state == "installing")
+        reason=reason, notice=notice, running=state in ACTIVE_STATES, busy=state == "installing")
 
 
 # ── Install / Update / Repair via SteamCMD (jobs) ─────────────────────────────
@@ -545,6 +553,11 @@ def _config_from_form(form, schema, previous: dict, driver, lang: str) -> tuple[
                     new_config[field.key] = _number(str(raw))
                 except ValueError:
                     errors.append(messages.message("server.config.invalid_number", field=label(field)))
+        elif field.type == "ports":
+            try:
+                new_config[field.key] = format_ports(parse_ports(str(raw or "")))
+            except ValueError:
+                errors.append(messages.message("server.config.invalid_ports", field=label(field)))
         elif field.type == "select":
             choices = [value for value, _ in field.options]
             if raw is None or raw == "":
@@ -630,6 +643,11 @@ async def delete_server(request: Request, instance_id: int, user=Depends(get_cur
     await _row(inst, get_driver(inst["driver_name"]))
     await asyncio.to_thread(game_runs.stop, instance_id)
     await database.delete_instance(instance_id)
+    if firewall.managed(_cfg(request)):
+        # Spec game-firewall "Rules are removed with the server": a failure never keeps the server.
+        if not await asyncio.to_thread(firewall.remove, instance_id):
+            logger.warning("Firewall rules %s / %s of the deleted server could not be removed",
+                           firewall.rule_name(instance_id, "UDP"), firewall.rule_name(instance_id, "TCP"))
     if request.headers.get("hx-request") == "true":    # the page goes to the dashboard by itself
         return Response(status_code=204, headers={"HX-Redirect": "/"})
     return RedirectResponse(url="/", status_code=303)

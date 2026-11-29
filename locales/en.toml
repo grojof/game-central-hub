@@ -19,11 +19,11 @@ stopping = "Stopping"
 crashed = "Crashed"
 
 [exit]
-access_violation = "The game crashed with an access violation (0xC0000005). Repair the game files, then check its last lines below."
+access_violation = "The game crashed with an access violation (0xC0000005). Repair the game files (Repair, on the server page), then check its last lines below."
 dll_not_found = "The game could not start because a DLL it needs is missing (0xC0000135). Install the Microsoft Visual C++ Redistributable (x64) and, on Server Core, the App Compatibility feature, then start it again."
 dll_init_failed = "A DLL the game needs failed to initialise (0xC0000142). Restart the machine and start the game again; if it happens again, reinstall the Visual C++ Redistributable (x64)."
-bad_image = "The game or one of its DLLs is damaged or built for another architecture (0xC000007B). Repair the game files."
-stack_buffer_overrun = "The game stopped itself after detecting memory corruption (0xC0000409). Repair the game files and check its last lines below."
+bad_image = "The game or one of its DLLs is damaged or built for another architecture (0xC000007B). Repair the game files (Repair, on the server page)."
+stack_buffer_overrun = "The game stopped itself after detecting memory corruption (0xC0000409). Repair the game files (Repair, on the server page) and check its last lines below."
 stack_overflow = "The game crashed with a stack overflow (0xC00000FD). Check its last lines below and its configuration."
 console_closed = "The game was closed from its console (Ctrl+C or the window was closed) (0xC000013A)."
 game_error = "The game stopped with an error of its own (exit code -1). Check its configuration (ports, IP address, server name) and its last lines below."
@@ -96,7 +96,7 @@ up_to_date = "The game was already up to date."
 
 [job.failed]
 not_downloaded = "SteamCMD finished but the game was not downloaded (no complete installation was found). Start the install again."
-executable_missing = "SteamCMD reported the game as installed, but its server program {executable} is missing. Run a repair."
+executable_missing = "SteamCMD reported the game as installed, but its server program {executable} is missing. Press Repair on the server page."
 steamcmd = "SteamCMD failed: \"{reason}\". Last lines of its output:\n{last_lines}"
 no_subscription = "This game can only be downloaded with a Steam account that owns it, and the panel only uses the anonymous account for now. Check that the App ID is the dedicated server's, not the game's."
 missing_configuration = "Steam has no dedicated server for Windows with App ID {app_id} (it does not exist or is not available to anonymous accounts). Check the App ID."
@@ -200,6 +200,9 @@ unexpected = "Unexpected error."
 
 network = "The panel could not be reached. Check the connection and try again."
 
+[firewall]
+failed = "Windows Firewall could not be opened for this game. Open {ports} (inbound) by hand, or check that the panel runs as its Windows service; the panel tries again at the next start."
+
 [system]
 title = "System status"
 refresh_note = "Updated every 3 s while this page is open."
@@ -250,6 +253,8 @@ start = "Start"
 stop = "Stop"
 restart = "Restart"
 install = "Install / Update"
+repair = "Repair"
+repair_help = "Check every file of the game with SteamCMD and download what is missing or damaged. Saves and settings are kept."
 
 [server.tab]
 console = "Console"
@@ -286,6 +291,7 @@ saved = "Configuration saved."
 file_not_written = "The configuration was saved in the panel, but the game's configuration file could not be written: {reason}"
 
 invalid_number = "{field}: enter a number (for example 8 or 1.5). Nothing was saved."
+invalid_ports = "{field}: enter each port as UDP or TCP followed by a number from 1 to 65535, separated by commas (for example UDP 7777, TCP 27015). Nothing was saved."
 required = "{field} cannot be empty. Nothing was saved."
 invalid_choice = "{field}: choose one of the options in the list. Nothing was saved."
 
@@ -352,6 +358,9 @@ imported = "Imported. Press Restore on the new row."
 [js.install]
 confirm = "Start the install, update or repair of this game with SteamCMD?"
 
+
+[js.repair]
+confirm = "Repair this game? SteamCMD checks every file and downloads what is missing or damaged; it takes longer than an update. Saves and settings are kept."
 [js.server]
 delete_confirm = "Remove this server from the panel? (its files are not deleted)"
 
@@ -492,9 +501,14 @@ other = "{count} running"
 one = "{count} server"
 other = "{count} servers"
 
+[connect.firewall]
+on = "The panel opens {ports} in Windows Firewall for this game when it starts."
+off = "The panel does not open {ports} in Windows Firewall: open them yourself, or turn it on in"
+settings = "Settings > Network"
+
 [connect]
 title = "How to connect"
-unknown = "The panel does not know which ports this game uses. Check the game's documentation for the ports to open and how players join."
+unknown = "The panel does not know which ports this game uses. Enter them in the Ports field of the Configuration tab (the game's documentation says which), so the panel can open them and show how players join."
 
 [connect.invite]
 label = "Invite code"
@@ -558,6 +572,9 @@ saved = "Public address saved."
 invalid = "Public address: enter an IP address or a host name such as mygames.duckdns.org (letters, digits, hyphens and dots)."
 detect_failed = "The public address could not be detected ({reason}). Enter it by hand: search \"what is my IP\" from a computer in this network."
 
+firewall = "Open each game's ports in Windows Firewall"
+firewall_help = "When a game starts, the panel lets in only that game's program on the ports it uses, and removes the rule when you delete the server. Turn it off if you manage the firewall yourself; rules already created stay until you delete their server."
+firewall_saved = "Firewall setting saved."
 [settings.data_confirm]
 help = "Folder of the panel's database and logs. The database is not moved: move it yourself while the panel is stopped, or the panel starts with an empty one."
 label = "I understand the database is not moved to the new folder."

@@ -9,6 +9,10 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Security
 
+- Game ports are opened in Windows Firewall **only for the game's program**. Until now
+  Enshrouded's rule let any program in on its port; the installer removes those old
+  `GameHub Enshrouded UDP *` rules. ([#19](https://github.com/grojof/game-central-hub/pull/19))
+
 - **Only administrators can change the installation folder.** The installer makes `C:\gamehub`
   readable and writable only by Administrators and SYSTEM. Until now any local user could replace
   a program there that Windows runs as SYSTEM, or read `config.yaml` and its `secret_key`. The first
@@ -36,6 +40,22 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   from one computer in total) that computer waits 15 minutes. ([#9](https://github.com/grojof/game-central-hub/pull/9))
 
 ### Added
+
+- **The panel opens each game's ports in Windows Firewall**, for every game, not just
+  Enshrouded:
+  - before each start, from the ports the game declares, for that game's program only;
+  - the rule follows port changes and is removed when you delete the server;
+  - turn it off in **Settings → Network** if you manage the firewall yourself;
+  - if a rule cannot be created, the game starts anyway and its page says which ports to open by
+    hand.
+
+  On Server Core this makes Conan Exiles Enhanced and generic servers reachable without manual
+  firewall work. ([#19](https://github.com/grojof/game-central-hub/pull/19))
+- **Repair** on the server page: SteamCMD checks every file of the game and downloads what is
+  missing or damaged, keeping saves and settings. Until now it was only possible with
+  `manage.py install-game --repair`. ([#19](https://github.com/grojof/game-central-hub/pull/19))
+- **Generic servers have a Ports field** (for example `UDP 7777, TCP 27015`), used for How to
+  connect and for the firewall. ([#19](https://github.com/grojof/game-central-hub/pull/19))
 
 - **Install without internet.** `deploy.bat` can download the prerequisites on your PC, verify them
   and send only what the server lacks (*Include the prerequisites*); the server then downloads
@@ -112,6 +132,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   repository. ([#2](https://github.com/grojof/game-central-hub/pull/2))
 
 ### Changed
+
+- `manage.py` speaks English, like the installer and the deploy tool, so `deploy.bat` shows
+  English messages throughout. The lines the deploy tool reads keep their format. ([#19](https://github.com/grojof/game-central-hub/pull/19))
 
 - **The panel runs with its own Python** (3.14.10, in `C:\gamehub\python`). The installer no
   longer installs or uses a Python of the system, and no longer creates `app\.venv`. On the first

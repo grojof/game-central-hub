@@ -90,6 +90,8 @@ def config_data(tmp_path: Path) -> dict:
             "session_expire_hours": 1,
             "default_admin_username": "admin",
             "default_admin_password": "test-admin-password",
+            # Tests that exercise the firewall turn it on and use the firewall_calls fixture.
+            "manage_firewall": False,
         },
         "paths": {
             "steamcmd": str(tmp_path / "steamcmd"),
@@ -246,3 +248,41 @@ def no_outgoing_connections(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", connect)
     monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+
+
+# ── Windows Firewall barrier (core/firewall.py, change game-firewall-and-repair D1) ───────────
+# The panel changes the firewall only through firewall.RUNNER. No test may reach the real one: on a
+# CI runner (an administrator) it would create or delete real rules.
+
+class FakeFirewall:
+    """Records netsh commands and answers an exit code per verb (add, delete, show)."""
+
+    def __init__(self) -> None:
+        self.commands: list[list[str]] = []
+        self.codes = {"add": 0, "delete": 0, "show": 1}     # show 1 = no such rule
+        self.fail_with = None
+
+    def __call__(self, args: list[str]) -> int:
+        self.commands.append(list(args))
+        if self.fail_with is not None:
+            return self.fail_with(args)
+        return self.codes[args[3]]
+
+
+@pytest.fixture(autouse=True)
+def no_firewall_changes(monkeypatch):
+    from core import firewall
+
+    def refuse(args):
+        raise AssertionError(f"Test reached the real firewall: {args}")
+
+    monkeypatch.setattr(firewall, "RUNNER", refuse)
+
+
+@pytest.fixture
+def firewall_calls(monkeypatch, no_firewall_changes) -> FakeFirewall:
+    from core import firewall
+
+    fake = FakeFirewall()
+    monkeypatch.setattr(firewall, "RUNNER", fake)
+    return fake

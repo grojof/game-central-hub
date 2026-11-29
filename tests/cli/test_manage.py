@@ -70,7 +70,7 @@ def test_restore_registers_the_backup_restores_and_reports_notes(run_manage, con
         zf.writestr("savegame_backup/3ad85aea-2.new", b"half written")
     code, out = run_manage("restore", "--id", str(sid), "--zip", str(backup))
     assert code == 0, out
-    assert any("Restaurados 2 archivos" in line for line in out)
+    assert any("Restored 2 files." in line for line in out)
     assert any("203.0.113.45" in line for line in out)  # foreign bind IP reset note
     backups_dir = tmp_path / "gameservers" / "backups"
     assert len(list(backups_dir.glob("Restore_Me_import_old_copy_*.zip"))) == 1
@@ -136,3 +136,27 @@ def test_output_is_ascii_only(run_manage, monkeypatch):
     # The deploy tool reads this output through PowerShell remoting pipes.
     code, out = run_manage("create-server", "--driver", "no-such-game", "--name", "Ñandú")
     assert all(line.isascii() for line in out)
+
+
+# --- the operator messages are English, the lines the deploy tool parses keep their format -----
+# (change game-firewall-and-repair, D9)
+
+def test_messages_are_english_and_machine_lines_keep_their_format(run_manage, monkeypatch, tmp_path):
+    code, out = run_manage("create-server", "--driver", "enshrouded", "--name", "Words")
+    assert code == 0
+    sid = _server_id(out)
+    assert any(line.startswith(f"Server created: id {sid} in ") for line in out)
+    assert f"ID={sid}" in out
+    code, out = run_manage("create-server", "--driver", "enshrouded", "--name", "Words")
+    assert any(line.startswith(f"Already exists: id {sid} in ") for line in out) and f"ID={sid}" in out
+    code, out = run_manage("create-server", "--driver", "windrose", "--name", "Words")
+    assert code == 1 and out[-1] == "ERROR: 'Words' already exists with another driver (enshrouded)."
+    code, out = run_manage("create-server", "--driver", "no-such-game", "--name", "X")
+    assert out[-1] == "ERROR: Unknown driver: no-such-game"
+    code, out = run_manage("restore", "--id", "999", "--zip", str(tmp_path / "x.zip"))
+    assert code == 1 and out[-1] == "ERROR: There is no server with id 999."
+    monkeypatch.delenv("GAMEHUB_NEW_PASSWORD_B64", raising=False)
+    code, out = run_manage("secure")
+    assert code == 1 and out[-1].startswith("ERROR: GAMEHUB_NEW_PASSWORD_B64 is missing")
+    code, out = run_manage("servers")
+    assert any(line.startswith(f"{sid}|Words|enshrouded|") for line in out)

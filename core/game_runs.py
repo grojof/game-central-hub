@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core import exit_codes, game_process, jobs, messages, process_watch, runtime, tail
+from core import exit_codes, firewall, game_process, jobs, messages, process_watch, runtime, tail
 from core.logfiles import LogWriter, run_log_path
 from core.process_watch import Identity, ProcessHandle
 from core.processes import kill_tree
@@ -106,8 +106,37 @@ def _crash_at_launch(server_id: int, log: LogWriter, error: Exception) -> dict[s
                               last_exit_at=_now(), last_lines=[], pid=None)
 
 
-def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir: str | Path) -> dict[str, Any]:
-    """Start a stopped or crashed server; raises StartRefused if it cannot start now."""
+def _open_firewall(server_id: int, driver: Any, install_path: str, config: dict, command: list,
+                   log: LogWriter, enabled: bool) -> None:
+    """Make the server's firewall rules match its declared ports (design D3) and keep the outcome
+    as the server's notice: a stored message when it failed, nothing otherwise."""
+    if not enabled:
+        runtime.update_fields(server_id, notice=None)
+        return
+    try:
+        connection = driver.get_connection(install_path, config) if hasattr(driver, "get_connection") else None
+        ports = connection.ports if connection is not None else ()
+    except Exception as exc:     # a driver that cannot read its own config: nothing to open
+        log.write(f"Firewall: the game's ports could not be read ({exc!r})")
+        ports = ()
+    program = firewall.resolve_program(str(command[0]), install_path) if command else None
+    result = firewall.ensure(server_id, program, ports)
+    if result.ok:
+        if result.ports:
+            log.write(f"Firewall: {firewall.ports_text(result.ports)} open for {program}")
+        runtime.update_fields(server_id, notice=None)
+        return
+    text = firewall.ports_text(result.ports)
+    log.write(f"Firewall: could not open {text} ({result.detail}); the game starts anyway")
+    runtime.update_fields(server_id, notice=messages.message("firewall.failed", ports=text))
+
+
+def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir: str | Path,
+          firewall_enabled: bool = False) -> dict[str, Any]:
+    """Start a stopped or crashed server; raises StartRefused if it cannot start now.
+
+    With ``firewall_enabled`` the ports the driver declares are opened for the game's executable
+    first (spec game-firewall); a firewall failure is a notice, never a reason not to start."""
     with _server_locks[server_id]:
         active = jobs.active_job(server_id)
         if active:
@@ -129,6 +158,7 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
             command = driver.get_start_command(install_path, config)
         except Exception as exc:
             return _crash_at_launch(server_id, log, exc)
+        _open_firewall(server_id, driver, install_path, config, command, log, firewall_enabled)
         log.write("Starting: " + " ".join(str(part) for part in command))
         game_log = driver.get_log_path(install_path) if hasattr(driver, "get_log_path") else None
         tails = [("console", _follow(console, from_start=True))]

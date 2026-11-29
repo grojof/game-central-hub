@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 import psutil
 
-from core import connection, i18n, messages
+from core import connection, firewall, i18n, messages
 from core.server_service import Refused
 from core.web import request_language, templates
 
@@ -51,6 +51,7 @@ def _render(request: Request, cfg: dict, user, saved: bool = False, error: str |
         "settings.html",
         context={"cfg": cfg, "steamcmd": steamcmd, "user": user, "saved": saved, "error": error,
                  "public_address": cfg["app"].get("public_address"), "disks": _disks(cfg),
+                 "manage_firewall": firewall.managed(cfg),
                  "data_moved": data_moved},
         status_code=status_code,
     )
@@ -108,15 +109,15 @@ async def settings_save(request: Request, user=Depends(get_current_user)):
 
 # ── Network: the public address (spec server-connection, design D7) ───────────────────────────
 
-def _store_public_address(request: Request, value: str | None):
-    """Save the public address (None clears it); the running configuration changes only once the
-    file is written."""
+def _store_network_setting(request: Request, key: str, value, saved: str):
+    """Save one ``app`` setting of the Network card (None removes it) and answer the card; the
+    running configuration changes only once the file is written."""
     current = _cfg(request)
     cfg = copy.deepcopy(current)
     if value is None:
-        cfg["app"].pop("public_address", None)
+        cfg["app"].pop(key, None)
     else:
-        cfg["app"]["public_address"] = value
+        cfg["app"][key] = value
     try:
         save_config(cfg, request.app.state.config_path)
     except ConfigError as exc:
@@ -125,7 +126,19 @@ def _store_public_address(request: Request, value: str | None):
     current.clear()
     current.update(cfg)
     return templates.TemplateResponse(request, "partials/network_settings.html",
-                                      context={"public_address": value, "network_saved": True})
+                                      context={"public_address": cfg["app"].get("public_address"),
+                                               "manage_firewall": firewall.managed(cfg), "network_saved": saved})
+
+
+def _store_public_address(request: Request, value: str | None):
+    return _store_network_setting(request, "public_address", value, "address")
+
+
+@router.post("/firewall", response_class=HTMLResponse)
+async def firewall_save(request: Request, user=Depends(get_current_user)):
+    """Whether the panel opens each game's ports in Windows Firewall (spec game-firewall)."""
+    form = await request.form()
+    return _store_network_setting(request, "manage_firewall", "manage_firewall" in form, "firewall")
 
 
 @router.post("/public-address", response_class=HTMLResponse)

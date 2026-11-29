@@ -83,6 +83,7 @@ Describe 'Invoke-ServerSetup (main program)' {
         Mock Restore-PythonRuntime { $script:calls.Add('restore') }
         Mock Initialize-AppConfig { $script:calls.Add('config'); 9090 }
         Mock Add-PanelFirewallRule { }
+        Mock Remove-LegacyGameFirewallRule { $script:calls.Add('legacy') }
         Mock Install-Service { $script:calls.Add('service') }
         Mock Test-Panel { 'OK HTTP 200' }
         Mock Complete-PythonRuntime { $script:calls.Add('complete') }
@@ -99,8 +100,8 @@ Describe 'Invoke-ServerSetup (main program)' {
             [array]::IndexOf($order, $early) | Should -BeLessThan ([array]::IndexOf($order, 'stop')) -Because "$early happens while the panel still runs"
         }
         [array]::IndexOf($order, 'guard') | Should -Be 0
-        ($order | Where-Object { $_ -in 'stop', 'copy', 'swap', 'config', 'service', 'start', 'complete', 'prune', 'report' }) |
-            Should -Be @('stop', 'copy', 'swap', 'config', 'service', 'start', 'complete', 'prune', 'report')
+        ($order | Where-Object { $_ -in 'stop', 'copy', 'swap', 'config', 'legacy', 'service', 'start', 'complete', 'prune', 'report' }) |
+            Should -Be @('stop', 'copy', 'swap', 'config', 'legacy', 'service', 'start', 'complete', 'prune', 'report')
         Should -Invoke Initialize-AppConfig -Times 1 -Exactly -ParameterFilter { $Python -eq (Join-Path $InstallRoot 'python\python.exe') }
         Should -Invoke Install-Service -Times 1 -Exactly -ParameterFilter { $WinSWExe -eq 'C:\cache\winsw\WinSW-x64.exe' }
     }
@@ -298,5 +299,36 @@ Describe 'Copy-Application' {
 
     It 'fails clearly when the exclusion list is missing' {
         { Get-RuntimeExclusion -Path (Join-Path $TestDrive 'missing.txt') } | Should -Throw '*missing.txt*'
+    }
+}
+
+Describe 'Remove-LegacyGameFirewallRule' {
+    BeforeEach {
+        Mock Write-Host { }
+        $script:warnings = @()
+        Mock Write-Warn { $script:warnings += $Message }
+    }
+
+    It 'removes only the old per-port Enshrouded rules (Update over a server with an old rule)' {
+        $old = @([pscustomobject]@{ DisplayName = 'GameHub Enshrouded UDP 15637' }, [pscustomobject]@{ DisplayName = 'GameHub Enshrouded UDP 17061' })
+        Mock Get-NetFirewallRule { $old } -ParameterFilter { $DisplayName -eq 'GameHub Enshrouded UDP *' }
+        Mock Remove-NetFirewallRule { }
+        Remove-LegacyGameFirewallRule
+        Should -Invoke Get-NetFirewallRule -Times 1 -Exactly -ParameterFilter { $DisplayName -eq 'GameHub Enshrouded UDP *' }
+        Should -Invoke Remove-NetFirewallRule -Times 2 -Exactly -Because 'one call per old rule piped in'
+    }
+
+    It 'does nothing and says nothing when there is no old rule (No old rule)' {
+        Mock Get-NetFirewallRule { @() }
+        Mock Remove-NetFirewallRule { }
+        Remove-LegacyGameFirewallRule
+        Should -Invoke Remove-NetFirewallRule -Times 0 -Exactly
+        $script:warnings | Should -BeNullOrEmpty
+    }
+
+    It 'only warns when they cannot be removed' {
+        Mock Get-NetFirewallRule { throw 'access denied' }
+        { Remove-LegacyGameFirewallRule } | Should -Not -Throw
+        ($script:warnings -join ' ') | Should -BeLike '*Enshrouded*access denied*'
     }
 }

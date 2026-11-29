@@ -11,12 +11,37 @@ logger = logging.getLogger(__name__)
 class ConfigField:
     key: str
     label: str
-    type: str  # text | number | checkbox | password | select | textarea
+    type: str  # text | number | checkbox | password | select | textarea | ports (see parse_ports)
     default: Any = None
     required: bool = False
     placeholder: str = ""
     options: list[tuple[str, str]] = field(default_factory=list)  # [(value, label), ...]
     help_text: str = ""
+
+
+def parse_ports(text: str) -> tuple["Port", ...]:
+    """The ports of a ``ports`` field, such as ``UDP 7777, TCP 27015``: comma-separated entries of a
+    protocol (UDP or TCP, any case) and a port number from 1 to 65535; duplicates dropped, order
+    kept, empty text means none. Raises ValueError on anything else."""
+    ports: list[Port] = []
+    if not str(text or "").strip():
+        return ()
+    for entry in str(text).split(","):
+        parts = entry.split()
+        if len(parts) != 2 or parts[0].upper() not in ("UDP", "TCP") or not parts[1].isdigit():
+            raise ValueError(f"not a port: {entry.strip()!r}")
+        number = int(parts[1])
+        if not 1 <= number <= 65535:
+            raise ValueError(f"port out of range: {number}")
+        port = Port(parts[0].upper(), number, "game")
+        if port not in ports:
+            ports.append(port)
+    return tuple(ports)
+
+
+def format_ports(ports) -> str:
+    """The normalised text of a ``ports`` field: ``UDP 7777, TCP 27015``."""
+    return ", ".join(f"{p.protocol} {p.number}" for p in ports)
 
 
 def valid_port(value, default: int) -> int:

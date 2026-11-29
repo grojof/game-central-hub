@@ -34,7 +34,7 @@ message that names the file and, for YAML errors, the line. The service log
 
 ## Editing it
 
-- **Panel's Settings page** (`/settings`): `public_address`, `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. The page marks the settings that apply after a restart of the service: the folders and the session settings.
+- **Panel's Settings page** (`/settings`): `public_address`, `manage_firewall`, `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. The page marks the settings that apply after a restart of the service: the folders and the session settings.
 - Changing `paths.data` requires ticking a confirmation. The database is **not** moved: stop the service, move `hub.db` yourself, then start it again. Otherwise the panel starts with an empty database.
 - **By hand** with an editor and `Restart-Service gamehub_service`.
 
@@ -66,6 +66,12 @@ app:
   # Optional. The address players outside your network use: an IP or a host name (DDNS).
   # The server pages show it joined with each game's port, ready to copy. Set it in
   # Settings > Network, by hand or with Detect (see below). Without it the pages say how to set it.
+
+  manage_firewall: true
+  # Optional, true when missing. Before each start the panel opens the game's ports in Windows
+  # Firewall for that game's program, and removes the rule when the server is deleted. Set it to
+  # false (Settings > Network) if you manage the firewall yourself; rules already created stay
+  # until their server is deleted.
 
   default_admin_username: "admin"
   default_admin_password: "admin"

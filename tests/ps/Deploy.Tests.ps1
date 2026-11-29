@@ -241,3 +241,15 @@ Describe 'Get-GameServer' {
         $servers.Count | Should -Be 0
     }
 }
+
+Describe 'Show-GamePort' {
+    It 'says the panel opens the ports in Windows Firewall, and where to turn it off' {
+        $script:printed = @()
+        Mock Write-Host { $script:printed += "$Object" }
+        Mock Invoke-Manage { [pscustomobject]@{ Code = 0; Lines = @('UDP 7777 game', 'UDP 27015 query') } }
+        Mock Get-TargetState { [pscustomobject]@{ IPs = @('192.168.1.20') } }
+        Show-GamePort -Conn @{ Local = $true } -ServerId 1
+        ($script:printed -join ' ') | Should -BeLike '*panel opens these ports in Windows Firewall*Settings > Network*'
+        ($script:printed -join ' ') | Should -Not -BeLike '*driver opens*'
+    }
+}

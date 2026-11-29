@@ -10,7 +10,8 @@ import pytest
 from playwright.sync_api import expect
 
 import database
-from core import i18n, jobs
+from core import i18n, jobs, runtime
+from core.runtime import State
 
 
 @pytest.fixture
@@ -123,3 +124,48 @@ def test_a_refused_htmx_action_goes_to_the_alerts_and_keeps_the_target(page, pan
     expect(_alert(page)).to_contain_text(i18n.t("en", "backup.restore.stop_first"))
     expect(page.locator("#restore-msg")).to_be_empty()
     panel.http.post(f"/servers/{sid}/stop")
+
+
+# --- Repair (spec game-install-jobs "Repair from the server page") ------------------------------
+
+def _mark_installed(sid) -> None:
+    """What a finished install leaves in the stored state (the page reads it, not the disk)."""
+    runtime.transition(sid, State.INSTALLING)
+    runtime.transition(sid, State.STOPPED)
+
+
+def _installed_server(panel) -> int:
+    sid = _not_installed_server(panel)
+    panel.http.get(f"/servers/{sid}")            # the panel stores the state from the disk
+    _mark_installed(sid)
+    return sid
+
+
+def test_repair_is_available_only_for_an_installed_game(page, panel, panel_db):
+    sid = _not_installed_server(panel)
+    page.goto(f"/servers/{sid}")
+    expect(page.locator("#btn-repair")).to_be_disabled()
+    _mark_installed(sid)
+    page.goto(f"/servers/{sid}")
+    expect(page.locator("#server-status [data-state]")).to_have_attribute("data-state", "stopped")
+    expect(page.locator("#btn-repair")).to_be_enabled()
+
+
+def test_repair_asks_first_and_sends_a_repair(page, panel, panel_db):
+    # Scenarios "Repair an installed game" (the request; SteamCMD is not on this machine) and
+    # "Cancel the confirmation"
+    sid = _installed_server(panel)
+    page.goto(f"/servers/{sid}")
+    sent = []
+    page.on("request", lambda request: sent.append(request.post_data) if request.url.endswith(f"/servers/{sid}/install") else None)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.click("#btn-repair")
+    page.wait_for_timeout(300)
+    assert sent == [], "cancelled: nothing is sent"
+    asked = []
+    page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))
+    page.click("#btn-repair")
+    expect(_alert(page)).to_contain_text(i18n.t("en", "steamcmd.not_detected"))
+    assert asked == [i18n.t("en", "js.repair.confirm")]
+    assert sent and "kind=repair" in sent[-1]
+    expect(page.locator("#btn-repair")).to_be_enabled()

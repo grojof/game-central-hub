@@ -23,9 +23,7 @@ Backup target:
 
 import json
 import logging
-import os
 import socket
-import subprocess
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
@@ -103,42 +101,10 @@ class EnshroudedDriver(GameDriver):
         log_dir = Path(install_path) / (data.get("logDirectory") or "./logs")
         return str(log_dir / "enshrouded_server.log")
 
-    def pre_start(self, install_path: str) -> None:
-        self._ensure_firewall_rule(install_path)
-
     def get_connection(self, install_path: str, config: dict) -> Connection:
         # The query port is the game's only port (players and the server list use it).
         port = valid_port(self._load(install_path).get("queryPort"), DEFAULT_QUERY_PORT)
         return Connection(ports=(Port("UDP", port, "query"),), known=True)
-
-    def _ensure_firewall_rule(self, install_path: str) -> None:
-        """Open the UDP query port in Windows Firewall (best-effort, idempotent).
-
-        On Windows Server Core nothing else will open it and players cannot connect.
-        The hub service runs as LocalSystem, so netsh has the rights it needs.
-        """
-        if os.name != "nt":
-            return
-        try:
-            port = int(self._load(install_path).get("queryPort") or DEFAULT_QUERY_PORT)
-        except (TypeError, ValueError):
-            port = DEFAULT_QUERY_PORT
-        rule = f"GameHub Enshrouded UDP {port}"
-        try:
-            show = subprocess.run(
-                ["netsh", "advfirewall", "firewall", "show", "rule", f"name={rule}"],
-                capture_output=True, timeout=15,
-            )
-            if show.returncode == 0:
-                return
-            subprocess.run(
-                ["netsh", "advfirewall", "firewall", "add", "rule", f"name={rule}",
-                 "dir=in", "action=allow", "protocol=UDP", f"localport={port}"],
-                capture_output=True, timeout=15, check=True,
-            )
-            logger.info("Added firewall rule: %s", rule)
-        except Exception as e:
-            logger.warning("Could not ensure firewall rule %s: %s", rule, e)
 
     # ------------------------------------------------------------------ #
     # Backup                                                               #

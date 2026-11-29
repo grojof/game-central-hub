@@ -67,6 +67,7 @@ too. Details: [translating.md](translating.md).
 | `number` | `<input type="number">`: integer or decimal; any other value is refused and nothing is saved |
 | `checkbox` | `<input type="checkbox">` |
 | `select` | `<select>` — requires `options=[("value", "Label"), ...]`; a value not in the list is refused |
+| `ports` | `<input type="text">` — a list such as `UDP 7777, TCP 27015` (UDP or TCP, 1-65535), stored normalised; anything else is refused. Read it with `drivers.base.parse_ports` in `get_connection` |
 | `textarea` | `<textarea>` |
 
 ## Read and write the game's configuration file
@@ -111,10 +112,10 @@ the install folder; a path elsewhere is treated as absent.
 | `requires = ["steamcmd"]` | `[]` | Require SteamCMD before installing |
 | `prerequisites = ("vc_runtime", ...)` | `()` | What the game needs from Windows: ids of `game_prerequisites` in `prerequisites.json`. The System page and the installer summary list the game as "needed by" when one is missing |
 | `get_log_path(path)` | `None` | File that the panel console follows with *tail* |
-| `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
+| `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs (never the firewall: the panel opens the ports `get_connection` declares) |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
 | `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a catalog message (`message("game.…", ...)`) for the UI |
-| `get_connection(path, config)` | unknown | Say how players connect (see below) |
+| `get_connection(path, config)` | unknown | Say how players connect (see below). Its ports are also the ones the panel opens in Windows Firewall for `server_executable` |
 
 Mixins and extras:
 
@@ -158,7 +159,7 @@ If the driver has `steam_app_id` and `server_executable`, the panel installs, up
 
 ## Existing drivers for reference
 
-- `drivers/enshrouded.py` — JSON config that keeps unknown keys, firewall in `pre_start`, restore hooks
+- `drivers/enshrouded.py` — JSON config that keeps unknown keys, restore hooks
 - `drivers/windrose.py` — Unreal Engine 5 (`UE5DriverMixin`), log to file, world selector
 - `drivers/conan_exiles_enhanced.py` — three `.ini` files, Steam Workshop mods
 - `drivers/generic.py` — any executable, minimal configuration

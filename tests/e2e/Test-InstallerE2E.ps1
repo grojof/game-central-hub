@@ -101,6 +101,8 @@ function Remove-InstallerE2E {
         }
     }
     Get-NetFirewallRule -DisplayName "Game Central Hub ($ServiceName)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    # A failed run may leave the e2e game server's own rule (the panel removes it when it deletes the server).
+    Get-NetFirewallRule -DisplayName "Game Central Hub - server *" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     # Games are detached from the service: a failed run may leave the mock game behind.
     Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*mock_server.py*" } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -175,7 +177,7 @@ $serverId = (& $python (Join-Path $app "manage.py") servers | Select-String -Pat
     ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1)
 Assert-True ([bool]$serverId) "a generic server was created through the panel (id $serverId)"
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/config" -Method Post -WebSession $web `
-    -Body @{ executable = $python; arguments = $mock } | Out-Null
+    -Body @{ executable = $python; arguments = $mock; ports = "udp 27999" } | Out-Null
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId/start" -Method Post -WebSession $web | Out-Null
 
 function Get-ServerState([object]$Session) {
@@ -208,4 +210,18 @@ $deadline = (Get-Date).AddSeconds(30)
 while ((Get-ServerState $web2) -ne "stopped" -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 Assert-True ((Get-ServerState $web2) -eq "stopped") "stopping from the panel after the re-attach works"
 Assert-True (@(Get-MockProcess).Count -eq 0) "no game process is left"
+
+Write-Check "the panel opened the game's port in Windows Firewall for its executable only, and removes it with the server"
+$ruleName = "Game Central Hub - server $serverId (UDP)"
+$rule = @(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)
+Assert-True ($rule.Count -eq 1) "the rule '$ruleName' exists"
+Assert-True ($rule[0].Direction -eq "Inbound" -and $rule[0].Action -eq "Allow" -and "$($rule[0].Enabled)" -eq "True") "it is an enabled inbound allow rule"
+$program = ($rule[0] | Get-NetFirewallApplicationFilter).Program
+Assert-True ($program -ieq $python) "it is limited to the game's executable (got $program)"
+$filter = $rule[0] | Get-NetFirewallPortFilter
+Assert-True ($filter.Protocol -eq "UDP" -and "$($filter.LocalPort)" -eq "27999") "it opens UDP 27999 (got $($filter.Protocol) $($filter.LocalPort))"
+Assert-True (@(Get-NetFirewallRule -DisplayName "Game Central Hub - server $serverId (TCP)" -ErrorAction SilentlyContinue).Count -eq 0) "there is no TCP rule: the server declares no TCP port"
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId" -Method Delete -WebSession $web2 `
+    -Headers @{ "HX-Request" = "true" } | Out-Null
+Assert-True (@(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue).Count -eq 0) "deleting the server removed its rule"
 Write-Check "installer end-to-end check passed"

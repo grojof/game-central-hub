@@ -26,6 +26,8 @@
       {% if driver and driver.steam_app_id %}
       <button id="btn-install" type="button" class="gh-btn" onclick="confirmInstall()">
         {{- icon('download') }}<span>{{ t('server.action.install') }}</span></button>
+      <button id="btn-repair" type="button" class="gh-btn" onclick="confirmRepair()" title="{{ t('server.action.repair_help') }}">
+        {{- icon('wrench') }}<span>{{ t('server.action.repair') }}</span></button>
       {% endif %}
       <button id="btn-delete" type="button" class="gh-btn gh-btn-ghost" onclick="deleteServer(this)">
         {{- icon('trash') }}<span>{{ t('ui.delete') }}</span></button>
@@ -163,8 +165,9 @@
           <input id="field-{{ field.key }}" type="password" name="{{ field.key }}" value="" autocomplete="new-password"
                  placeholder="{{ t('server.config.password_keep') if config.get(field.key) else field.placeholder }}" class="gh-field">
             {% else %}
-          <input id="field-{{ field.key }}" type="{{ field.type }}" name="{{ field.key }}"
+          <input id="field-{{ field.key }}" type="{{ 'text' if field.type == 'ports' else field.type }}" name="{{ field.key }}"
                  value="{{ config.get(field.key, field.default or '') }}" placeholder="{{ field.placeholder }}"
+                 {% if field.type == 'ports' %}translate="no" spellcheck="false" autocomplete="off"{% endif %}
                  {% if field.required %}required{% endif %} class="gh-field">
             {% endif %}
           {% endif %}
@@ -453,7 +456,7 @@
   }
 
   // ── Server controls ──────────────────────────────────────────────────────
-  const CONTROL_BTNS = ['btn-start', 'btn-stop', 'btn-restart', 'btn-install'];
+  const CONTROL_BTNS = ['btn-start', 'btn-stop', 'btn-restart', 'btn-install', 'btn-repair'];
   // While the install request is on its way; afterwards the page itself says whether a job runs.
   let _installRequested = false;
 
@@ -473,11 +476,12 @@
   }
 
   // The buttons the server's current state allows (from the last status fragment).
-  function setActionBtns(running) {
+  function setActionBtns(running, installed) {
     const start   = document.getElementById('btn-start');
     const stop    = document.getElementById('btn-stop');
     const restart = document.getElementById('btn-restart');
     const install = document.getElementById('btn-install');
+    const repair  = document.getElementById('btn-repair');
     if (!start) return;
     if (installing() || serverBusy()) {
       controls().forEach(b => { b.disabled = true; });
@@ -487,11 +491,13 @@
     stop.disabled    = !running;
     restart.disabled = !running;
     if (install) install.disabled = false;
+    // Repair validates an installed game's files: only installed and stopped (spec game-install-jobs).
+    if (repair) repair.disabled = running || !installed;
   }
 
   function refreshActionBtns() {
     const marker = document.querySelector('#server-status [data-running]');
-    setActionBtns(marker ? marker.dataset.running === '1' : false);
+    setActionBtns(marker ? marker.dataset.running === '1' : false, marker ? marker.dataset.installed === '1' : false);
   }
 
   // act() re-enables what it locked; then the server's state decides what is really allowed.
@@ -538,8 +544,18 @@
   async function confirmInstall() {
     // The server refuses (and says why) if the game is running or another job is active.
     if (!confirm(t('js.install.confirm'))) return;
+    await requestInstall(null);
+  }
+
+  async function confirmRepair() {
+    // A full validation of every file: the same job, progress and refusals as Install / Update.
+    if (!confirm(t('js.repair.confirm'))) return;
+    await requestInstall(new URLSearchParams({kind: 'repair'}));
+  }
+
+  async function requestInstall(body) {
     _installRequested = true;
-    const res = await act('/servers/{{ server.id }}/install', {method: 'POST', lock: controls()});
+    const res = await act('/servers/{{ server.id }}/install', {method: 'POST', body: body || undefined, lock: controls()});
     _installRequested = false;
     if (res) {
       const container = document.getElementById('install-progress-container');

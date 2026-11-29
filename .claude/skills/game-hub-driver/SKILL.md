@@ -49,6 +49,9 @@ metadata:
    graceful shutdown to save the world.
 10. Write tests for the driver's config read/write and restore hooks with synthetic files in a
     temporary folder (never real user saves).
+11. **Never change the firewall**: declare the ports players use in `get_connection`. The panel
+    opens them in Windows Firewall for `server_executable` before every start, replaces the rule
+    when they change and removes it with the server (`core/firewall.py`, spec `game-firewall`).
 
 ## Contract (`drivers/base.py`)
 
@@ -61,8 +64,8 @@ Optional hooks:
 |------|---------|------------|
 | `read_config_file(path)` / `write_config_file(path, config)` | `{}` / no-op | Map the game's config file to the form fields |
 | `get_log_path(path)` | `None` | File the console tails |
-| `get_connection(path, config)` | `Connection()` (unknown) | How players connect: `Connection(ports=(Port("UDP", n, "game"), ...), known=True)` with numbers read from the game's file (`valid_port(value, default)`), or `Connection(invite_code=code or None, known=True)`. Feeds the *How to connect* block, the step guide and `get_ports()`. Never guess: an unknown game keeps the default |
-| `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs, firewall rules |
+| `get_connection(path, config)` | `Connection()` (unknown) | How players connect: `Connection(ports=(Port("UDP", n, "game"), ...), known=True)` with numbers read from the game's file (`valid_port(value, default)`), or `Connection(invite_code=code or None, known=True)`. Feeds the *How to connect* block, the step guide, `get_ports()` and the firewall rules the panel keeps. Never guess: an unknown game keeps the default |
+| `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs (never the firewall: see rule 11) |
 | `restore_fallback_path(path, member)` | `None` | Place ZIP entries that don't match `get_backup_paths()` (e.g. loose save files) |
 | `pre_restore(path, destinations)` | `None` | Move the current save aside, only if `destinations` touch it; return `message(key, ...)` |
 | `post_restore(path)` | `None` | Fix values from another machine (bind IP, absolute paths); return `message(key, ...)` |
@@ -82,6 +85,7 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 | `checkbox` | checkbox | boolean |
 | `select` | select | needs `options=[("value", "Label"), ...]` |
 | `textarea` | textarea | multi-line text |
+| `ports` | text input | `UDP 7777, TCP 27015`; validated (UDP or TCP, 1-65535) and stored normalised. Parse it with `drivers.base.parse_ports` in `get_connection` (the generic driver does) |
 
 ## Texts and errors
 
@@ -99,13 +103,13 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 
 ## Reference drivers
 
-- `drivers/enshrouded.py`: JSON config that keeps unknown keys, firewall rule in `pre_start`,
-  all restore hooks, `get_connection` (query port).
+- `drivers/enshrouded.py`: JSON config that keeps unknown keys, all restore hooks,
+  `get_connection` (query port).
 - `drivers/windrose.py`: Unreal Engine 5 (`UE5DriverMixin`), log file, Steamworks DLL copy, worlds.
 - `drivers/conan_exiles_enhanced.py`: three INI files, Steam Workshop mods, `get_connection` with
   game and query ports.
 - `drivers/windrose.py` `get_connection`: invite code instead of ports.
-- `drivers/generic.py`: any executable.
+- `drivers/generic.py`: any executable; its ports come from a `ports` field.
 - Template: [assets/driver_template.py](assets/driver_template.py). User docs: `docs/adding-drivers.md`.
 
 ## Check it loads

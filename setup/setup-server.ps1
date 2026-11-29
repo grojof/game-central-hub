@@ -676,6 +676,20 @@ function Add-PanelFirewallRule([int]$Port) {
     Write-OK "Firewall ready"
 }
 
+function Remove-LegacyGameFirewallRule {
+    # Earlier Enshrouded drivers opened their port to any program under this name; the panel now
+    # keeps one rule per server limited to the game's executable (spec panel-installer "Old per-game
+    # firewall rules removed"). Best-effort: a failure is only a warning.
+    try {
+        $old = @(Get-NetFirewallRule -DisplayName 'GameHub Enshrouded UDP *' -ErrorAction SilentlyContinue)
+        if (-not $old) { return }
+        $old | Remove-NetFirewallRule
+        Write-OK "Removed $($old.Count) old Enshrouded firewall rule(s); the panel opens each game's ports itself now"
+    } catch {
+        Write-Warn "The old Enshrouded firewall rules could not be removed: $($_.Exception.Message)"
+    }
+}
+
 function Test-Panel([int]$Port) {
     $url = "http://127.0.0.1:$Port/login"
     Start-Sleep -Seconds 4
@@ -820,6 +834,7 @@ function Invoke-ServerSetup {
         Set-Location $AppDir
         $port = Initialize-AppConfig -Python $python -ConfigPath (Join-Path $AppDir "config.yaml")
         Add-PanelFirewallRule -Port $port
+        Remove-LegacyGameFirewallRule
         Install-Service -WinSWExe $files["winsw"] -Port $port | Out-Null
     } catch {
         # Do not leave the panel down: previous runtime back, previous service started again.
