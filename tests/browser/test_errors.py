@@ -44,15 +44,25 @@ def test_start_refused_shows_why_and_unlocks_the_buttons(page, panel):
     expect(page.locator("#server-status [data-state]")).to_have_attribute("data-state", "not_installed")
 
 
+def _status_refreshed_live(page):
+    """Hide and show the tab, as an operator switching tabs: the stream reopens and sends a fresh
+    status snapshot, which replaces the status fragment."""
+    page.evaluate("""() => new Promise(resolve => {
+        document.addEventListener('panel:live', e => { if (e.detail.target === 'server-status') resolve(); });
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});
+        document.dispatchEvent(new Event('visibilitychange'));
+    })""")
+
+
 def test_refusal_survives_the_status_refresh(page, panel):
     # Scenario: Refusal survives the status refresh
     sid = _not_installed_server(panel)
     page.goto(f"/servers/{sid}")
     page.click("#btn-start")
     expect(_alert(page)).to_be_visible()
-    with page.expect_response(lambda r: r.url.endswith(f"/servers/{sid}/controls")):
-        pass                                    # the next periodic refresh of the status
-    page.wait_for_function("() => document.querySelector('#server-status [data-state]') !== null")
+    _status_refreshed_live(page)                # the status is replaced by the live stream
     expect(_alert(page)).to_contain_text(i18n.t("en", "server.start.not_installed"))
     page.locator("#alerts [role=alert] button").click()          # dismissed by the operator
     expect(_alert(page)).to_have_count(0)

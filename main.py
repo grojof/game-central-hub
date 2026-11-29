@@ -21,6 +21,7 @@ from routers import dashboard as dashboard_router
 from routers import servers as servers_router
 from routers import backups as backups_router
 from routers import logs as logs_router
+from routers import live as live_router
 from routers import settings as settings_router
 from routers import system as system_router
 
@@ -108,6 +109,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
 PASSWORD_PAGE = "/account/password"
 
 
+def _is_stream(path: str) -> bool:
+    return path == "/events" or path.endswith("/events") or path.endswith("/console/stream")
+
+
 def _to_password_change(request: Request) -> Response:
     """While the default password is in use, everything leads to the page that replaces it."""
     if request.headers.get("hx-request") == "true":
@@ -118,7 +123,11 @@ def _to_password_change(request: Request) -> Response:
 def _to_login(request: Request) -> Response:
     """Without a valid session: the whole page goes to the login page, which then returns to
     where the operator was (design D8). A background request (htmx or the page's act()) gets 401
-    with HX-Redirect, never the login page itself, which would end up inside part of the page."""
+    with HX-Redirect, never the login page itself, which would end up inside part of the page.
+    A live stream gets a bare 401: EventSource cannot follow a redirect; the page then asks a
+    normal route, which takes it to the login page (design D3)."""
+    if _is_stream(request.url.path):
+        return Response(status_code=401)
     if request.headers.get("hx-request") == "true":
         current = urlsplit(request.headers.get("hx-current-url", ""))
         same_site = not current.netloc or current.netloc == request.url.netloc
@@ -145,5 +154,6 @@ app.include_router(dashboard_router.router)
 app.include_router(servers_router.router, prefix="/servers")
 app.include_router(backups_router.router)
 app.include_router(logs_router.router)
+app.include_router(live_router.router)
 app.include_router(settings_router.router, prefix="/settings")
 app.include_router(system_router.router, prefix="/system")

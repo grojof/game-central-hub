@@ -151,6 +151,81 @@
     }
   };
 
+  // liveUpdates(opts): the page's live fragments over one EventSource (design D3).
+  //   url       the stream;
+  //   events    the event names to listen to; target(name) gives the id of the element whose
+  //             content the event's HTML replaces;
+  //   fallback  [{url, target, every, when}] asked with act() while the stream is not available
+  //             (every 0: once; when(): only if it returns true);
+  //   note      id of the element shown while updates are delayed.
+  // The stream closes while the tab is hidden and reopens with a fresh snapshot. When it fails, a
+  // normal route is asked once (a 401 takes the page to the login page), the page polls at the old
+  // intervals and tries the stream again after 5, 10, 20, 40, 60 s and then every 60 s.
+  window.liveUpdates = function (opts) {
+    let source = null;
+    let retry = null;
+    let delay = 5000;
+    let timers = [];
+    const note = opts.note ? document.getElementById(opts.note) : null;
+
+    function swap(id, html) {
+      const el = document.getElementById(id);
+      if (!el) { return; }
+      el.innerHTML = html;
+      if (window.htmx) { htmx.process(el); }
+      document.dispatchEvent(new CustomEvent('panel:live', {detail: {target: id}}));
+    }
+    function stopPolling() { timers.forEach(clearInterval); timers = []; }
+    function delayed(on) {
+      if (note) { note.hidden = !on; }
+      document.documentElement.dataset.live = on ? 'delayed' : 'on';
+    }
+    function poll() {
+      stopPolling();
+      (opts.fallback || []).forEach(f => {
+        const run = async () => {
+          if (f.when && !f.when()) { return; }
+          const res = await act(f.url, {quiet: true});
+          if (res) { swap(f.target, await res.text()); }
+        };
+        run();
+        if (f.every) { timers.push(setInterval(run, f.every)); }
+      });
+    }
+    function close() {
+      if (source) { source.close(); source = null; }
+    }
+    async function fail() {
+      close();
+      const probe = (opts.fallback || [])[0];
+      if (probe) { await act(probe.url, {quiet: true}); }   // 401: act() follows HX-Redirect to the login page
+      if (document.hidden) { return; }
+      delayed(true);
+      poll();
+      clearTimeout(retry);
+      retry = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 60000);
+    }
+    function open() {
+      clearTimeout(retry);
+      close();
+      if (document.hidden) { return; }
+      source = new EventSource(opts.url);
+      source.onopen = () => { delay = 5000; stopPolling(); delayed(false); };
+      source.onerror = () => { fail(); };
+      source.addEventListener('session', () => { fail(); });
+      (opts.events || []).forEach(name => {
+        source.addEventListener(name, (evt) => { swap(opts.target(name), evt.data); });
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { close(); stopPolling(); clearTimeout(retry); } else { open(); }
+    });
+    window.addEventListener('pagehide', () => { close(); stopPolling(); clearTimeout(retry); });
+    open();
+    return {close: close};
+  };
+
   // A new action started through htmx (not a periodic GET refresh) clears the earlier alerts.
   document.addEventListener('htmx:before:request', (evt) => {
     const ctx = evt.detail && evt.detail.ctx;

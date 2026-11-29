@@ -44,7 +44,7 @@ See proposal.md for the motivation. The current state that shapes the approach:
 
 ## Decisions
 
-### D1. Server-Sent Events, through FastAPI's `EventSourceResponse` and the browser's `EventSource`
+### D1. Server-Sent Events, with FastAPI's SSE helpers and the browser's `EventSource`
 
 The streams are `GET` endpoints answering `text/event-stream`:
 - `GET /events`: every card on the dashboard;
@@ -53,6 +53,15 @@ The streams are `GET` endpoints answering `text/event-stream`:
 
 Events carry the same server-rendered partials the polling routes return, so there is one renderer
 per fragment.
+
+The endpoints return a `StreamingResponse` (`text/event-stream`, `Cache-Control: no-cache`,
+`X-Accel-Buffering: no`). They format events with `fastapi.sse.format_sse_event` and
+`KEEPALIVE_COMMENT`, and send the keep-alive from their own loop.
+
+FastAPI's `yield` endpoints with `response_class=EventSourceResponse` are not used. With them the
+generator starts after the headers are sent, so a 401, 404 or 503 could no longer be answered;
+here the checks run before the response is returned. This was checked against the installed
+FastAPI 0.136.1 source.
 
 *Alternatives considered:*
 - **WebSocket**, extending the existing `/ws/logs`. Rejected: the data only flows one way,
@@ -70,10 +79,12 @@ Each stream loop wakes every 1 s.
 - **State and progress.** It reads the stored rows (`server_service.runtime_row`, the active or
   last job) and renders the partials. It sends an event only when the rendered HTML differs from
   the last one sent on that stream. Events:
-  - `status` on the server page: `server_controls.html`, without figures;
+  - `status` on the server page: `server_controls.html` (state, next step and figures);
   - `card-<id>` on the dashboard: `server_live.html`;
   - `job`: `install_progress.html`.
-- **Figures.** Rendered separately every 5 s, and only while the game runs (`figures`).
+- **Figures.** They travel inside the same fragment. A change of state or reason is sent at once; a
+  change only in the figures is sent at most every 5 s (`_Throttle`). This avoids a second template
+  and a second event, and meets "Only changes are sent" the same way.
 - **Keep-alive.** A comment every 15 s (`KEEPALIVE_COMMENT`). That is also when the session is
   checked again.
 - **Change detection by comparing rendered HTML** is simple and exact. A page receives the first
@@ -230,11 +241,14 @@ connections before the lifespan shutdown, so nothing would ever set it in time.
 
 ## Risks / Trade-offs
 
-- **[Risk]** `BaseHTTPMiddleware` and long-lived streams: disconnect detection or cancellation
-  could misbehave. → `is_disconnected()` plus the keep-alive write bound it. A test closes the
-  client and asserts the registry slot is freed within the keep-alive interval. If it fails, the
-  stream routes move out from under the middleware with their own session check (the spec allows
-  either).
+- **[Checked]** `BaseHTTPMiddleware` and long-lived streams. A spike with uvicorn 0.46 and
+  Starlette 1.10 (task 3.1) showed:
+  - a stream behind the middleware stays open;
+  - when the client closes, the generator is cancelled within 0.02 s, so its `finally` runs;
+  - on Ctrl+Break with a stream open, uvicorn hangs without `timeout_graceful_shutdown`, and exits
+    in 5.2 s with it, still running the lifespan shutdown.
+
+  The API test of "Browser closed" keeps the disconnect case covered.
 - **[Risk]** The 1 s checks with many open pages. → At most 32 streams. Each check is one indexed
   SQLite read plus a template render, which is negligible for a single-box panel.
 - **[Risk]** The browser's per-host connection limit with several tabs. → Hidden tabs close their
