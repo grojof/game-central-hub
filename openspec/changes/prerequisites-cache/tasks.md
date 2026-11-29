@@ -144,7 +144,7 @@
 
 ## 10. Real installation check and docs
 
-- [ ] 10.1 Update `installer-e2e`:
+- [x] 10.1 Update `installer-e2e`:
   - remove the `actions/setup-python` step;
   - add `prerequisites.json` to the path filter;
   - add an offline update run after the online ones;
