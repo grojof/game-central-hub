@@ -322,6 +322,43 @@
     return {start: start, pause: pause, isLive: () => !!stream};
   };
 
+  // Waiting for the panel to come back after Update (change panel-updates D7). The page polls the
+  // update status; while the panel restarts the request fails or answers 502/503, which means
+  // "still updating". Once the update has an outcome it reloads the System page, which shows it.
+  window.waitForUpdate = function (el) {
+    if (!el || el.dataset.waiting) { return; }
+    el.dataset.waiting = '1';
+    const every = window.GH_UPDATE_POLL_MS || 3000;
+    const giveUp = Date.now() + (window.GH_UPDATE_GIVE_UP_MS || 10 * 60 * 1000);
+    const note = el.querySelector('[data-update-note]');
+    const say = (text) => { if (note) { note.textContent = text; } };
+    async function poll() {
+      try {
+        const res = await fetch('/system/update/status', {headers: {Accept: 'application/json'}, cache: 'no-store',
+                                                          redirect: 'manual'});
+        if (res.ok) {
+          const state = await res.json();
+          if (state.status && state.status !== 'running') {
+            // A reload, not only a new anchor: the System page shows the outcome.
+            if (location.pathname === '/system') { location.hash = 'updates'; location.reload(); } else { location.href = '/system#updates'; }
+            return;
+          }
+          say('');
+        } else {
+          say(t('js.update.restarting'));
+        }
+      } catch (e) {
+        say(t('js.update.restarting'));
+      }
+      if (Date.now() > giveUp) { say(t('js.update.slow')); return; }
+      setTimeout(poll, every);
+    }
+    setTimeout(poll, every);
+  };
+  function watchUpdate() { window.waitForUpdate(document.querySelector('[data-update-progress]')); }
+  document.addEventListener('htmx:after:swap', watchUpdate);
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', watchUpdate); } else { watchUpdate(); }
+
   // A new action started through htmx (not a periodic GET refresh) clears the earlier alerts.
   document.addEventListener('htmx:before:request', (evt) => {
     const ctx = evt.detail && evt.detail.ctx;

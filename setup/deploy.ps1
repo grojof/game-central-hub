@@ -43,6 +43,8 @@ $RemoteDeployDir = Join-RemotePath $InstallRoot "deploy"
 # Write-Step/OK/Warn, the manifest, verified downloads, the cache and the wheelhouse (shared with
 # setup-server.ps1, so the PC and the server obtain and verify files the same way).
 . (Join-Path $PSScriptRoot "prerequisites.ps1")
+# The package rules (what goes to a server), shared with build-release.ps1.
+. (Join-Path $PSScriptRoot "package.ps1")
 function Write-Err([string]$m)  { Write-Host "[X] $m" -ForegroundColor Red }
 
 function Read-Default([string]$Prompt, [string]$Default) {
@@ -446,14 +448,6 @@ function Get-LocalVersion {
     return $stamp
 }
 
-function Read-RuntimeExclusion([string]$Path) {
-    # Same list and format the installer reads (setup\runtime-exclude.txt, design D8).
-    if (-not (Test-Path -LiteralPath $Path)) {
-        throw "$Path is missing (the list of what is not sent to the server). Download the whole project."
-    }
-    return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
-}
-
 # ------------------------------------------------------- prerequisites from the PC (design D10) --
 
 function Update-LocalCache($Manifest, [string]$CacheRoot, [string]$Requirements) {
@@ -520,55 +514,6 @@ function Get-PrerequisitePackageFile($Manifest, [string]$CacheRoot, [string]$Req
         }
     }
     return $list
-}
-
-function New-DeployPackage([bool]$IncludeConfig, [string]$Version, [string]$OutputDir = $env:TEMP, [object[]]$Prerequisites = @()) {
-    # The installer needs setup\, so unlike the installation the package keeps it; everything the
-    # shared list names stays out of both. Prerequisites go in only when given (design D10), and the
-    # old setup\redist folder never does.
-    $exclusions = Read-RuntimeExclusion (Join-Path $ProjectRoot "setup\runtime-exclude.txt")
-    $isExcluded = { param($name) foreach ($pattern in $exclusions) { if ($name -like $pattern) { return $true } }; return $false }
-    $zipPath = Join-Path $OutputDir "gamehub_deploy_$PID.zip"
-    if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-
-    $rootLen = $ProjectRoot.TrimEnd('\').Length + 1
-    $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
-    $count = 0
-    try {
-        $stack = New-Object System.Collections.Stack
-        $stack.Push((Get-Item -LiteralPath $ProjectRoot))
-        while ($stack.Count -gt 0) {
-            $dir = $stack.Pop()
-            foreach ($item in Get-ChildItem -LiteralPath $dir.FullName -Force) {
-                $rel = $item.FullName.Substring($rootLen)
-                if (& $isExcluded $item.Name) { continue }
-                if ($item.PSIsContainer) {
-                    if ($rel -ieq "setup\redist") { continue }
-                    $stack.Push($item)
-                    continue
-                }
-                if ($item.Extension -ieq ".zip") { continue }
-                if (-not $IncludeConfig -and $rel -ieq "config.yaml") { continue }
-                [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $zip, $item.FullName, ($rel -replace '\\', '/'), [System.IO.Compression.CompressionLevel]::Optimal)
-                $count++
-            }
-        }
-        foreach ($file in $Prerequisites) {
-            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $zip, $file.Source, ($file.Entry -replace '\\', '/'), [System.IO.Compression.CompressionLevel]::Optimal)
-            $count++
-        }
-        $entry = $zip.CreateEntry("DEPLOYED_VERSION.txt")
-        $writer = New-Object System.IO.StreamWriter($entry.Open())
-        $writer.Write($Version)
-        $writer.Dispose()
-    } finally {
-        $zip.Dispose()
-    }
-    $sizeMB = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1)
-    Write-OK "Package: $count files, $sizeMB MB"
-    return $zipPath
 }
 
 function New-SaveCopyPackage {

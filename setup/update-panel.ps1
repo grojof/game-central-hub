@@ -1,0 +1,138 @@
+# Game Central Hub - the updater the panel starts when the operator presses Update
+# (change panel-updates D6).
+#
+# The panel has already downloaded the new version, checked it against GitHub's digest, unpacked it
+# into -Package and copied app and data into -Backup (the layout deploy.ps1 uses). It starts this
+# script from the new package, outside its own service, so stopping the service does not end it:
+#   1. run the new version's setup-server.ps1 (it stops the panel, replaces it and starts it);
+#   2. if that fails, put the previous app files back from -Backup and start the panel again;
+#   3. record the outcome in -ResultFile, which the panel shows on its System page.
+# Data, config.yaml, games and saves are never touched by the restore. Kept ASCII-only: Windows
+# PowerShell 5.1 misreads UTF-8 without BOM.
+
+param(
+    [string]$Package = "",
+    [string]$Backup = "",
+    [string]$InstallRoot = "C:\gamehub",
+    [string]$AppDir = "C:\gamehub\app",
+    [string]$ServiceName = "gamehub_service",
+    [string]$ResultFile = "",
+    [string]$From = "",
+    [int]$DelaySeconds = 3,
+    # Extra arguments for setup-server.ps1. The panel passes none; the end-to-end test passes the
+    # -Skip... switches it installed with.
+    [string[]]$InstallerArgument = @()
+)
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Write-UpdateLog([string]$Message) {
+    # The launcher sends the console to the update log (<root>\logs\update-<stamp>.log). Write-Host,
+    # not Write-Output: a log line must never become part of what a function returns.
+    Write-Host ("{0} {1}" -f (Get-Date -Format "yyyy-MM-ddTHH:mm:ssK"), $Message)
+}
+
+function Get-UpdateTimestamp { return (Get-Date -Format "yyyy-MM-ddTHH:mm:ssK") }
+
+function Set-UpdateResult([string]$Path, [hashtable]$Fields) {
+    # Merge the fields into the result the panel wrote, and write it back atomically as UTF-8
+    # without BOM (the panel reads it with Python).
+    $current = @{}
+    if (Test-Path -LiteralPath $Path) {
+        $parsed = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+        foreach ($property in $parsed.PSObject.Properties) { $current[$property.Name] = $property.Value }
+    }
+    foreach ($key in $Fields.Keys) { $current[$key] = $Fields[$key] }
+    $json = New-Object PSObject -Property $current | ConvertTo-Json -Depth 5
+    $part = "$Path.part"
+    [IO.File]::WriteAllText($part, $json, (New-Object System.Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $part -Destination $Path -Force
+}
+
+function Invoke-Installer([string]$Package, [string]$InstallRoot, [string]$AppDir, [string]$ServiceName,
+                          [string[]]$InstallerArgument = @()) {
+    # The new version's installer, with every line in the log; the code and its last line.
+    $setup = Join-Path $Package "setup\setup-server.ps1"
+    $lines = New-Object System.Collections.Generic.List[string]
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $InstallRoot -AppDir $AppDir `
+        -ServiceName $ServiceName @InstallerArgument 2>&1 | ForEach-Object {
+            Write-UpdateLog "    $_"
+            $lines.Add("$_")
+        }
+    $code = [int]$LASTEXITCODE
+    $last = @($lines | Where-Object { $_.Trim() } | Select-Object -Last 1)
+    return [pscustomobject]@{ Code = $code; LastError = $(if ($last.Count) { $last[0].Trim() } else { $null }) }
+}
+
+function Restore-AppFromBackup([string]$Backup, [string]$InstallRoot) {
+    # The app/ entries of the copy over the installation, as deploy.ps1's rollback does; data/ is
+    # left as it is. An entry that would land outside the install root stops the restore.
+    $rootFull = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\') + '\'
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($Backup)
+    try {
+        foreach ($entry in $zip.Entries) {
+            if (-not $entry.Name -or $entry.FullName -notlike "app/*") { continue }
+            $dest = [IO.Path]::GetFullPath((Join-Path $InstallRoot ($entry.FullName -replace '/', '\')))
+            if (-not $dest.StartsWith($rootFull, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "The backup holds an entry outside the installation: $($entry.FullName)"
+            }
+            New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
+        }
+    } finally { $zip.Dispose() }
+}
+
+function Invoke-PanelUpdate {
+    param([string]$Package, [string]$Backup, [string]$InstallRoot, [string]$AppDir, [string]$ServiceName,
+          [string]$ResultFile, [string]$From, [int]$DelaySeconds = 3, [string[]]$InstallerArgument = @())
+    if ($DelaySeconds -gt 0) { Start-Sleep -Seconds $DelaySeconds }   # the panel's answer leaves first
+    Set-Location -LiteralPath $InstallRoot
+    Write-UpdateLog "Updating the panel from $From with the package in $Package"
+    $problems = @()
+    $run = $null
+    try {
+        Write-UpdateLog "Running the new version's installer..."
+        $run = Invoke-Installer -Package $Package -InstallRoot $InstallRoot -AppDir $AppDir -ServiceName $ServiceName `
+            -InstallerArgument $InstallerArgument
+    } catch {
+        $problems += "the installer could not be run: $($_.Exception.Message)"
+    }
+    if ($run -and $run.Code -eq 0) {
+        Write-UpdateLog "The installer finished; the new version is running."
+        Set-UpdateResult -Path $ResultFile -Fields @{ status = "succeeded"; finished_at = (Get-UpdateTimestamp); reason = $null }
+    } else {
+        if ($run) { $problems += "the installer ended with code $($run.Code): $($run.LastError)" }
+        Write-UpdateLog "The update failed ($($problems -join '; ')). Putting the previous version back..."
+        try {
+            $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if ($service -and $service.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
+        } catch { $problems += "the service could not be stopped: $($_.Exception.Message)" }
+        try {
+            Restore-AppFromBackup -Backup $Backup -InstallRoot $InstallRoot
+            Write-UpdateLog "The previous version's files were restored from $Backup."
+        } catch {
+            $problems += "the previous version could not be restored: $($_.Exception.Message)"
+        } finally {
+            # Never leave the panel down.
+            try {
+                Start-Service -Name $ServiceName
+                Write-UpdateLog "The panel was started again."
+            } catch { $problems += "the panel could not be started again: $($_.Exception.Message)" }
+        }
+        Set-UpdateResult -Path $ResultFile -Fields @{ status = "failed"; finished_at = (Get-UpdateTimestamp); reason = ($problems -join "; ") }
+    }
+    try {
+        Remove-Item -LiteralPath $Package -Recurse -Force
+        $zipFile = (Join-Path (Split-Path $Package) ("game-central-hub-" + ((Split-Path $Package -Leaf) -replace '^staging-', '') + ".zip"))
+        if (Test-Path -LiteralPath $zipFile) { Remove-Item -LiteralPath $zipFile -Force }
+    } catch { Write-UpdateLog "The package could not be removed: $($_.Exception.Message)" }
+    Write-UpdateLog "Done."
+}
+
+# Dot-sourced (e.g. by Pester tests): define the functions above, run nothing.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
+Invoke-PanelUpdate -Package $Package -Backup $Backup -InstallRoot $InstallRoot -AppDir $AppDir -ServiceName $ServiceName `
+    -ResultFile $ResultFile -From $From -DelaySeconds $DelaySeconds -InstallerArgument $InstallerArgument

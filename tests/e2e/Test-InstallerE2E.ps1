@@ -9,7 +9,9 @@
 # /login from the private Python runtime, no venv, no development files, only Administrators and
 # SYSTEM in the folder -> change secret_key and add a leftover folder -> update -> secret_key kept,
 # leftover removed -> offline update that rebuilds the runtime from the cache alone -> a running
-# game survives a service restart. Remove-InstallerE2E cleans up the service and firewall rule.
+# game survives a service restart -> an update from a release package (9.9.9) through the panel's
+# updater, and a failing one that is put back. Remove-InstallerE2E cleans up the service and
+# firewall rule.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'The parameters are read by the functions below; the rule only checks the declaring scope')]
@@ -111,7 +113,7 @@ function Remove-InstallerE2E {
 
 if ($CleanupOnly) { Remove-InstallerE2E; return }
 
-Write-Check "1/5 every pinned prerequisite still downloads from its official address and matches"
+Write-Check "1/6 every pinned prerequisite still downloads from its official address and matches"
 . (Join-Path $repoRoot "setup\prerequisites.ps1")
 $manifest = Read-PrerequisiteManifest -Path (Join-Path $repoRoot "prerequisites.json")
 $checkCache = Join-Path $env:TEMP "gamehub-e2e-manifest-$PID"
@@ -122,7 +124,7 @@ try {
     }
 } finally { Remove-Item -LiteralPath $checkCache -Recurse -Force -ErrorAction SilentlyContinue }
 
-Write-Check "2/5 fresh installation into $Root"
+Write-Check "2/6 fresh installation into $Root"
 Invoke-Installer | Out-Null
 Wait-Login
 Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "service $ServiceName is running"
@@ -139,7 +141,7 @@ foreach ($id in "python", "pip", "winsw") {
 $missingWheels = @(Get-MissingWheel -Requirements (Join-Path $app "requirements.txt") -Folders @((Join-Path $Root "cache\wheels")))
 Assert-True ($missingWheels.Count -eq 0) "the cache holds a wheel of every locked package"
 
-Write-Check "3/5 update keeps config.yaml and removes development leftovers"
+Write-Check "3/6 update keeps config.yaml and removes development leftovers"
 & $python -c "import sys, yaml; p = sys.argv[1]; d = yaml.safe_load(open(p, encoding='utf-8')); d['app']['secret_key'] = 'e2e-installed-secret'; yaml.safe_dump(d, open(p, 'w', encoding='utf-8'), sort_keys=False)" $configPath
 if ($LASTEXITCODE -ne 0) { throw "could not edit $configPath" }
 New-Item -ItemType Directory -Force -Path (Join-Path $app "openspec") | Out-Null
@@ -150,7 +152,7 @@ Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the update kept the in
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $app "openspec"))) "the update removed the openspec leftover"
 Assert-True (@($update | Where-Object { $_ -like "*Downloading*" }).Count -eq 0) "the update downloaded nothing: everything came from the cache"
 
-Write-Check "4/5 offline update rebuilds the runtime from the cache alone"
+Write-Check "4/6 offline update rebuilds the runtime from the cache alone"
 Remove-Item -LiteralPath (Join-Path $Root "python\runtime.json")    # forces a rebuild of the runtime
 $offline = Invoke-Installer -Offline
 Wait-Login
@@ -159,7 +161,7 @@ Assert-True (@($offline | Where-Object { $_ -like "*Downloading*" }).Count -eq 0
 Assert-PrivateRuntime
 Assert-True ((Get-SecretKey) -eq "e2e-installed-secret") "the offline update kept the installed secret_key"
 
-Write-Check "5/5 a running game survives a restart of the service and is re-attached"
+Write-Check "5/6 a running game survives a restart of the service and is re-attached"
 $mock = Join-Path $repoRoot "tools\mock_server.py"   # tools\ is not installed: use the checkout's copy
 # First login with the default password: the panel asks for a new one before anything else.
 $login = @{ username = "admin"; password = "admin" }
@@ -224,4 +226,67 @@ Assert-True (@(Get-NetFirewallRule -DisplayName "Game Central Hub - server $serv
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverId" -Method Delete -WebSession $web2 `
     -Headers @{ "HX-Request" = "true" } | Out-Null
 Assert-True (@(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue).Count -eq 0) "deleting the server removed its rule"
+
+Write-Check "6/6 an update from a release package, and a failing one that is put back (change panel-updates)"
+# The release package of this checkout as version 9.9.9, built by the release rules (the CHANGELOG
+# section is not needed for the package itself).
+. (Join-Path $repoRoot "setup\build-release.ps1")
+$dist = Join-Path $Root "e2e-dist"
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+$release = New-DeployPackage -IncludeConfig $false -Version "9.9.9" -OutputDir $dist -Release
+Assert-ReleasePackage $release
+$resultFile = Join-Path $Root "data\update-result.json"
+
+function Invoke-E2EUpdate([string]$Zip, [string]$Label) {
+    # What the panel does after verifying a package: unpack it, back up app and data with its own
+    # code, record the update as running and start the package's updater (here in the foreground).
+    $staging = Join-Path $Root "deploy\updates\staging-$Label"
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+    Expand-Archive -LiteralPath $Zip -DestinationPath $staging
+    $code = "import sys; from pathlib import Path; from core import updates; " +
+            "print(updates.backup(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])))"
+    $backupFile = (& $python -c $code $app (Join-Path $Root "data") $Root | Select-Object -Last 1).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backupFile)) { throw "the panel's backup failed ($backupFile)" }
+    [IO.File]::WriteAllText($resultFile, '{"status": "running", "to": "' + $Label + '", "updater": null}',
+        (New-Object System.Text.UTF8Encoding($false)))
+    $updater = Join-Path $staging "setup\update-panel.ps1"
+    $command = "& '$updater' -Package '$staging' -Backup '$backupFile' -InstallRoot '$Root' -AppDir '$app' " +
+               "-ServiceName '$ServiceName' -ResultFile '$resultFile' -From e2e -DelaySeconds 0 " +
+               "-InstallerArgument @('-SkipServerCoreAppCompatInstall', '-SkipMediaFoundationInstall', '-SkipDirectXInstall')"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $command 2>&1 | ForEach-Object { Write-Host "    $_" }
+    return [pscustomobject]@{ Backup = $backupFile; Result = (Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json) }
+}
+
+$secretBefore = Get-SecretKey
+$good = Invoke-E2EUpdate -Zip $release -Label "9.9.9"
+Wait-Login
+Assert-True ($good.Result.status -eq "succeeded") "the update recorded success (got $($good.Result.status): $($good.Result.reason))"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -eq "9.9.9") "the panel is now version 9.9.9"
+Assert-True ((Get-SecretKey) -eq $secretBefore) "the update kept config.yaml"
+Assert-True (Test-Path -LiteralPath $good.Backup) "the copy made before the update is in deploy\backups"
+Assert-True (-not (Test-Path -LiteralPath (Join-Path $Root "deploy\updates\staging-9.9.9"))) "the unpacked package was removed"
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -Method Post -Body $login -SessionVariable web3 | Out-Null
+$system = (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/system" -WebSession $web3).Content
+Assert-True ($system -like '*data-installed-version*9.9.9*') "the users were kept and the System page shows version 9.9.9"
+
+# A package whose installer fails in phase 5, after stopping the panel and breaking its files.
+$broken = Join-Path $Root "e2e-broken"
+if (Test-Path -LiteralPath $broken) { Remove-Item -LiteralPath $broken -Recurse -Force }
+Expand-Archive -LiteralPath $release -DestinationPath $broken
+Set-Content -LiteralPath (Join-Path $broken "setup\setup-server.ps1") -Encoding ASCII -Value @(
+    'param($InstallRoot, $AppDir, $ServiceName, [switch]$SkipServerCoreAppCompatInstall, [switch]$SkipMediaFoundationInstall, [switch]$SkipDirectXInstall)',
+    'Stop-Service -Name $ServiceName -Force',
+    'Set-Content -LiteralPath (Join-Path $AppDir "VERSION") -Value "broken"',
+    'Set-Content -LiteralPath (Join-Path $AppDir "main.py") -Value "raise SystemExit(1)"',
+    'Write-Output "Copy-Application: simulated failure in phase 5"',
+    'exit 1')
+$brokenZip = Join-Path $dist "game-central-hub-9.9.10.zip"
+Compress-Archive -Path (Join-Path $broken "*") -DestinationPath $brokenZip -Force
+$bad = Invoke-E2EUpdate -Zip $brokenZip -Label "9.9.10"
+Wait-Login
+Assert-True ($bad.Result.status -eq "failed") "the failed update recorded failure"
+Assert-True ($bad.Result.reason -like "*simulated failure in phase 5*") "with the installer's reason ($($bad.Result.reason))"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -eq "9.9.9") "the previous version's files are back (9.9.9)"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "main.py") -Raw) -notlike "*SystemExit(1)*") "main.py is the previous one"
+Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "the panel runs again"
 Write-Check "installer end-to-end check passed"

@@ -21,7 +21,7 @@ def _load(path: Path) -> dict:
 
 
 def test_there_is_a_ci_workflow():
-    assert [p.name for p in WORKFLOWS] == ["ci.yml", "installer-e2e.yml"]
+    assert [p.name for p in WORKFLOWS] == ["ci.yml", "installer-e2e.yml", "release.yml"]
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
@@ -75,7 +75,10 @@ def _on(path):
     return data.get("on", data.get(True))
 
 
-@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+CHECKS = [p for p in WORKFLOWS if p.name != "release.yml"]
+
+
+@pytest.mark.parametrize("path", CHECKS, ids=lambda p: p.name)
 def test_workflows_run_on_pull_requests_only(path):
     # main only accepts squashed pull requests whose required checks passed on an up-to-date
     # branch (ruleset protect-main): a run after the merge would test the same tree again.
@@ -114,5 +117,40 @@ def test_only_the_changes_jobs_may_read_previous_runs(path):
     # The decision script asks for the conclusion of the workflow on the previous commit.
     for name, job in _load(path)["jobs"].items():
         if "permissions" in job:
+            if path.name == "release.yml":
+                continue           # test_only_the_release_job_can_write
             assert name == "changes", f"{name} widens the token"
             assert job["permissions"] == {"contents": "read", "actions": "read"}
+
+
+# --- release.yml: a version is published from a tag (change panel-updates D2) -------------------
+
+RELEASE = WORKFLOWS[0].parent / "release.yml"
+
+
+def test_the_release_runs_only_for_version_tags():
+    assert _on(RELEASE) == {"push": {"tags": ["v*"]}}
+
+
+def test_only_the_release_job_can_write():
+    jobs = _load(RELEASE)["jobs"]
+    assert list(jobs) == ["release"]
+    assert jobs["release"]["permissions"] == {"contents": "write"}
+
+
+def _release_script() -> str:
+    return "\n".join(step.get("run", "") for step in _load(RELEASE)["jobs"]["release"]["steps"])
+
+
+def test_the_release_checks_the_tag_and_that_it_is_on_main():
+    script = _release_script()
+    assert r"'^v\d+\.\d+\.\d+$'" in script
+    assert "merge-base --is-ancestor" in script and "origin/main" in script
+    checkout = next(step for step in _load(RELEASE)["jobs"]["release"]["steps"] if "checkout" in step.get("uses", ""))
+    assert checkout["with"]["fetch-depth"] == 0, "the ancestor check needs main's history"
+
+
+def test_the_release_is_built_by_the_script_and_published_for_that_tag():
+    script = _release_script()
+    assert "setup\\build-release.ps1" in script or "setup/build-release.ps1" in script
+    assert "gh release create" in script and "--verify-tag" in script and "--notes-file" in script

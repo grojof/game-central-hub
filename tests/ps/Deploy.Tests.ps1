@@ -253,3 +253,41 @@ Describe 'Show-GamePort' {
         ($script:printed -join ' ') | Should -Not -BeLike '*driver opens*'
     }
 }
+
+
+Describe 'Invoke-Rollback and the copies the panel makes before updating itself' {
+    # change panel-updates D5: core.updates.backup writes <root>\deploy\backups\app-<stamp>.zip with
+    # app/... and data/... entries, so option 9 of deploy.bat lists and restores it like its own.
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Write-OK { }
+        Mock Write-Warn { }
+        Mock Stop-Service { }
+        Mock Start-Service { }
+        Mock Get-Service { [pscustomobject]@{ Status = 'Running' } }
+        $InstallRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        $ServiceName = 'gamehub_service'
+        New-Item -ItemType Directory -Force -Path (Join-Path $InstallRoot 'app'), (Join-Path $InstallRoot 'data'),
+            (Join-Path $InstallRoot 'deploy\backups') | Out-Null
+        Set-Content -LiteralPath (Join-Path $InstallRoot 'app\main.py') -Value 'new version'
+        Set-Content -LiteralPath (Join-Path $InstallRoot 'data\hub.db') -Value 'current data'
+        $zipPath = Join-Path $InstallRoot 'deploy\backups\app-20261201_100000.zip'
+        $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($pair in @(@('app/main.py', 'old version'), @('app/core/x.py', 'x = 1'), @('data/hub.db', 'old data'))) {
+                $writer = New-Object System.IO.StreamWriter($zip.CreateEntry($pair[0]).Open())
+                $writer.Write($pair[1])
+                $writer.Dispose()
+            }
+        } finally { $zip.Dispose() }
+    }
+
+    It 'restores the app files of the latest copy and leaves data alone' {
+        Invoke-Rollback @{ Local = $true } -Latest
+        (Get-Content -LiteralPath (Join-Path $InstallRoot 'app\main.py') -Raw).Trim() | Should -Be 'old version'
+        Test-Path -LiteralPath (Join-Path $InstallRoot 'app\core\x.py') | Should -BeTrue
+        (Get-Content -LiteralPath (Join-Path $InstallRoot 'data\hub.db') -Raw).Trim() | Should -Be 'current data'
+        Should -Invoke Stop-Service -Times 1 -Exactly
+        Should -Invoke Start-Service -Times 1 -Exactly
+    }
+}

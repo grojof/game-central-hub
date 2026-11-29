@@ -31,6 +31,8 @@
 
 <p class="text-xs text-faint">{{ t('system.refresh_note') }}</p>
 
+{% include "partials/updates.html" %}
+
 {% if prereqs %}
 {#- What games need from Windows, checked when the page opens (core/prerequisites.py, design D7 of
     change prerequisites-cache). State is shown as text and icon, not only colour. -#}

@@ -40,6 +40,7 @@ message that names the file and, for YAML errors, the line. The service log
 ## Editing it
 
 - **Panel's Settings page** (`/settings`): `public_address`, `manage_firewall`, `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. The page marks the settings that apply after a restart of the service: the folders and the session settings.
+- **Panel's System page** (`/system`, Updates card): `check_updates`.
 - Changing `paths.data` requires ticking a confirmation. The database is **not** moved: stop the service, move `hub.db` yourself, then start it again. Otherwise the panel starts with an empty database.
 - **By hand** with an editor and `Restart-Service gamehub_service`.
 
@@ -77,6 +78,12 @@ app:
   # Firewall for that game's program, and removes the rule when the server is deleted. Set it to
   # false (Settings > Network) if you manage the firewall yourself; rules already created stay
   # until their server is deleted.
+
+  check_updates: true
+  # Optional, true when missing. Once a day the panel asks GitHub for the latest published version
+  # of the panel and shows a notice when there is a newer one (see docs/deploy.md, "Update from the
+  # panel"). Nothing about this server is sent. Set it to false (System > Updates) to stop the daily
+  # request; Check now still works.
 
   default_admin_username: "admin"
   default_admin_password: "admin"

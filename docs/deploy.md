@@ -144,7 +144,38 @@ A restore first moves the current save aside (`savegame.pre-restore-<date>`), fi
 IP if it came from another host and leaves the backup in the panel's *Backups* tab. Details in
 [backups.md](backups.md).
 
-## Update (every other time)
+## Update from the panel
+
+When a new version is published ([releasing.md](releasing.md)), every page of the panel shows
+"Version X.Y.Z of the panel is available". In **System → Updates**:
+
+1. Read what is new, and press **Update to X.Y.Z**, then confirm.
+2. The panel downloads the version from GitHub and checks that it is exactly the published one
+   (SHA256). It saves a copy of the current version, then installs the new one with the same
+   installer `deploy.bat` uses.
+3. The panel restarts for about a minute; the games keep running. The page waits and then shows
+   how it went, with the path of the update log (`C:\gamehub\logs\update-<date>.log`).
+
+If the installation fails, the previous version is put back by itself and started again, and the
+page says why. Nothing is changed when the download does not match what GitHub published.
+
+- **When it refuses:**
+  - while an install, update or repair of a game runs;
+  - while another update runs;
+  - without enough disk space;
+  - when the panel does not run as its Windows service.
+
+  It says which.
+- **The daily check:** the panel asks GitHub once a day for the latest version; nothing about the
+  server is sent. Turn it off in **System → Updates** (`app.check_updates` in
+  [configuration.md](configuration.md)); **Check now** still works.
+- **When to use `deploy.bat` instead:**
+  - for a server without internet access;
+  - to install a version that is not published (a git checkout);
+  - to go back to an earlier copy: option 9 lists the copies made before every update, from the
+    panel or from `deploy.bat`.
+
+## Update with deploy.bat
 
 1. Copy the new version of the project (new ZIP, `git pull`…).
 2. `deploy.bat` → local or network mode → **1. Install / update the panel**. You will see `UPDATE`.

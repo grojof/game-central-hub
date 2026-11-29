@@ -127,6 +127,7 @@ means adding one file under `drivers/`: [docs/adding-drivers.md](docs/adding-dri
 |------|-----|
 | [docs/setup-dev-windows.md](docs/setup-dev-windows.md) | Development environment on Windows 11 |
 | [docs/architecture.md](docs/architecture.md) | How it works inside |
+| [docs/releasing.md](docs/releasing.md) | Publishing a version that every panel can update to |
 | [docs/adding-drivers.md](docs/adding-drivers.md) | Writing a driver for a new game |
 | [docs/translating.md](docs/translating.md) | Fixing a translation or adding a UI language |
 | [docs/dependencies.md](docs/dependencies.md) | Pinned versions and compatibility notes |

@@ -71,3 +71,45 @@ def test_the_panel_runs_the_loop_only_when_unattended(config_file, guard_real_pa
         task = main.app.state.scheduler
         assert task is not None and not task.done()
     assert task.cancelled() or task.done()
+
+
+def test_each_tick_runs_the_daily_update_check(db, monkeypatch):
+    # change panel-updates D3: the check rides on the same tick; it decides itself whether it is due.
+    from core import updates
+    seen = []
+    monkeypatch.setattr(updates, "check_if_due", lambda now, cfg: seen.append((now, cfg)) or False)
+    cfg = {"app": {}}
+    moment = datetime(2026, 12, 1, 10, 0)
+
+    async def scenario():
+        task = asyncio.create_task(scheduler.run(lambda: cfg, lambda inst: None, clock=lambda: moment, tick_s=0.01))
+        for _ in range(500):          # bounded: a failing test ends instead of hanging
+            if not (len(seen) < 3):
+                break
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert seen and seen[0] == (moment, cfg)
+
+
+def test_a_failing_update_check_does_not_stop_the_maintenance(db, monkeypatch):
+    from core import updates
+    ran = []
+    monkeypatch.setattr(updates, "check_if_due", lambda now, cfg: (_ for _ in ()).throw(OSError("disk")))
+    monkeypatch.setattr(maintenance, "run_due", lambda *a: ran.append(1) or [])
+
+    async def scenario():
+        task = asyncio.create_task(scheduler.run(lambda: {}, lambda inst: None, tick_s=0.01))
+        for _ in range(500):          # bounded: a failing test ends instead of hanging
+            if not (len(ran) < 3):
+                break
+            await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert len(ran) >= 3

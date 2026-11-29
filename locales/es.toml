@@ -206,6 +206,28 @@ failed = "No se pudo abrir el Firewall de Windows para este juego. Abre {ports} 
 title = "Estado del sistema"
 refresh_note = "Se actualiza cada 3 s mientras esta página está abierta."
 
+[system.updates]
+updating = "Actualizando el panel a la {version}. Se reinicia en un momento; esta página vuelve sola cuando esté listo."
+title = "Actualizaciones"
+intro = "Las versiones nuevas del panel se publican en GitHub. Al actualizar se conservan los ajustes, usuarios, servidores y partidas; el panel se reinicia durante un minuto y los juegos siguen en marcha."
+installed = "Versión instalada"
+dev_build = "Versión de desarrollo"
+dev_build_stamp = "Versión de desarrollo ({stamp})"
+last_check = "Última comprobación"
+never_checked = "Todavía no se ha comprobado."
+up_to_date = "Es la última versión."
+available = "Está disponible la versión {version}."
+notes = "Novedades"
+release_page = "Verla en GitHub"
+check_now = "Buscar ahora"
+update = "Actualizar a {version}"
+confirm = "¿Actualizar el panel a {version}? Se reinicia durante un minuto; los juegos siguen en marcha."
+daily = "Buscar actualizaciones cada día"
+daily_help = "Pregunta a GitHub una vez al día por la última versión del panel. No se envía nada sobre este servidor."
+save = "Guardar"
+saved = "Guardado."
+notice = "Está disponible la versión {version} del panel. Mira en Sistema."
+
 [system.prereq]
 title = "Requisitos de los juegos"
 intro = "Lo que los juegos necesitan de Windows. Se comprueba cada vez que se abre esta página, así que un arreglo hecho a mano aparece aquí sin reinstalar."
@@ -850,3 +872,33 @@ done_restarted = "Hecho el {at}: el juego se paró, se guardó la copia en {file
 skipped_job = "Saltado el {at}: había una instalación, actualización o reparación en curso (trabajo {job}), así que el juego no se paró ni se copió. Se hará en la próxima hora de mantenimiento."
 not_stopped = "Saltado el {at}: el juego no se paró, así que no se hizo la copia. Revisa su registro."
 backup_failed = "El {at} falló la copia; si el juego estaba en marcha, se arrancó de nuevo. {reason}"
+
+
+[update]
+succeeded = "El {at} el panel se actualizó de {old} a {version}."
+failed = "El {at} falló la actualización a {version} y se volvió a la versión anterior: {reason}. Su registro: {log}"
+running = "La actualización a {version} está en curso."
+interrupted = "La actualización a {version} no terminó. Revisa su registro: {log}"
+check_failed = "No se pudo preguntar a GitHub por la última versión: {reason}. El panel lo intentará mañana, o pulsa Buscar ahora."
+no_package = "La última versión no se puede instalar desde el panel ({reason}). Actualiza con deploy.bat."
+
+[update.refused]
+job = "El panel no puede actualizarse mientras hay una instalación, actualización o reparación en curso (trabajo {job}). Espera a que termine y vuelve a intentarlo."
+running = "Ya hay una actualización en curso."
+no_release = "No hay ninguna versión más nueva que instalar."
+not_service = "Este panel no se ejecuta como su servicio de Windows, así que no puede actualizarse solo. Actualízalo con deploy.bat."
+disk = "No hay espacio libre suficiente en {path} para la actualización. Libera espacio y vuelve a intentarlo."
+launch = "No se pudo iniciar el actualizador ({reason}). No se ha cambiado nada; actualiza con deploy.bat."
+
+[update.verify]
+download = "No se pudo descargar la versión nueva: {reason}. No se ha cambiado nada."
+source = "La versión nueva no la sirvió GitHub ({host}), así que no se ha usado. No se ha cambiado nada."
+size = "El paquete descargado es mayor que el publicado, así que se ha borrado. No se ha cambiado nada."
+digest = "El paquete descargado no coincide con el publicado en GitHub, así que se ha borrado. No se ha cambiado nada."
+unsafe_entry = "El paquete contiene un archivo que se escribiría fuera de su carpeta ({entry}), así que no se ha usado. No se ha cambiado nada."
+incomplete = "El paquete no es una versión completa del panel (falta {missing}), así que no se ha usado. No se ha cambiado nada."
+version = "El paquete dice ser la versión {found}, no la {expected}, así que no se ha usado. No se ha cambiado nada."
+
+[js.update]
+restarting = "El panel se está reiniciando. Esta página lo espera."
+slow = "El panel no ha vuelto tras 10 minutos. Revisa el servicio gamehub_service y el registro de la actualización en la carpeta logs de la instalación."

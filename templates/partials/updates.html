@@ -1,0 +1,66 @@
+{#- System › Updates (spec panel-updates "The panel shows its version", "A newer version is
+    announced"). Swapped in place by its forms; `updates` is routers.system._updates_view. -#}
+{%- from "partials/icons.html" import icon -%}
+<section id="updates" class="gh-card mt-5" aria-labelledby="updates-title">
+  <h2 id="updates-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
+    <span class="text-accent">{{ icon('download') }}</span>{{ t('system.updates.title') }}</h2>
+  <p class="text-sm text-muted mb-5">{{ t('system.updates.intro') }}</p>
+  <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+    <div><dt class="text-muted">{{ t('system.updates.installed') }}</dt>
+      <dd class="text-text" data-installed-version>
+        {%- if updates.installed.release %}<span translate="no">{{ updates.installed.number }}</span>
+        {%- elif updates.installed.stamp %}{{ t('system.updates.dev_build_stamp', stamp=updates.installed.stamp) }}
+        {%- else %}{{ t('system.updates.dev_build') }}{% endif %}</dd></div>
+    <div><dt class="text-muted">{{ t('system.updates.last_check') }}</dt>
+      <dd class="text-text">
+        {%- if updates.checked_at %}<time datetime="{{ updates.checked_at }}" translate="no">{{ updates.checked_at|fmt_datetime }}</time>
+        {%- else %}{{ t('system.updates.never_checked') }}{% endif %}</dd></div>
+  </dl>
+  {%- if updates.last %}
+  {%- set tone = {'succeeded': 'text-ok', 'failed': 'text-bad', 'running': 'text-info', 'interrupted': 'text-warn'} %}
+  <div{{ ' data-update-progress="1"' if updates.last.status == 'running' }}>
+    <p class="mt-4 text-sm {{ tone.get(updates.last.status, 'text-muted') }} break-words" role="status" data-update-result="{{ updates.last.status }}">
+      {{- updates.last.text }}</p>
+    <p class="mt-1 text-xs text-muted" aria-live="polite" data-update-note></p>
+  </div>
+  {%- endif %}
+  {%- if updates.error %}
+  <p class="mt-4 text-sm text-warn flex items-start gap-2" role="status">
+    <span class="mt-0.5">{{ icon('triangle-exclamation-point', 'w-4 h-4') }}</span><span>{{ updates.error }}</span></p>
+  {%- elif updates.newer %}
+  <div class="mt-4">
+    <p class="text-sm text-info flex items-center gap-2">{{ icon('download', 'w-4 h-4') }}{{ t('system.updates.available', version=updates.newer.version) }}</p>
+    {%- if updates.newer.notes %}
+    <h3 class="mt-3 text-sm font-semibold text-text">{{ t('system.updates.notes') }}</h3>
+    <pre class="gh-code mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs" translate="no">{{ updates.newer.notes }}</pre>
+    {%- endif %}
+    {%- if updates.newer.url %}
+    <a href="{{ updates.newer.url }}" class="mt-2 inline-flex items-center gap-1 text-xs text-muted hover:text-text underline decoration-dotted underline-offset-4"
+       target="_blank" rel="noopener noreferrer">{{ icon('external-link', 'w-3 h-3') }}{{ t('system.updates.release_page') }}</a>
+    {%- endif %}
+    <div class="mt-4">
+      <button type="button" class="gh-btn gh-btn-primary" hx-post="/system/update" hx-target="#updates" hx-swap="outerHTML"
+              hx-confirm="{{ t('system.updates.confirm', version=updates.newer.version) }}" hx-disable="this">
+        {{- icon('download') }}<span>{{ t('system.updates.update', version=updates.newer.version) }}</span></button>
+    </div>
+  </div>
+  {%- elif updates.checked_at %}
+  <p class="mt-4 text-sm text-ok flex items-center gap-2">{{ icon('circle-check', 'w-4 h-4') }}{{ t('system.updates.up_to_date') }}</p>
+  {%- endif %}
+  <div class="mt-4">
+    <button type="button" class="gh-btn" hx-post="/system/updates/check" hx-target="#updates" hx-swap="outerHTML" hx-disable="this">
+      {{- icon('rotate-cw') }}<span>{{ t('system.updates.check_now') }}</span></button>
+  </div>
+  <form hx-post="/system/updates/settings" hx-target="#updates" hx-swap="outerHTML" class="mt-5 pt-5 border-t border-line">
+    <label class="flex items-center gap-2 cursor-pointer text-sm text-text">
+      <input id="check-updates" name="check_updates" type="checkbox" value="1" {{ 'checked ' if updates.daily }}class="gh-check"
+             aria-describedby="check-updates-help">
+      {{ t('system.updates.daily') }}
+    </label>
+    <p id="check-updates-help" class="gh-help ml-6">{{ t('system.updates.daily_help') }}</p>
+    <button type="submit" class="gh-btn gh-btn-sm mt-3 ml-6">{{ icon('check') }}<span>{{ t('system.updates.save') }}</span></button>
+    {%- if updates.saved %}
+    <p class="mt-3 text-sm text-ok flex items-center gap-2" role="status">{{ icon('circle-check', 'w-4 h-4') }}{{ t('system.updates.saved') }}</p>
+    {%- endif %}
+  </form>
+</section>
