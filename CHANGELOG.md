@@ -3,9 +3,15 @@
 All notable changes to Game Central Hub are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
-will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from its first release.
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a version is published:
+[docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-11-29
+
+The first published version. Panels installed with it update themselves from **System → Updates**
+when a newer version is published.
 
 ### Security
 
@@ -250,3 +256,6 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 - The unused `apscheduler` dependency. ([#4](https://github.com/grojof/game-central-hub/pull/4))
 - The WSL/Linux/macOS development guide and `setup/setup-dev.sh`: the panel is Windows only and
   is developed on Windows 11. ([#4](https://github.com/grojof/game-central-hub/pull/4))
+
+[Unreleased]: https://github.com/grojof/game-central-hub/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/grojof/game-central-hub/releases/tag/v1.0.0
