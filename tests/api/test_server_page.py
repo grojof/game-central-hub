@@ -129,3 +129,22 @@ def test_the_configuration_tab_and_the_add_page_show_driver_texts_in_spanish(log
     assert "Admin group password" not in page
     add = logged_in_client.get("/servers/add").text
     assert "Genérico / personalizado" in add and "RPG de supervivencia y construcción" in add
+
+
+def test_the_dashboard_card_shows_figures_only_while_running(logged_in_client, server, monkeypatch):
+    # Scenarios: Running server / Stopped server (the figures come from core.process_stats)
+    from core import process_stats
+
+    seen = []
+    monkeypatch.setattr(process_stats, "figures",
+                        lambda row: seen.append(row["state"]) or ({"cpu_percent": 42.0, "memory_bytes": 3 * 1024 ** 3}
+                                                                  if row["state"] == "running" else None))
+    logged_in_client.cookies.set("lang", "es")
+    runtime.get_runtime(server, initial=State.STOPPED)
+    stopped = logged_in_client.get(f"/api/stats/{server}").text
+    assert "42" not in stopped and 'data-status="stopped"' in stopped
+    runtime.transition(server, State.STARTING)
+    runtime.transition(server, State.RUNNING)
+    running = logged_in_client.get(f"/api/stats/{server}").text
+    assert "42\xa0%" in running and "3,0 GB" in running          # Spanish formatting
+    assert "42\xa0%" in logged_in_client.get("/").text

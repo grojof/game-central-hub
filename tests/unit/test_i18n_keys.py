@@ -23,6 +23,7 @@ DYNAMIC = re.compile(r"""\b(?:message|t)\((?:[^()]*?,\s*)?f["']([a-z0-9_.]+\.)\{
 
 FAMILIES = {
     "state.": [state.value for state in State],
+    "state.next.": [state.value for state in State],     # templates: t('state.next.' ~ state)
     "job.busy.": list(JOB_KINDS),
     "job.phase.": list(steamcmd_job.PHASES),
 }

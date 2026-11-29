@@ -81,6 +81,14 @@ templates.env.globals["page_language"] = request_language
 templates.env.globals["current_path"] = _current_path
 
 
+def _fail(message: str):
+    """Stop rendering on a template programming error (e.g. an icon that does not exist)."""
+    raise ValueError(message)
+
+
+templates.env.globals["fail"] = _fail
+
+
 @pass_context
 def _driver_name(context, driver_name: str) -> str:
     driver = get_driver(driver_name)

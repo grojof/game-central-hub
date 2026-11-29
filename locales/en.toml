@@ -45,6 +45,11 @@ delete = "Delete"
 
 dismiss = "Dismiss"
 
+copy = "Copy"
+copied = "Copied"
+copy_named = "Copy {name}"
+after_restart = "Applies after a restart"
+
 [ui.install]
 confirm = "Start the install, update or repair of this game with SteamCMD?"
 
@@ -418,3 +423,27 @@ change = "Change password"
 [login.locked]
 one = "Too many failed login attempts. Try again in {count} minute."
 other = "Too many failed login attempts. Try again in {count} minutes."
+
+[brand]
+tagline = "Game servers"
+
+[state.next]
+not_installed = "Install the game to get started."
+installing = "Wait for the install to finish, or cancel it."
+stopped = "Start it when you are ready."
+starting = "Starting up; this can take a minute."
+running = "Players can join: see how to connect."
+stopping = "Stopping; wait a moment."
+crashed = "See why it stopped, then start it again."
+
+[server.figures]
+cpu = "CPU"
+memory = "Memory"
+
+[dashboard.running_count]
+one = "{count} running"
+other = "{count} running"
+
+[dashboard.server_count]
+one = "{count} server"
+other = "{count} servers"

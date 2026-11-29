@@ -107,7 +107,7 @@ def test_start_and_stop_go_through_the_stored_state(logged_in_client, generic):
     assert row["state"] == "running" and row["pid"]
     controls = logged_in_client.get(f"/servers/{generic}/controls")
     assert 'data-running="1"' in controls.text and "Running" in controls.text
-    assert 'data-running="1"' in logged_in_client.get(f"/api/stats/{generic}").text   # dashboard
+    assert 'data-status="running"' in logged_in_client.get(f"/api/stats/{generic}").text   # dashboard card
     assert "Mock" in logged_in_client.get("/").text
     response = logged_in_client.post(f"/servers/{generic}/stop")
     assert response.status_code == 200

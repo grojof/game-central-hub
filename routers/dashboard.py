@@ -8,11 +8,18 @@ from core.web import request_language, templates
 import database
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
-from core import messages, server_service
+from core import messages, process_stats, server_service
+from core.server_service import Refused
 from core.driver_loader import get_driver
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd
 
 router = APIRouter()
+
+
+def _live(inst: dict) -> dict:
+    """What a server card shows and refreshes: state and, while the game runs, its CPU and memory."""
+    row = server_service.runtime_row(inst, get_driver(inst["driver_name"]))
+    return {"id": inst["id"], "state": row["state"], "figures": process_stats.figures(row)}
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -20,26 +27,23 @@ async def dashboard(request: Request, user=Depends(get_current_user)):
     instances = await database.list_instances()
     servers = []
     for inst in instances:
-        row = await asyncio.to_thread(server_service.runtime_row, inst, get_driver(inst["driver_name"]))
-        servers.append({**inst, "state": row["state"],
-                        "running": row["state"] in ("starting", "running", "stopping")})
+        live = await asyncio.to_thread(_live, inst)
+        servers.append({**inst, "live": live, "running": live["state"] in ("starting", "running", "stopping")})
     return templates.TemplateResponse(
         request,
         "dashboard.html",
-        context={"servers": servers, "user": user},
+        context={"servers": servers, "user": user, "running_count": sum(1 for s in servers if s["running"])},
     )
 
 
 @router.get("/api/stats/{instance_id}", response_class=HTMLResponse)
 async def server_stats(instance_id: int, request: Request, user=Depends(get_current_user)):
-    """HTML fragment with the stored state of the server, for HTMX polling."""
-    from routers.servers import _controls_fragment
-
+    """The live part of a server card, for the dashboard's poll."""
     inst = await database.get_instance(instance_id)
     if not inst:
-        return HTMLResponse("", status_code=404)
-    row = await asyncio.to_thread(server_service.runtime_row, inst, get_driver(inst["driver_name"]))
-    return HTMLResponse(_controls_fragment(row, request_language(request)))
+        raise Refused(messages.message("server.not_found"), status=404)
+    live = await asyncio.to_thread(_live, inst)
+    return templates.TemplateResponse(request, "partials/server_live.html", context={"live": live})
 
 
 @router.get("/api/steamcmd/status")

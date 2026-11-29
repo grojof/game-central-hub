@@ -44,6 +44,11 @@ delete = "Eliminar"
 
 dismiss = "Cerrar"
 
+copy = "Copiar"
+copied = "Copiado"
+copy_named = "Copiar {name}"
+after_restart = "Se aplica al reiniciar"
+
 [ui.install]
 confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
 
@@ -607,3 +612,27 @@ change = "Cambiar la contraseña"
 [login.locked]
 one = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minuto."
 other = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minutos."
+
+[brand]
+tagline = "Servidores de juego"
+
+[state.next]
+not_installed = "Instala el juego para empezar."
+installing = "Espera a que termine la instalación, o cancélala."
+stopped = "Arráncalo cuando quieras."
+starting = "Arrancando; puede tardar un minuto."
+running = "Ya se puede entrar: mira cómo conectarse."
+stopping = "Deteniéndose; espera un momento."
+crashed = "Mira por qué se detuvo y vuelve a arrancarlo."
+
+[server.figures]
+cpu = "CPU"
+memory = "Memoria"
+
+[dashboard.running_count]
+one = "{count} en marcha"
+other = "{count} en marcha"
+
+[dashboard.server_count]
+one = "{count} servidor"
+other = "{count} servidores"

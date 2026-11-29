@@ -1,27 +1,32 @@
+{%- from "partials/icons.html" import icon -%}
+{%- set here = request.url.path -%}
+{%- macro nav_link(href, label, icon_name, active) -%}
+<a href="{{ href }}" {% if active %}aria-current="page"{% endif %}
+   class="group flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors
+          {% if active %}bg-surface-3 text-text shadow-[inset_2px_0_0_var(--color-accent)]{% else %}text-muted hover:text-text hover:bg-surface-2{% endif %}">
+  <span class="{% if active %}text-accent{% else %}text-faint group-hover:text-accent{% endif %}">{{ icon(icon_name) }}</span>{{ label }}</a>
+{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="{{ page_language(request) }}" class="h-full">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>{% block title %}Game Central Hub{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/tailwind.css">
   <script type="application/json" id="i18n">{{ js_texts()|tojson }}</script>
   <script src="/static/js/panel.js"></script>
   <script src="/static/js/htmx.min.js" defer></script>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-full">
+<body class="min-h-full">
 
-  <!-- Mobile top bar -->
-  <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700">
-    <span class="text-base font-bold text-white tracking-tight">&#127918; Game Hub</span>
-    <button id="sidebar-toggle" aria-label="{{ t('nav.menu') }}"
-            class="text-slate-300 hover:text-white p-1 rounded focus:outline-none">
-      <svg id="icon-open" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-      </svg>
-      <svg id="icon-close" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-      </svg>
+  <!-- Top bar on small screens -->
+  <header class="lg:hidden glass sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-line">
+    <a href="/" class="flex items-center gap-2 font-display font-semibold tracking-wide text-text">
+      <span class="text-accent">{{ icon('gamepad-2', 'w-5 h-5') }}</span>GAME HUB</a>
+    <button id="sidebar-toggle" type="button" class="gh-btn gh-btn-ghost gh-btn-sm" aria-controls="sidebar"
+            aria-expanded="false" aria-label="{{ t('nav.menu') }}">
+      <span id="icon-open">{{ icon('menu', 'w-5 h-5') }}</span><span id="icon-close" class="hidden">{{ icon('x', 'w-5 h-5') }}</span>
     </button>
   </header>
 
@@ -29,116 +34,80 @@
 
     <!-- Sidebar -->
     <aside id="sidebar"
-           class="app-sidebar fixed inset-y-0 left-0 z-40 w-56 h-screen bg-slate-800 flex flex-col shrink-0 border-r border-slate-700
-                  transform -translate-x-full transition-transform duration-200
-                  lg:static lg:translate-x-0 lg:flex">
+           class="app-sidebar glass fixed inset-y-0 left-0 z-40 w-64 h-screen flex flex-col shrink-0 border-r border-line
+                  transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:flex">
 
-      <!-- Logo (desktop only, hidden on mobile since topbar shows it) -->
-      <div class="hidden lg:flex px-5 py-4 border-b border-slate-700">
-        <span class="text-lg font-bold text-white tracking-tight">&#127918; Game Hub</span>
+      <div class="hidden lg:flex items-center gap-3 px-5 py-5">
+        <span class="grid place-items-center w-9 h-9 rounded-xl bg-surface-3 text-accent glow">{{ icon('gamepad-2', 'w-5 h-5') }}</span>
+        <div class="leading-tight">
+          <div class="font-display font-semibold tracking-[0.18em] text-text text-sm">GAME HUB</div>
+          <div class="text-[0.7rem] text-faint tracking-wide">{{ t('brand.tagline') }}</div>
+        </div>
       </div>
 
-      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
-        <a href="/"
-           class="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6z
-                     M14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z
-                     M4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2z
-                     M14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-          </svg>
-          {{ t('nav.dashboard') }}
-        </a>
-        <a href="/servers/add"
-           class="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-          </svg>
-          {{ t('nav.add_server') }}
-        </a>
-        <a href="/settings"
-           class="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-          </svg>
-          {{ t('nav.settings') }}
-        </a>
-        <a href="/system"
-           class="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-          </svg>
-          {{ t('nav.system') }}
-        </a>
+      <nav class="flex-1 px-3 py-2 space-y-1 overflow-y-auto" aria-label="{{ t('nav.menu') }}">
+        {{ nav_link('/', t('nav.dashboard'), 'layout-dashboard', here == '/' or here.startswith('/servers/') and here != '/servers/add') }}
+        {{ nav_link('/servers/add', t('nav.add_server'), 'plus', here == '/servers/add') }}
+        {{ nav_link('/settings', t('nav.settings'), 'settings', here.startswith('/settings')) }}
+        {{ nav_link('/system', t('nav.system'), 'activity', here.startswith('/system')) }}
       </nav>
 
-      <div class="p-3 border-t border-slate-700">
-        <div class="mb-3">{% include "partials/language.html" %}</div>
-        <div class="text-xs text-slate-500 px-3 mb-2">{{ user.username }}</div>
-        <form action="/logout" method="post">
-          <button type="submit"
-                  class="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-slate-400 hover:bg-slate-700 hover:text-white transition-colors">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-            </svg>
-            {{ t('nav.logout') }}
-          </button>
-        </form>
+      <div class="p-4 border-t border-line space-y-3">
+        {% include "partials/language.html" %}
+        <div class="flex items-center justify-between gap-2 px-1">
+          <span class="flex items-center gap-2 text-xs text-faint truncate">{{ icon('shield', 'w-3.5 h-3.5') }}{{ user.username if user else '' }}</span>
+          <form action="/logout" method="post">
+            <button type="submit" class="gh-btn gh-btn-ghost gh-btn-sm">{{ icon('log-out', 'w-3.5 h-3.5') }}<span>{{ t('nav.logout') }}</span></button>
+          </form>
+        </div>
       </div>
     </aside>
 
-    <!-- Sidebar backdrop (mobile) -->
-    <div id="sidebar-backdrop"
-         class="fixed inset-0 z-30 bg-black/50 hidden lg:hidden"
-         onclick="closeSidebar()"></div>
+    <!-- Sidebar backdrop (small screens) -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-black/60 hidden lg:hidden" onclick="closeSidebar()"></div>
 
     <!-- Messages about the outcome of actions (refusals, failures): outside every polled part of the
          page, so a refresh never removes them (spec panel-ui "Messages stay until dismissed"). -->
     <div id="alerts" aria-live="assertive"
          class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-md"></div>
 
-    <!-- Main content -->
     <main class="flex-1 overflow-auto min-w-0">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-8">
         {% block content %}{% endblock %}
       </div>
     </main>
-
   </div>
 
   <script>
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
+    const toggle = document.getElementById('sidebar-toggle');
     const iconOpen = document.getElementById('icon-open');
     const iconClose = document.getElementById('icon-close');
+    const wide = () => window.matchMedia('(min-width: 1024px)').matches;
 
     function openSidebar() {
       sidebar.classList.remove('-translate-x-full');
       backdrop.classList.remove('hidden');
       iconOpen.classList.add('hidden');
       iconClose.classList.remove('hidden');
+      toggle?.setAttribute('aria-expanded', 'true');
     }
     function closeSidebar() {
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        return;
-      }
+      if (wide()) return;
       sidebar.classList.add('-translate-x-full');
       backdrop.classList.add('hidden');
       iconOpen.classList.remove('hidden');
       iconClose.classList.add('hidden');
+      toggle?.setAttribute('aria-expanded', 'false');
     }
-    document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+    toggle?.addEventListener('click', () => {
       sidebar.classList.contains('-translate-x-full') ? openSidebar() : closeSidebar();
     });
-    // Close sidebar on nav link click (mobile)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSidebar(); });
     sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', closeSidebar));
     window.addEventListener('resize', () => {
-      if (window.matchMedia('(min-width: 1024px)').matches) {
+      if (wide()) {
         sidebar.classList.remove('-translate-x-full');
         backdrop.classList.add('hidden');
         iconOpen.classList.remove('hidden');

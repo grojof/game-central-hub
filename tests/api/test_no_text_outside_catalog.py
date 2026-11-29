@@ -25,7 +25,7 @@ OPEN, CLOSE = "⟦", "⟧"
 WRAPPED = re.compile(OPEN + "[^" + OPEN + CLOSE + "]*" + CLOSE)
 LETTER = re.compile(r"[^\W\d_]")
 # Proper names, product names and units that are the same in every language.
-DATA_WORDS = {"Game Central Hub", "Game Hub", "SteamCMD", "Steam", "Windows", "Enshrouded", "Windrose",
+DATA_WORDS = {"Game Central Hub", "Game Hub", "GAME HUB", "SteamCMD", "Steam", "Windows", "Enshrouded", "Windrose",
               "Conan Exiles Enhanced", "Conan Exiles", "admin", "English", "Español", "KB", "MB", "GB", "TB",
               "B", "CPU", "RAM", "ID", "C:/steamcmd"}
 READ_ATTRIBUTES = {"title", "placeholder", "aria-label", "alt"}
@@ -204,6 +204,7 @@ LITERAL = re.compile(r"""'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]
 INTERPOLATION = re.compile(r"\$\{[^}]*\}|\{\{.*?\}\}|\{%.*?%\}")
 # A token that is code, not words: has code punctuation, or is lower-case with hyphens (CSS classes).
 CODE_TOKEN = re.compile(r"^(?:.*[:/\[\]().#=_{}<>\"'].*|[a-z0-9%!?&*+,>~-]+)$")
+KEY_NAMES = {"Escape", "Enter", "Tab", "ArrowUp", "ArrowDown", "Home", "End"}   # KeyboardEvent.key values
 WORD = re.compile(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+[.!?:…]*$")
 
 
@@ -218,7 +219,7 @@ def _sentences(script: str) -> list[str]:
         tokens = literal.split()
         if not tokens or not LETTER.search(literal):
             continue
-        if len(tokens) == 1 and not WORD.match(tokens[0]):        # ids, event names, keys, units
+        if len(tokens) == 1 and (not WORD.match(tokens[0]) or tokens[0] in KEY_NAMES):  # ids, events, keys, units
             continue
         if len(tokens) > 1 and all(CODE_TOKEN.match(token) for token in tokens):   # classes, selectors
             continue

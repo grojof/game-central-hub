@@ -1,0 +1,70 @@
+{#- Shared components (change panel-design-system, design D2). Import with
+    {% from "components/ui.html" import button, badge, status, stat, copy_value, card_header with context %}
+    ("with context": the macros call t(), which needs the page's request.)
+    Every control a page shows is one of these or carries a gh-* class (tests/api/test_shared_components.py). -#}
+{%- from "partials/icons.html" import icon -%}
+
+{%- set STATE_TONE = {
+  'running': 'ok', 'starting': 'info', 'stopping': 'info', 'installing': 'info',
+  'crashed': 'bad', 'not_installed': 'warn', 'stopped': 'idle'} -%}
+{%- set STATE_ICON = {
+  'running': 'circle-check', 'starting': 'loader-circle', 'stopping': 'loader-circle',
+  'installing': 'download', 'crashed': 'circle-x', 'not_installed': 'download', 'stopped': 'pause'} -%}
+
+{#- A button. variant: primary | danger | ghost | none; attrs: any other attributes (hx-*, onclick...). -#}
+{%- macro button(label, icon_name=None, variant=None, size=None, type='button', attrs={}) -%}
+<button type="{{ type }}" class="gh-btn{% if variant %} gh-btn-{{ variant }}{% endif %}{% if size %} gh-btn-{{ size }}{% endif %}"{{ attrs|xmlattr }}>
+  {%- if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></button>
+{%- endmacro %}
+
+{#- A link that looks like a button. -#}
+{%- macro link_button(label, href, icon_name=None, variant=None, size=None) -%}
+<a href="{{ href }}" class="gh-btn{% if variant %} gh-btn-{{ variant }}{% endif %}{% if size %} gh-btn-{{ size }}{% endif %}">
+  {%- if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></a>
+{%- endmacro %}
+
+{#- A server state: name and icon (never colour alone). -#}
+{%- macro badge(state) -%}
+<span class="gh-badge gh-badge-{{ STATE_TONE.get(state, 'idle') }}" data-state="{{ state }}">
+  {{- icon(STATE_ICON.get(state, 'circle-dot'), 'w-3.5 h-3.5' ~ (' animate-spin' if state in ('starting', 'stopping', 'installing') else '')) -}}
+  <span>{{ t('state.' ~ state) }}</span></span>
+{%- endmacro %}
+
+{#- The state with what to do next (spec panel-ui "State shown with the next step"). With link, the
+    phrase points to where the operator acts (e.g. the crash report). -#}
+{%- macro status(state, link=None) -%}
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1" data-status="{{ state }}">
+  {{ badge(state) }}
+  {%- if link %}<a href="{{ link }}" class="text-xs text-muted hover:text-text underline decoration-dotted underline-offset-4">{{ t('state.next.' ~ state) }}</a>
+  {%- else %}<span class="text-xs text-muted">{{ t('state.next.' ~ state) }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- A labelled figure (CPU, memory, disk...). -#}
+{%- macro stat(label, value, icon_name=None) -%}
+<div class="gh-stat">
+  <span class="gh-stat-label flex items-center gap-1">{% if icon_name %}{{ icon(icon_name, 'w-3 h-3') }}{% endif %}{{ label }}</span>
+  <span class="gh-stat-value">{{ value }}</span>
+</div>
+{%- endmacro %}
+
+{#- A value with a button that copies exactly that value (design D8). -#}
+{%- macro copy_value(value, label) -%}
+<div class="flex flex-wrap items-center gap-2" data-copy-row>
+  <code class="gh-code" translate="no">{{ value }}</code>
+  <button type="button" class="gh-btn gh-btn-sm" data-copy="{{ value }}" onclick="copyText(this.dataset.copy, this)"
+          aria-label="{{ t('ui.copy_named', name=label) }}">
+    {{- icon('copy', 'w-3.5 h-3.5') }}<span data-copy-label>{{ t('ui.copy') }}</span></button>
+</div>
+{%- endmacro %}
+
+{#- A card title row with an icon. -#}
+{%- macro card_header(title, icon_name=None) -%}
+<h2 class="flex items-center gap-2 text-base font-semibold text-text mb-4">
+  {%- if icon_name %}<span class="text-accent">{{ icon(icon_name) }}</span>{% endif %}{{ title }}</h2>
+{%- endmacro %}
+
+{#- A "requires restart" chip. -#}
+{%- macro restart_chip() -%}
+<span class="gh-chip">{{ icon('rotate-cw', 'w-3 h-3') }}{{ t('ui.after_restart') }}</span>
+{%- endmacro %}
