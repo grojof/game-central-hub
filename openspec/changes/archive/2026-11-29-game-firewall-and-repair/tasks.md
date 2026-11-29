@@ -93,7 +93,7 @@
 
 ## 8. Real check, docs and release notes
 
-- [ ] 8.1 Extend `tests/e2e/Test-InstallerE2E.ps1`:
+- [x] 8.1 Extend `tests/e2e/Test-InstallerE2E.ps1`:
   - give the e2e generic server the Ports `UDP 27999`;
   - after it starts, assert the rule `Game Central Hub - server <id> (UDP)` exists with the program `<root>\python\python.exe` and local port 27999;
   - after deleting the server, assert the rule is gone.
