@@ -28,8 +28,9 @@ function Assert-ReleaseVersion([string]$Version) {
 }
 
 function Get-ChangelogSection([string]$Path, [string]$Version) {
-    # The lines under "## [X.Y.Z]" up to the next "## [" heading or the link references.
-    $lines = @(Get-Content -LiteralPath $Path)
+    # The lines under "## [X.Y.Z]" up to the next "## [" heading or the link references. The
+    # CHANGELOG is UTF-8 without BOM, which Windows PowerShell 5.1 reads as ANSI unless told.
+    $lines = @(Get-Content -LiteralPath $Path -Encoding UTF8)
     $start = -1
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($lines[$i] -match ('^## \[' + [regex]::Escape($Version) + '\]')) { $start = $i + 1; break }

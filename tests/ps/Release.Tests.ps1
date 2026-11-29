@@ -110,6 +110,17 @@ Describe 'build-release.ps1' {
         $notes | Should -Not -Match '## \['
     }
 
+    It 'keeps the CHANGELOG text as written, UTF-8 without a byte order mark (arrows, accents)' {
+        New-ReleaseTree $ProjectRoot
+        $path = Join-Path $ProjectRoot 'CHANGELOG.md'
+        $text = "## [2.0.0] - 2026-12-01`n`n- In **System " + [char]0x2192 + " Updates**: espa" + [char]0x00F1 + "ol.`n"
+        [IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+        $section = Get-ChangelogSection -Path $path -Version '2.0.0'
+        $section | Should -BeExactly ("- In **System " + [char]0x2192 + " Updates**: espa" + [char]0x00F1 + "ol.")
+        $notes = [IO.File]::ReadAllText((Invoke-ReleaseBuild -Version '2.0.0' -OutputDir $out).Notes, [Text.Encoding]::UTF8)
+        $notes | Should -Match ([string][char]0x2192)
+    }
+
     It 'stops at the link references after the last section' {
         New-ReleaseTree $ProjectRoot
         { Get-ChangelogSection -Path (Join-Path $ProjectRoot 'CHANGELOG.md') -Version '1.0.5' } |
