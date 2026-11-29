@@ -20,31 +20,40 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
-  # Whether the pull request changes anything besides specs and documentation. When it does not
-  # (an OpenSpec archive, a docs fix), python and powershell are skipped, and GitHub counts a
-  # skipped required check as passed. If this job itself fails, they run anyway.
+  # Whether python and powershell must run. They are skipped when the pull request changes only
+  # specs and documentation (an OpenSpec archive, a docs fix), and on a push that changes only those
+  # after this workflow passed on the previous commit (ticking tasks, fixing a comment in a spec).
+  # GitHub counts a skipped required check as passed. If this job itself fails, they run anyway.
+  # The decision: .github/scripts/Test-PushNeedsTests.ps1 (tests/ps/PushNeedsTests.Tests.ps1).
   changes:
     name: changes
     runs-on: windows-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the conclusion of this workflow on the previous commit
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      code: ${{ steps.diff.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Files outside openspec/, docs/, analysis/ and Markdown files
+      - name: Anything outside openspec/, docs/, analysis/ and Markdown files to test
         id: diff
         env:
+          GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          $files = @(git diff --name-only "$env:BASE_SHA" HEAD)
-          if ($LASTEXITCODE -ne 0) { throw "git diff against the base failed" }
-          $code = @($files | Where-Object { $_ -and $_ -notmatch '^(openspec|docs|analysis)/' -and $_ -notmatch '\.md$' })
-          if ($code.Count -gt 0) { "Code changed:"; $code | Select-Object -First 20 } else { "Only specs and docs changed: tests skipped." }
-          "code=$(if ($code.Count -gt 0) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_ACTION: ${{ github.event.action }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          REPOSITORY: ${{ github.repository }}
+        run: >-
+          .github/scripts/Test-PushNeedsTests.ps1
+          -BaseSha $env:BASE_SHA -BeforeSha $env:BEFORE_SHA -Action $env:EVENT_ACTION
+          -Workflow $env:WORKFLOW_NAME -Repository $env:REPOSITORY
+          -Exclude '^(openspec|docs|analysis)/|\.md$'
 
   python:
     name: python

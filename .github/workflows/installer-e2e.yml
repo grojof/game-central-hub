@@ -1,7 +1,8 @@
 # Installs the panel for real on a disposable Windows runner: install, update and an offline update,
 # and checks it answers from its private Python runtime, keeps its configuration and locks its
 # folder to Administrators and SYSTEM. It also downloads every pinned prerequisite and checks its
-# hash. Only runs when the installer, the manifest or the locks change; it is slower and needs
+# hash. Only runs when the installer, the manifest or the locks change, and not again on a push
+# that changes none of them after it passed on the previous commit; it is slower and needs
 # python.org, PyPI, Microsoft and GitHub downloads.
 name: installer-e2e
 
@@ -13,6 +14,7 @@ on:
       - "requirements*.txt"
       - "tests/e2e/**"
       - ".github/workflows/installer-e2e.yml"
+      - ".github/scripts/**"
 
 permissions:
   contents: read
@@ -22,8 +24,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The paths above look at the whole pull request; this skips a later push that changes none of
+  # them after a passing run (.github/scripts/Test-PushNeedsTests.ps1).
+  changes:
+    name: e2e-changes
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Installer files to test
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_ACTION: ${{ github.event.action }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          REPOSITORY: ${{ github.repository }}
+        run: >-
+          .github/scripts/Test-PushNeedsTests.ps1
+          -BaseSha $env:BASE_SHA -BeforeSha $env:BEFORE_SHA -Action $env:EVENT_ACTION
+          -Workflow $env:WORKFLOW_NAME -Repository $env:REPOSITORY
+          -Include '^(setup/|prerequisites\.json$|requirements[^/]*\.txt$|tests/e2e/|\.github/workflows/installer-e2e\.yml$|\.github/scripts/)'
+
   installer-e2e:
     name: installer-e2e
+    needs: changes
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.run == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:

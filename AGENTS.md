@@ -54,8 +54,9 @@ apply → archive**. The project context and the per-artifact rules live in
   with PSScriptAnalyzer and the ASCII check) when PowerShell changed and `pip-audit` when the locks
   changed. A commit that touches only docs, specs or a merge without code needs `docs-check` and
   `openspec validate` only. CI runs on every pull request and is the final gate (the test jobs are
-  skipped when a pull request changes only specs or docs; nothing runs again after the merge,
-  since `main` only takes pull requests that passed). How to run each one:
+  skipped when a pull request changes only specs or docs, and on a later push that changes only
+  those after the previous commit passed, so ticking tasks does not re-run them; nothing runs
+  again after the merge, since `main` only takes pull requests that passed). How to run each one:
   [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
 - **A change is archived** only when `openspec validate --all --strict`, the full suites, CI and
   `docs-check` pass, and its user-visible effects are in [CHANGELOG.md](CHANGELOG.md).
