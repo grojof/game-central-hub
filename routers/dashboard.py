@@ -1,4 +1,5 @@
 import asyncio
+import json
 from functools import partial
 
 from fastapi import APIRouter, Request, Depends
@@ -8,12 +9,20 @@ from core.web import request_language, templates
 import database
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
-from core import messages, process_stats, server_service
+from core import connection, messages, process_stats, server_service
+from drivers.base import Connection
 from core.server_service import Refused
 from core.driver_loader import get_driver
 from core.steamcmd_manager import detect_steamcmd, install_steamcmd
 
 router = APIRouter()
+
+
+def _connect(inst: dict, local: list[str], public: str | None) -> dict:
+    driver = get_driver(inst["driver_name"])
+    config = json.loads(inst["config_json"] or "{}")
+    details = driver.get_connection(inst["install_path"], config) if driver else Connection()
+    return connection.view(details, local, public)
 
 
 def _live(inst: dict) -> dict:
@@ -25,10 +34,13 @@ def _live(inst: dict) -> dict:
 @router.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, user=Depends(get_current_user)):
     instances = await database.list_instances()
+    app_cfg = request.app.state.config["app"]
+    local = await asyncio.to_thread(connection.local_addresses, app_cfg.get("host"))
     servers = []
     for inst in instances:
         live = await asyncio.to_thread(_live, inst)
-        servers.append({**inst, "live": live, "running": live["state"] in ("starting", "running", "stopping")})
+        servers.append({**inst, "live": live, "running": live["state"] in ("starting", "running", "stopping"),
+                        "connect": await asyncio.to_thread(_connect, inst, local[:1], app_cfg.get("public_address"))})
     return templates.TemplateResponse(
         request,
         "dashboard.html",

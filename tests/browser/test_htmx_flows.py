@@ -66,3 +66,18 @@ def test_creating_a_backup_adds_its_row(page, panel):
     expect(page.locator("#upload-status")).to_contain_text(i18n.t("en", "js.backup.created"))
     expect(page.locator("#backup-tbody tr")).to_have_count(1)
     expect(page.locator("table thead th").first).to_have_text(i18n.t("en", "server.backup.file"))
+
+
+def test_a_crash_is_explained_once(page, panel):
+    # The status names the reason while the page is open; once the crash report is on the page the
+    # reason is not repeated under the status.
+    sid = panel.create_mock_server("Crashing")
+    panel.http.post(f"/servers/{sid}/config", data={"executable": str(Path(panel.root) / "missing.exe"), "arguments": ""})
+    page.goto(f"/servers/{sid}")
+    panel.http.post(f"/servers/{sid}/start")
+    expect(page.locator("#server-status [data-state]")).to_have_attribute("data-state", "crashed", timeout=15_000)
+    expect(page.locator("#server-status [data-crash-reason]")).to_be_visible()
+    page.reload()
+    expect(page.locator("#crash-report")).to_be_visible()
+    expect(page.locator("#server-status [data-state]")).to_have_attribute("data-state", "crashed")
+    expect(page.locator("#server-status [data-crash-reason]")).to_be_hidden()

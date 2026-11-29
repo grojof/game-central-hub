@@ -15,11 +15,7 @@ TEXT_INPUTS = {"text", "password", "number", "search", "email", "url", "tel", No
 
 # Pages not rebuilt with the components yet (groups 2-4 of panel-design-system); task 4.4 empties
 # it. A listed page that already passes fails, so the list never hides a converted page.
-NOT_CONVERTED: set[str] = {
-    "server_add", "settings", "server_page:generic", "server_page:enshrouded",
-    "server_page:windrose", "server_page:conan_exiles_enhanced",
-    "install_status",
-}
+NOT_CONVERTED: set[str] = {"server_add", "settings"}
 
 
 class _Controls(HTMLParser):

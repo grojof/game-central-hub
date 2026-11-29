@@ -118,8 +118,9 @@ disappears once start is done. `POST /servers/{id}/guide/ports` records the conf
   default implementation returns unknown. `get_ports()` becomes a thin wrapper over it for
   `manage.py`.
 - `local_addresses()`: IPv4 addresses from `psutil.net_if_addrs()` of interfaces that are up,
-  excluding loopback and link-local (169.254/16); when `app.host` is a specific address only that
-  one.
+  excluding loopback and link-local (169.254/16); when `app.host` is a specific LAN address only
+  that one (a loopback `app.host` is ignored: the games listen on the network whatever the panel
+  is bound to).
 - `public_address` in `config.yaml` (`app.public_address`), validated as an IPv4/IPv6 address or a
   host name (RFC 1123 labels, at most 253 characters); saved through `save_config`.
 - Detection: `POST /settings/public-address/detect` → one `urllib.request` HTTPS GET to

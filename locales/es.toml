@@ -140,6 +140,8 @@ failed = "Usuario o contraseña incorrectos."
 title = "Servidores"
 manage = "Gestionar"
 
+no_address = "Ábrelo para ver cómo se conectan los jugadores."
+
 [dashboard.empty]
 title = "Sin servidores todavía"
 text = "Añade tu primer servidor de juego para empezar."
@@ -284,6 +286,9 @@ loading = "Cargando..."
 delete = "Eliminar"
 
 dismiss = "Cerrar"
+
+copied = "Copiado"
+copy_failed = "Seleccionado: pulsa Ctrl+C"
 
 [js.steamcmd]
 found = "SteamCMD encontrado"
@@ -638,3 +643,57 @@ other = "{count} en marcha"
 [dashboard.server_count]
 one = "{count} servidor"
 other = "{count} servidores"
+
+[connect]
+title = "Cómo conectarse"
+unknown = "El panel no sabe qué puertos usa este juego. Mira la documentación del juego para saber qué puertos abrir y cómo se entra."
+
+[connect.invite]
+label = "Código de invitación"
+help = "Los jugadores entran con este código desde el menú del juego. No hace falta abrir puertos."
+pending = "El código de invitación aparecerá aquí después del primer arranque del servidor. No hace falta abrir puertos."
+
+[connect.local]
+label = "En tu red local"
+none = "No se ha encontrado ninguna dirección de red local en esta máquina."
+help = "Para jugadores en la misma red que este servidor."
+
+[connect.public]
+label = "Desde internet"
+help = "Para jugadores fuera de tu red (hay que redirigir los puertos de abajo)."
+missing = "Todavía no se ha indicado la dirección pública."
+set = "Indícala o detéctala en Configuración"
+
+[connect.hint]
+forward = "Para jugadores fuera de tu red, redirige {ports} en tu router hacia {address} (esta máquina)."
+cgnat = "Si aun con los puertos redirigidos no pueden entrar, puede que tu operador comparta tu IP pública con otros clientes (CGNAT); pídele una IP pública. El panel no puede comprobarlo."
+
+[guide]
+title = "Prepara este servidor"
+intro = "Cuatro pasos, en este orden. Cada uno se marca en cuanto está hecho."
+
+[guide.status]
+done = "hecho"
+next = "siguiente paso"
+pending = "pendiente"
+
+[guide.install]
+title = "Instalar"
+text = "Descarga el servidor del juego con SteamCMD."
+action = "Instalar ahora"
+
+[guide.configure]
+title = "Configurar"
+text = "Nombre, contraseñas y opciones del servidor, en la pestaña Configuración."
+action = "Abrir la configuración"
+
+[guide.ports]
+title = "Abrir los puertos"
+text = "Redirige los puertos del juego en tu router para que puedan entrar jugadores de fuera de tu red."
+see = "Ver los puertos"
+action = "Hecho, están abiertos"
+
+[guide.start]
+title = "Arrancar"
+text = "Arranca el servidor y pasa la dirección a tus jugadores."
+action = "Arrancar el servidor"

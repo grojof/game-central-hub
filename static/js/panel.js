@@ -44,6 +44,44 @@
     return span.innerHTML;
   };
 
+  // copyText(text, button): copy exactly `text` (an address:port, an invite code). On plain HTTP
+  // over the LAN navigator.clipboard does not exist (it needs HTTPS or localhost), so a hidden
+  // selected textarea and execCommand('copy') do it; if both fail the value is selected for Ctrl+C
+  // (design D8). The button says what happened, announced to screen readers.
+  window.copyText = async function (text, button) {
+    let copied = false;
+    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { copied = false; }
+    }
+    if (!copied) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+      area.remove();
+    }
+    const row = button ? button.closest('[data-copy-row]') : null;
+    if (!copied && row) {                         // let the operator copy it by hand
+      const code = row.querySelector('code');
+      if (code) { const range = document.createRange(); range.selectNodeContents(code);
+                  const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+    }
+    const label = button ? button.querySelector('[data-copy-label]') : null;
+    if (label) {
+      const original = label.dataset.original || label.textContent;
+      label.dataset.original = original;
+      label.textContent = copied ? t('js.ui.copied') : t('js.ui.copy_failed');
+      button.setAttribute('aria-live', 'polite');
+      clearTimeout(button._copyTimer);
+      button._copyTimer = setTimeout(() => { label.textContent = original; }, 2000);
+    }
+    return copied;
+  };
+
   function alertsRegion() { return document.getElementById('alerts'); }
 
   window.clearAlerts = function () {

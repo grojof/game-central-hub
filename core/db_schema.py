@@ -31,6 +31,7 @@ server_instances = Table(
     Column("config_json", Text, server_default=text("'{}'")),
     Column("auto_restart", Integer, server_default=text("0")),
     Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
+    Column("ports_confirmed_at", Text),                         # the operator opened the ports (guide)
 )
 
 backups = Table(

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import link_button with context %}
+{% from "components/ui.html" import link_button, copy_value with context %}
 {% from "partials/icons.html" import icon %}
 {% block title %}{{ t('nav.dashboard') }} — Game Central Hub{% endblock %}
 
@@ -35,7 +35,13 @@
     </div>
 
     <div class="mt-5 pt-4 border-t border-line flex items-center justify-between gap-3">
-      <span class="text-xs text-faint truncate min-w-0" translate="no" title="{{ server.install_path }}">{{ server.install_path }}</span>
+      <div class="min-w-0">
+        {%- if server.connect.public or server.connect.local %}
+        {{ copy_value(server.connect.public or server.connect.local[0], t('connect.title')) }}
+        {%- elif server.connect.invite_code %}
+        {{ copy_value(server.connect.invite_code, t('connect.invite.label')) }}
+        {%- else %}<span class="text-xs text-faint">{{ t('dashboard.no_address') }}</span>{% endif %}
+      </div>
       {{ link_button(t('dashboard.manage'), '/servers/' ~ server.id, 'chevron-right', None, 'sm') }}
     </div>
   </article>

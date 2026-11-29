@@ -29,7 +29,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
-from drivers.base import GameDriver, ConfigField
+from drivers.base import GameDriver, ConfigField, Connection, Port, valid_port
 from core.messages import MessageError, MissingPathError, message
 
 logger = logging.getLogger(__name__)
@@ -105,12 +105,10 @@ class EnshroudedDriver(GameDriver):
     def pre_start(self, install_path: str) -> None:
         self._ensure_firewall_rule(install_path)
 
-    def get_ports(self, install_path: str) -> list[str]:
-        try:
-            port = int(self._load(install_path).get("queryPort") or DEFAULT_QUERY_PORT)
-        except (TypeError, ValueError):
-            port = DEFAULT_QUERY_PORT
-        return [f"UDP {port}"]
+    def get_connection(self, install_path: str, config: dict) -> Connection:
+        # The query port is the game's only port (players and the server list use it).
+        port = valid_port(self._load(install_path).get("queryPort"), DEFAULT_QUERY_PORT)
+        return Connection(ports=(Port("UDP", port, "query"),), known=True)
 
     def _ensure_firewall_rule(self, install_path: str) -> None:
         """Open the UDP query port in Windows Firewall (best-effort, idempotent).

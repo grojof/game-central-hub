@@ -30,7 +30,7 @@ __all__ = ["DatabaseError", "DatabaseUpgradeError", "DatabaseVersionError", "Int
            "SCHEMA_HEAD", "init_db", "migrate", "get_engine"]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-SCHEMA_HEAD = "0003"          # newest revision in migrations/versions (checked by a test)
+SCHEMA_HEAD = "0004"          # newest revision in migrations/versions (checked by a test)
 PRE_VERSIONING_REVISION = "0001"
 
 _db_path: str = ""
@@ -247,6 +247,14 @@ def create_instance_sync(name: str, driver_name: str, install_path: str, config_
                                                   install_path=install_path, config_json=config_json))
 
 
+def confirm_ports_sync(instance_id: int) -> None:
+    """The operator confirmed the server's ports are forwarded (step guide)."""
+    from datetime import datetime
+
+    _write(update(server_instances).where(server_instances.c.id == instance_id)
+           .values(ports_confirmed_at=datetime.now().astimezone().isoformat(timespec="seconds")))
+
+
 def update_instance_config_sync(instance_id: int, config_json: str) -> None:
     _write(update(server_instances).where(server_instances.c.id == instance_id).values(config_json=config_json))
 
@@ -321,6 +329,7 @@ list_instances = _coroutine(list_instances_sync)
 get_instance = _coroutine(get_instance_sync)
 create_instance = _coroutine(create_instance_sync)
 update_instance_config = _coroutine(update_instance_config_sync)
+confirm_ports = _coroutine(confirm_ports_sync)
 delete_instance = _coroutine(delete_instance_sync)
 list_backups = _coroutine(list_backups_sync)
 create_backup_record = _coroutine(create_backup_record_sync)

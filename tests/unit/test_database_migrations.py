@@ -275,7 +275,7 @@ def _database_at_0002(tmp_path: Path) -> Path:
 def test_0003_adds_the_user_columns_and_keeps_the_users(tmp_path):
     db = _database_at_0002(tmp_path)
     applied = database.migrate(db)
-    assert applied == ["0003"]
+    assert applied[0] == "0003" and applied[-1] == database.SCHEMA_HEAD
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         row = dict(conn.execute("SELECT * FROM users").fetchone())
@@ -297,3 +297,30 @@ def test_user_language_password_flag_and_session_version(db):
     user = database.get_user_by_id_sync(uid)
     assert user["hashed_password"] == "h2" and user["must_change_password"] == 0 and user["session_version"] == 1
     assert database.change_user_password_sync(uid, "h3") == 2
+
+
+# --- 0004: the operator confirmed the ports of a server (change panel-design-system) -----------
+
+def test_0004_adds_the_ports_confirmation_and_keeps_the_servers(tmp_path):
+    scripts = tmp_path / "migrations-0003"
+    shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for later in (scripts / "versions").glob("*.py"):
+        if later.name[:4] > "0003":
+            later.unlink()
+    db = tmp_path / "hub.db"
+    database.migrate(db, script_location=scripts)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO server_instances (name, driver_name, install_path) VALUES ('S', 'generic', 'C:/s')")
+        conn.commit()
+    assert database.migrate(db) == ["0004"]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = dict(conn.execute("SELECT * FROM server_instances").fetchone())
+    assert row["name"] == "S" and row["ports_confirmed_at"] is None
+    assert (tmp_path / "hub.db.0003.bak").exists()
+
+
+def test_confirming_the_ports_is_recorded(db):
+    sid = database.create_instance_sync("S", "generic", "C:/s")
+    database.confirm_ports_sync(sid)
+    assert database.get_instance_sync(sid)["ports_confirmed_at"]

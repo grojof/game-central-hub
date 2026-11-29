@@ -14,12 +14,12 @@
 
 ## 3. Server page
 
-- [ ] 3.1 Write failing tests for `get_connection` of every driver (scenarios "Game with a configured port", "Game that uses an invite code", "Unknown connection") and implement it in `drivers/base.py` and the four drivers, with `get_ports()` built on it for `manage.py`; verify `pytest tests/unit` and `tests/cli` pass.
-- [ ] 3.2 Write failing tests for `core/connection.py` `local_addresses()` with faked interfaces (scenario "Loopback and link-local addresses", specific `app.host`) and implement it; verify they pass.
-- [ ] 3.3 Write failing API tests for the "How to connect" block (local and public addresses joined with the port, invite code, ports to forward, hints, how to set the public address when missing) (scenarios "No public address yet", "Hints shown with ports") and implement the block on the server page; verify they pass.
-- [ ] 3.4 Add `copyText()` to `panel.js` (D8) and copy buttons on the block; write browser tests for a secure origin and for the fallback with `navigator.clipboard` removed, checking the clipboard holds exactly `address:port` (scenarios "Copy the local address", "Copy the public address"); verify they pass.
-- [ ] 3.5 Write failing tests for the step guide derivation and migration `0004` (`server_instances.ports_confirmed_at`, `.bak` copy) (scenarios "New Steam server", "Installed server", "Ports confirmed by the operator", "Server that has run") and implement the guide with `POST /servers/{id}/guide/ports`; verify they pass.
-- [ ] 3.6 Rebuild the server page header (name, game, badge, CPU/memory), action bar, install progress, crash report and the four tabs with the components, moving the controls/job/progress f-string fragments to partial templates; verify the API, pseudo-language and browser tests pass and the page leaves the expected-failure list.
+- [x] 3.1 Write failing tests for `get_connection` of every driver (scenarios "Game with a configured port", "Game that uses an invite code", "Unknown connection") and implement it in `drivers/base.py` and the four drivers, with `get_ports()` built on it for `manage.py`; verify `pytest tests/unit` and `tests/cli` pass.
+- [x] 3.2 Write failing tests for `core/connection.py` `local_addresses()` with faked interfaces (scenario "Loopback and link-local addresses", specific `app.host`) and implement it; verify they pass.
+- [x] 3.3 Write failing API tests for the "How to connect" block (local and public addresses joined with the port, invite code, ports to forward, hints, how to set the public address when missing) (scenarios "No public address yet", "Hints shown with ports") and implement the block on the server page; verify they pass.
+- [x] 3.4 Add `copyText()` to `panel.js` (D8) and copy buttons on the block; write browser tests for a secure origin and for the fallback with `navigator.clipboard` removed, checking the clipboard holds exactly `address:port` (scenarios "Copy the local address", "Copy the public address"); verify they pass.
+- [x] 3.5 Write failing tests for the step guide derivation and migration `0004` (`server_instances.ports_confirmed_at`, `.bak` copy) (scenarios "New Steam server", "Installed server", "Ports confirmed by the operator", "Server that has run") and implement the guide with `POST /servers/{id}/guide/ports`; verify they pass.
+- [x] 3.6 Rebuild the server page header (name, game, badge, CPU/memory), action bar, install progress, crash report and the four tabs with the components, moving the controls/job/progress f-string fragments to partial templates; verify the API, pseudo-language and browser tests pass and the page leaves the expected-failure list.
 
 ## 4. Settings, add server and system
 

@@ -1,379 +1,270 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import button with context %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ server.name }} — Game Central Hub{% endblock %}
 
 {% block content %}
 
-<!-- Header -->
-<div class="flex flex-wrap items-center gap-2 mb-6">
-  <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← {{ t('nav.dashboard') }}</a>
-  <span class="text-slate-600">/</span>
-  <h1 class="text-lg sm:text-xl font-semibold text-white truncate">{{ server.name }}</h1>
-  <span class="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded shrink-0">
-    {{ driver_name(server.driver_name) }}
-  </span>
-</div>
-
-<!-- SteamCMD install (hidden once detected) -->
-<div id="steamcmd-install-section" class="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-6 hidden">
-  <p class="text-xs text-slate-400 mb-3">{{ t('server.steamcmd.missing') }}</p>
-  <div class="flex flex-wrap items-center gap-3">
-    <label for="steamcmd-install-path" class="text-xs text-slate-400">{{ t('settings.steamcmd.install_path') }}</label>
-    <input id="steamcmd-install-path" name="install_path" type="text"
-           value="{{ steamcmd_default_dir }}"
-           class="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-xs
-                  text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-    <button id="steamcmd-install-btn"
-            hx-post="/api/steamcmd/install"
-            hx-include="#steamcmd-install-path"
-            hx-swap="none"
-            hx-disable="this"
-            class="shrink-0 bg-sky-800 hover:bg-sky-700 text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors
-                   disabled:opacity-40 disabled:cursor-not-allowed">
-      {{ t('settings.steamcmd.install') }}
-    </button>
-  </div>
-  <div id="steamcmd-install-msg" class="text-xs text-slate-500 mt-2"></div>
-  <pre id="steamcmd-install-logs" class="mt-2 hidden whitespace-pre-wrap text-xs text-slate-400"></pre>
-</div>
-
-<!-- Status bar + controls -->
-<div class="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-2">
-
-  <!-- Row 1: status dots -->
-  <div class="flex flex-wrap items-center gap-4 mb-3">
-    <div id="server-status"
-         hx-get="/servers/{{ server.id }}/controls"
-         hx-trigger="load, every 5s"
-         hx-swap="innerHTML"
-         class="flex items-center gap-1">
-      <span class="w-2 h-2 rounded-full bg-slate-600 inline-block"></span>
-      <span class="text-slate-500 text-xs ml-1">{{ t('ui.loading') }}</span>
+<!-- Header: name, game, state with figures (polled), actions -->
+<header class="gh-card mb-5">
+  <a href="/" class="inline-flex items-center gap-1 text-xs text-faint hover:text-text mb-3">
+    <span class="rotate-180">{{ icon('chevron-right', 'w-3.5 h-3.5') }}</span>{{ t('nav.dashboard') }}</a>
+  <div class="flex flex-wrap items-start justify-between gap-5">
+    <div class="min-w-0">
+      <h1 class="text-2xl sm:text-3xl font-semibold text-text truncate">{{ server.name }}</h1>
+      <p class="mt-1 text-sm text-faint flex items-center gap-1.5">{{ icon('gamepad-2', 'w-4 h-4') }}{{ driver_name(server.driver_name) }}</p>
+      <div id="server-status" class="mt-4" hx-get="/servers/{{ server.id }}/controls" hx-trigger="load, every 5s" hx-swap="innerHTML">
+        <span class="text-faint text-xs">{{ t('ui.loading') }}</span>
+      </div>
     </div>
-
-    <div id="steamcmd-status" class="flex items-center gap-2 text-xs text-slate-400">
-      <span id="steamcmd-dot" class="w-2 h-2 rounded-full bg-slate-600"></span>
-      <span id="steamcmd-text">{{ t('server.steamcmd.loading') }}</span>
+    <div id="server-actions" class="flex flex-wrap items-center gap-2">
+      <button id="btn-start" type="button" class="gh-btn gh-btn-primary" onclick="serverAction(this, '/servers/{{ server.id }}/start')">
+        {{- icon('play') }}<span>{{ t('server.action.start') }}</span></button>
+      <button id="btn-stop" type="button" class="gh-btn" onclick="serverAction(this, '/servers/{{ server.id }}/stop')">
+        {{- icon('square') }}<span>{{ t('server.action.stop') }}</span></button>
+      <button id="btn-restart" type="button" class="gh-btn" onclick="serverAction(this, '/servers/{{ server.id }}/restart')">
+        {{- icon('rotate-cw') }}<span>{{ t('server.action.restart') }}</span></button>
+      {% if driver and driver.steam_app_id %}
+      <button id="btn-install" type="button" class="gh-btn" onclick="confirmInstall()">
+        {{- icon('download') }}<span>{{ t('server.action.install') }}</span></button>
+      {% endif %}
+      <button id="btn-delete" type="button" class="gh-btn gh-btn-ghost" onclick="deleteServer(this)">
+        {{- icon('trash') }}<span>{{ t('ui.delete') }}</span></button>
     </div>
   </div>
+</header>
 
-  <!-- Row 2: action buttons -->
-  <div id="server-actions" class="flex flex-wrap items-center gap-2">
-    <button id="btn-start"
-            onclick="serverAction(this, '/servers/{{ server.id }}/start')"
-            class="bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ▶ {{ t('server.action.start') }}
-    </button>
-    <button id="btn-stop"
-            onclick="serverAction(this, '/servers/{{ server.id }}/stop')"
-            class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ■ {{ t('server.action.stop') }}
-    </button>
-    <button id="btn-restart"
-            onclick="serverAction(this, '/servers/{{ server.id }}/restart')"
-            class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ↺ {{ t('server.action.restart') }}
-    </button>
-    {% if driver and driver.steam_app_id %}
-    <button id="btn-install"
-            onclick="confirmInstall()"
-            class="bg-sky-800 hover:bg-sky-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ⬇ {{ t('server.action.install') }}
-    </button>
-    {% endif %}
-    <button id="btn-delete" onclick="deleteServer(this)"
-      class="bg-red-900 hover:bg-red-800 text-red-300 text-sm font-medium px-4 py-1.5 rounded-lg transition-colors">
-      {{ t('ui.delete') }}
-    </button>
+<!-- SteamCMD install (shown only while SteamCMD is missing) -->
+<section id="steamcmd-install-section" class="gh-card mb-5 hidden">
+  <p class="text-sm text-warn flex items-center gap-2 mb-3">{{ icon('triangle-exclamation-point') }}{{ t('server.steamcmd.missing') }}</p>
+  <div class="flex flex-wrap items-end gap-3">
+    <div class="flex-1 min-w-[14rem]">
+      <label for="steamcmd-install-path" class="gh-label">{{ t('settings.steamcmd.install_path') }}</label>
+      <input id="steamcmd-install-path" name="install_path" type="text" value="{{ steamcmd_default_dir }}" class="gh-field">
+    </div>
+    <button id="steamcmd-install-btn" type="button" class="gh-btn gh-btn-primary" hx-post="/api/steamcmd/install"
+            hx-include="#steamcmd-install-path" hx-swap="none" hx-disable="this">
+      {{- icon('download') }}<span>{{ t('settings.steamcmd.install') }}</span></button>
   </div>
-</div>
+  <div id="steamcmd-install-msg" class="text-xs text-muted mt-2"></div>
+  <pre id="steamcmd-install-logs" class="mt-2 hidden whitespace-pre-wrap text-xs text-muted font-mono"></pre>
+</section>
+
+{% if guide %}<div class="mb-5">{% include "partials/guide.html" %}</div>{% endif %}
 
 <!-- Install progress (the active job, or the result of the last one) -->
-<div id="install-progress-container" class="mb-4">{{ install_fragment|safe }}</div>
+<div id="install-progress-container" class="mb-5 empty:hidden">{{ install_fragment|safe }}</div>
 
 {% if runtime.state == 'crashed' and crash_reason %}
 <!-- Why the server stopped: reason and last lines stored when the game ended -->
-<div id="crash-report" class="bg-red-950/40 border border-red-900 rounded-xl p-4 mb-4 text-sm">
-  <div class="text-red-300 font-medium mb-1">{{ t('ui.crash.title') }}</div>
-  <p class="text-red-200 mb-2">{{ crash_reason }}</p>
+<section id="crash-report" class="gh-card mb-5 border-bad/60" aria-labelledby="crash-title">
+  <h2 id="crash-title" class="flex items-center gap-2 text-base font-semibold text-bad mb-2">{{ icon('circle-x') }}{{ t('ui.crash.title') }}</h2>
+  <p class="text-sm text-text mb-3">{{ crash_reason }}</p>
   {% if runtime.last_lines %}
-  <div class="text-slate-400 text-xs mb-1">{{ t('ui.crash.last_lines') }}</div>
-  <pre class="bg-slate-950 text-slate-300 text-xs rounded-lg p-2 overflow-x-auto max-h-60">{% for line in runtime.last_lines %}{{ line }}
+  <p class="gh-stat-label mb-1">{{ t('ui.crash.last_lines') }}</p>
+  <pre class="bg-bg border border-line text-muted text-xs font-mono rounded-lg p-3 overflow-x-auto max-h-60" translate="no">{% for line in runtime.last_lines %}{{ line }}
 {% endfor %}</pre>
   {% endif %}
-  <a class="text-xs underline text-slate-400" target="_blank" href="/servers/{{ server.id }}/runs/latest">{{ t('ui.run_log') }}</a>
-</div>
+  <a class="inline-flex items-center gap-1 mt-3 text-xs text-accent-2 underline underline-offset-4" target="_blank"
+     href="/servers/{{ server.id }}/runs/latest">{{ icon('external-link', 'w-3.5 h-3.5') }}{{ t('ui.run_log') }}</a>
+</section>
 {% endif %}
 
-<!-- Tabs -->
-<div class="space-y-0">
-  <div id="tabs" class="tabs">
-    <div class="flex gap-1 border-b border-slate-700 mb-4 overflow-x-auto">
-      {% for tab in ['console', 'config', 'backups'] %}
-      <button onclick="switchTab('{{ tab }}')" id="tab-btn-{{ tab }}"
-              class="tab-btn shrink-0 px-4 py-2 text-sm font-medium rounded-t-lg transition-colors
-                     {% if loop.first %}text-white bg-slate-700{% else %}text-slate-400 hover:text-white{% endif %}">
-        {{ t('server.tab.' ~ tab) }}
-      </button>
+<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] items-start">
+  <!-- Tabs -->
+  <div class="min-w-0">
+    <div id="tabs" role="tablist" aria-label="{{ server.name }}" class="flex gap-1 border-b border-line overflow-x-auto">
+      {% for tab, tab_icon in [('console', 'terminal'), ('config', 'settings'), ('backups', 'archive')] %}
+      <button type="button" role="tab" id="tab-btn-{{ tab }}" aria-controls="tab-{{ tab }}"
+              aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}"
+              class="gh-tab tab-btn shrink-0 inline-flex items-center gap-2" onclick="switchTab('{{ tab }}')">
+        {{- icon(tab_icon) }}<span>{{ t('server.tab.' ~ tab) }}</span></button>
       {% endfor %}
       {% if has_mods %}
-      <button onclick="switchTab('mods'); loadMods()" id="tab-btn-mods"
-              class="tab-btn shrink-0 px-4 py-2 text-sm font-medium rounded-t-lg transition-colors text-slate-400 hover:text-white">
-        {{ t('server.tab.mods') }}
-      </button>
+      <button type="button" role="tab" id="tab-btn-mods" aria-controls="tab-mods" aria-selected="false" tabindex="-1"
+              class="gh-tab tab-btn shrink-0 inline-flex items-center gap-2" onclick="switchTab('mods'); loadMods()">
+        {{- icon('puzzle') }}<span>{{ t('server.tab.mods') }}</span></button>
       {% endif %}
     </div>
 
     <!-- Console tab -->
-    <div id="tab-console" class="tab-panel">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-        <div class="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-slate-700">
-          <button id="log-reload-btn"
-                  hx-get="/servers/{{ server.id }}/logs"
-                  hx-target="#log-output"
-                  hx-swap="innerHTML"
-                  hx-indicator="#log-spinner"
-                  hx-include="#log-lines-select"
-                  class="text-sky-400 hover:text-sky-300 text-xs font-medium shrink-0">
-            ↺ {{ t('server.log.load') }}
-          </button>
-          <span id="log-spinner" class="htmx-indicator text-slate-500 text-xs">{{ t('ui.loading') }}</span>
-          <label for="log-lines-select" class="sr-only">{{ t('server.log.lines_label') }}</label>
-          <select id="log-lines-select" name="lines"
-                  class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-slate-300">
-            <option value="200">{{ t('server.log.lines', count=200) }}</option>
-            <option value="500" selected>{{ t('server.log.lines', count=500) }}</option>
-            <option value="1000">{{ t('server.log.lines', count=1000) }}</option>
-          </select>
-          <div class="flex items-center gap-1 ml-auto flex-wrap">
-            <span class="text-xs text-slate-500 mr-1">{{ t('server.log.filter') }}</span>
-            <button onclick="setLogFilter('all')" id="filter-all"
-                    class="log-filter-btn active-filter px-2 py-0.5 rounded text-xs">{{ t('server.log.all') }}</button>
-            <button onclick="setLogFilter('log-error')" id="filter-error"
-                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-red-400">{{ t('server.log.errors') }}</button>
-            <button onclick="setLogFilter('log-warn')" id="filter-warn"
-                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-yellow-400">{{ t('server.log.warnings') }}</button>
-            <button onclick="document.getElementById('log-output').innerHTML=''; applyLogFilter('all');"
-                    class="px-2 py-0.5 rounded text-xs text-slate-500 hover:text-white ml-2">{{ t('server.log.clear') }}</button>
-          </div>
+    <div id="tab-console" role="tabpanel" aria-labelledby="tab-btn-console" class="tab-panel gh-card !rounded-t-none !border-t-0 !p-0 overflow-hidden">
+      <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
+        <button id="log-reload-btn" type="button" class="gh-btn gh-btn-sm" hx-get="/servers/{{ server.id }}/logs"
+                hx-target="#log-output" hx-swap="innerHTML" hx-indicator="#log-spinner" hx-include="#log-lines-select">
+          {{- icon('rotate-cw', 'w-3.5 h-3.5') }}<span>{{ t('server.log.load') }}</span></button>
+        <span id="log-spinner" class="htmx-indicator text-faint text-xs">{{ t('ui.loading') }}</span>
+        <label for="log-lines-select" class="sr-only">{{ t('server.log.lines_label') }}</label>
+        <select id="log-lines-select" name="lines" class="gh-field gh-field-sm !w-auto">
+          <option value="200">{{ t('server.log.lines', count=200) }}</option>
+          <option value="500" selected>{{ t('server.log.lines', count=500) }}</option>
+          <option value="1000">{{ t('server.log.lines', count=1000) }}</option>
+        </select>
+        <div class="flex items-center gap-1 ml-auto flex-wrap">
+          <span class="text-xs text-faint mr-1">{{ t('server.log.filter') }}</span>
+          <button type="button" onclick="setLogFilter('all')" id="filter-all" class="gh-btn gh-btn-ghost gh-btn-sm log-filter-btn active-filter">{{ t('server.log.all') }}</button>
+          <button type="button" onclick="setLogFilter('log-error')" id="filter-error" class="gh-btn gh-btn-ghost gh-btn-sm log-filter-btn">{{ t('server.log.errors') }}</button>
+          <button type="button" onclick="setLogFilter('log-warn')" id="filter-warn" class="gh-btn gh-btn-ghost gh-btn-sm log-filter-btn">{{ t('server.log.warnings') }}</button>
+          <button type="button" onclick="document.getElementById('log-output').innerHTML=''; applyLogFilter('all');"
+                  class="gh-btn gh-btn-ghost gh-btn-sm">{{ t('server.log.clear') }}</button>
         </div>
-        <div id="log-output"
-             class="h-72 sm:h-96 overflow-y-auto p-4 bg-slate-950 text-slate-500 text-xs italic">
-          {{ t('server.log.hint') }}
-        </div>
+      </div>
+      <div id="log-output" role="log" aria-live="off" class="h-80 sm:h-[28rem] overflow-y-auto p-4 bg-bg font-mono text-faint text-xs">
+        {{ t('server.log.hint') }}
       </div>
     </div>
 
     <!-- Config tab -->
-    <div id="tab-config" class="tab-panel hidden">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6">
-        {% if config_schema %}
-        <p class="text-xs text-amber-400 mb-4">⚠ {{ t('server.config.stop_first') }}</p>
-        <form hx-post="/servers/{{ server.id }}/config"
-              hx-target="#config-msg"
-              hx-swap="innerHTML"
-              class="space-y-4">
-
-          {% for field in config_schema %}
-          <div>
-            <label class="block text-sm text-slate-300 mb-1.5">
-              {{ field.label }}
-              {% if field.required %}<span class="text-red-400">*</span>{% endif %}
-            </label>
-
-            {% if field.type == "checkbox" %}
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" name="{{ field.key }}"
-                     {% if config.get(field.key, field.default) %}checked{% endif %}
-                     class="w-4 h-4 rounded accent-indigo-500">
-              <span class="text-sm text-slate-400">{{ t('server.config.enabled') }}</span>
-            </label>
-
-            {% elif field.type == "textarea" %}
-            <textarea name="{{ field.key }}" rows="4"
-                      placeholder="{{ field.placeholder }}"
-                      class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                             text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">{{ config.get(field.key, field.default or '') }}</textarea>
-
+    <div id="tab-config" role="tabpanel" aria-labelledby="tab-btn-config" class="tab-panel gh-card !rounded-t-none !border-t-0 hidden">
+      {% if config_schema %}
+      <p class="text-sm text-warn flex items-center gap-2 mb-5">{{ icon('triangle-exclamation-point') }}{{ t('server.config.stop_first') }}</p>
+      <form hx-post="/servers/{{ server.id }}/config" hx-target="#config-msg" hx-swap="innerHTML"
+            class="grid gap-5 md:grid-cols-2">
+        {% for field in config_schema %}
+        <div class="{% if field.type == 'textarea' %}md:col-span-2{% endif %}">
+          {% if field.type == "checkbox" %}
+          <span class="gh-label">{{ field.label }}</span>
+          <label class="flex items-center gap-2 cursor-pointer text-sm text-muted">
+            <input type="checkbox" name="{{ field.key }}" class="gh-check" {% if config.get(field.key, field.default) %}checked{% endif %}>
+            {{ t('server.config.enabled') }}
+          </label>
+          {% else %}
+          <label for="field-{{ field.key }}" class="gh-label">{{ field.label }}{% if field.required %} <span class="text-bad" aria-hidden="true">*</span>{% endif %}</label>
+            {% if field.type == "textarea" %}
+          <textarea id="field-{{ field.key }}" name="{{ field.key }}" rows="4" placeholder="{{ field.placeholder }}" class="gh-field">{{ config.get(field.key, field.default or '') }}</textarea>
             {% elif field.type == "select" %}
-            <select name="{{ field.key }}"
-                    class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                           text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-              {% for val, lbl in field.options %}
-              <option value="{{ val }}" {% if config.get(field.key) == val %}selected{% endif %}>{{ lbl }}</option>
-              {% endfor %}
-            </select>
-
+          <select id="field-{{ field.key }}" name="{{ field.key }}" class="gh-field">
+            {% for val, lbl in field.options %}
+            <option value="{{ val }}" {% if config.get(field.key) == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
             {% elif field.key == "WorldIslandId" %}
-            {# Dynamic world selector — replaced by JS with a <select> once worlds are loaded #}
-            <div id="world-selector-wrap">
-              <input type="text" name="{{ field.key }}" id="world-island-input"
-                     value="{{ config.get(field.key, '') }}"
-                     placeholder="{{ field.placeholder }}"
-                     class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                            text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-            </div>
-            <p class="text-xs text-slate-500 mt-1" id="world-selector-hint">{{ t('server.config.worlds_loading') }}</p>
-
+          {# Dynamic world selector — replaced by JS with a <select> once worlds are loaded #}
+          <div id="world-selector-wrap">
+            <input type="text" name="{{ field.key }}" id="world-island-input" value="{{ config.get(field.key, '') }}"
+                   placeholder="{{ field.placeholder }}" class="gh-field">
+          </div>
+          <p class="gh-help" id="world-selector-hint">{{ t('server.config.worlds_loading') }}</p>
             {% elif field.type == "password" %}
-            {# Never echo stored passwords; empty submission keeps the current one #}
-            <input type="password" name="{{ field.key }}" value="" autocomplete="new-password"
-                   placeholder="{{ t('server.config.password_keep') if config.get(field.key) else field.placeholder }}"
-                   class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                          text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-
+          {# Never echo stored passwords; empty submission keeps the current one #}
+          <input id="field-{{ field.key }}" type="password" name="{{ field.key }}" value="" autocomplete="new-password"
+                 placeholder="{{ t('server.config.password_keep') if config.get(field.key) else field.placeholder }}" class="gh-field">
             {% else %}
-            <input type="{{ field.type }}" name="{{ field.key }}"
-                   value="{{ config.get(field.key, field.default or '') }}"
-                   placeholder="{{ field.placeholder }}"
-                   {% if field.required %}required{% endif %}
-                   class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                          text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+          <input id="field-{{ field.key }}" type="{{ field.type }}" name="{{ field.key }}"
+                 value="{{ config.get(field.key, field.default or '') }}" placeholder="{{ field.placeholder }}"
+                 {% if field.required %}required{% endif %} class="gh-field">
             {% endif %}
-
-            {% if field.help_text %}
-            <p class="text-xs text-slate-500 mt-1">{{ field.help_text }}</p>
-            {% endif %}
-          </div>
-          {% endfor %}
-
-          <div class="flex flex-wrap items-center gap-4 pt-2">
-            <button type="submit"
-                    class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
-              {{ t('server.config.save') }}
-            </button>
-            <span id="config-msg" class="text-sm"></span>
-          </div>
-        </form>
-        {% else %}
-        <p class="text-slate-400 text-sm">{{ t('server.config.none') }}</p>
-        {% endif %}
-      </div>
+          {% endif %}
+          {% if field.help_text %}<p class="gh-help">{{ field.help_text }}</p>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="md:col-span-2 flex flex-wrap items-center gap-4 pt-2">
+          <button type="submit" class="gh-btn gh-btn-primary">{{ icon('check') }}<span>{{ t('server.config.save') }}</span></button>
+          <span id="config-msg" class="text-sm" aria-live="polite"></span>
+        </div>
+      </form>
+      {% else %}
+      <p class="text-muted text-sm">{{ t('server.config.none') }}</p>
+      {% endif %}
     </div>
 
     <!-- Backups tab -->
-    <div id="tab-backups" class="tab-panel hidden">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5 space-y-4">
+    <div id="tab-backups" role="tabpanel" aria-labelledby="tab-btn-backups" class="tab-panel gh-card !rounded-t-none !border-t-0 hidden space-y-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="gh-btn gh-btn-primary" onclick="createBackup(this)">{{ icon('plus') }}<span>{{ t('server.backup.create') }}</span></button>
+        <label class="gh-btn cursor-pointer">{{ icon('upload') }}<span>{{ t('server.backup.upload') }}</span>
+          <input type="file" accept=".zip" class="hidden" onchange="uploadBackup(this)"></label>
+        <span id="upload-status" class="text-xs text-muted" aria-live="polite"></span>
+      </div>
 
-        <!-- Actions row -->
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="createBackup(this)"
-                  class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors
-                         disabled:opacity-40 disabled:cursor-not-allowed">
-            + {{ t('server.backup.create') }}
-          </button>
+      <!-- Import an old copy already on the server (folder or ZIP) -->
+      <form id="import-form" onsubmit="importBackup(event)" class="flex flex-wrap items-center gap-2">
+        <input name="source" list="import-candidates" required aria-label="{{ t('server.backup.import_label') }}"
+               placeholder="{{ t('server.backup.import_placeholder', folder=import_dir) }}" class="gh-field flex-1 min-w-[15rem] !w-auto">
+        <datalist id="import-candidates">
+          {% for c in import_candidates %}<option value="{{ c }}">{% endfor %}
+        </datalist>
+        <button type="submit" class="gh-btn">{{ icon('folder-open') }}<span>{{ t('server.backup.import') }}</span></button>
+      </form>
+      {% if import_candidates %}
+      <p class="text-xs text-muted">{{ t('server.backup.pending', names=import_candidates|join(', ')) }}</p>
+      {% endif %}
 
-          <!-- Upload -->
-          <label class="shrink-0 cursor-pointer bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors">
-            ⬆ {{ t('server.backup.upload') }}
-            <input type="file" accept=".zip" class="hidden" onchange="uploadBackup(this)">
-          </label>
-          <span id="upload-status" class="text-xs text-slate-400"></span>
+      <!-- Restore message -->
+      <div id="restore-msg" class="text-xs" aria-live="polite"></div>
+
+      <!-- Backup format info -->
+      <details class="text-xs text-muted">
+        <summary class="cursor-pointer hover:text-text select-none">{{ t('server.backup.format.title') }}</summary>
+        <div translate="no" class="mt-2 bg-bg border border-line rounded-lg p-3 font-mono space-y-0.5 text-muted">
+          <div>backup.zip  <span translate="yes" class="text-faint">({{ t('server.backup.format.relative') }})</span></div>
+          <div class="pl-4">├── R5/</div>
+          <div class="pl-8">├── ServerDescription.json</div>
+          <div class="pl-8">├── Saved/</div>
+          <div class="pl-12">├── SaveProfiles/Default/RocksDB/ <span translate="yes" class="text-faint">({{ t('server.backup.format.worlds') }})</span></div>
+          <div class="pl-12">└── Config/WindowsServer/ <span translate="yes" class="text-faint">({{ t('server.backup.format.config') }})</span></div>
         </div>
+        <p class="mt-2 text-faint">{{ t('server.backup.format.help') }}</p>
+      </details>
 
-        <!-- Import an old copy already on the server (folder or ZIP) -->
-        <form id="import-form" onsubmit="importBackup(event)" class="flex flex-wrap items-center gap-2">
-          <input name="source" list="import-candidates" required
-                 aria-label="{{ t('server.backup.import_label') }}"
-                 placeholder="{{ t('server.backup.import_placeholder', folder=import_dir) }}"
-                 class="flex-1 min-w-[240px] bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs
-                        text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-          <datalist id="import-candidates">
-            {% for c in import_candidates %}<option value="{{ c }}">{% endfor %}
-          </datalist>
-          <button type="submit"
-                  class="shrink-0 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors
-                         disabled:opacity-40 disabled:cursor-not-allowed">
-            📁 {{ t('server.backup.import') }}
-          </button>
-        </form>
-        {% if import_candidates %}
-        <p class="text-xs text-slate-500">{{ t('server.backup.pending', names=import_candidates|join(', ')) }}</p>
-        {% endif %}
+      <template id="backup-table-head">
+        <thead>
+          <tr class="text-left text-xs text-faint border-b border-line">
+            <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th><th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
+            <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th><th class="pb-2">{{ t('server.backup.actions') }}</th>
+          </tr>
+        </thead>
+      </template>
 
-        <!-- Restore message -->
-        <div id="restore-msg" class="text-xs"></div>
-
-        <!-- Backup format info -->
-        <details class="text-xs text-slate-500">
-          <summary class="cursor-pointer hover:text-slate-300 select-none">{{ t('server.backup.format.title') }}</summary>
-          <div translate="no" class="mt-2 bg-slate-900 rounded-lg p-3 font-mono space-y-0.5 text-slate-400">
-            <div>backup.zip  <span translate="yes" class="text-slate-600">({{ t('server.backup.format.relative') }})</span></div>
-            <div class="pl-4">├── R5/</div>
-            <div class="pl-8">├── ServerDescription.json</div>
-            <div class="pl-8">├── Saved/</div>
-            <div class="pl-12">├── SaveProfiles/Default/RocksDB/ <span translate="yes" class="text-slate-600">({{ t('server.backup.format.worlds') }})</span></div>
-            <div class="pl-12">└── Config/WindowsServer/ <span translate="yes" class="text-slate-600">({{ t('server.backup.format.config') }})</span></div>
-          </div>
-          <p class="mt-2 text-slate-600">{{ t('server.backup.format.help') }}</p>
-        </details>
-
-        <template id="backup-table-head">
+      <!-- Backup table -->
+      <div class="overflow-x-auto">
+        {% if backups %}
+        <table class="w-full text-sm min-w-[520px]">
           <thead>
-            <tr class="text-left text-xs text-slate-500 border-b border-slate-700">
-              <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th><th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
-              <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th><th class="pb-2">{{ t('server.backup.actions') }}</th>
+            <tr class="text-left text-xs text-faint border-b border-line">
+              <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th>
+              <th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
+              <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th>
+              <th class="pb-2">{{ t('server.backup.actions') }}</th>
             </tr>
           </thead>
-        </template>
-
-        <!-- Backup table -->
-        <div class="overflow-x-auto">
-          {% if backups %}
-          <table class="w-full text-sm min-w-[520px]">
-            <thead>
-              <tr class="text-left text-xs text-slate-500 border-b border-slate-700">
-                <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th>
-                <th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
-                <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th>
-                <th class="pb-2">{{ t('server.backup.actions') }}</th>
-              </tr>
-            </thead>
-            <tbody id="backup-tbody">
-              {% for b in backups %}
-              {% set server_id = server.id %}{% include "partials/backup_row.html" %}
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <div id="backup-tbody">
-            <p class="text-slate-500 text-sm py-2">{{ t('server.backup.none') }}</p>
-          </div>
-          {% endif %}
+          <tbody id="backup-tbody">
+            {% for b in backups %}
+            {% set server_id = server.id %}{% include "partials/backup_row.html" %}
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div id="backup-tbody">
+          <p class="text-muted text-sm py-2">{{ t('server.backup.none') }}</p>
         </div>
+        {% endif %}
       </div>
     </div>
 
     {% if has_mods %}
     <!-- Mods tab -->
-    <div id="tab-mods" class="tab-panel hidden">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6 space-y-5">
-
-        <p class="text-xs text-amber-400">
-          ⚠ {{ t('server.mods.help') }}
-        </p>
-
-        <!-- Add mod row -->
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="mod-id-input" type="text" aria-label="{{ t('server.mods.id_label') }}" placeholder="{{ t('server.mods.id_placeholder') }}"
-                 class="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm
-                        text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <button onclick="addMod()"
-                  class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-            + {{ t('server.mods.add') }}
-          </button>
-          <span id="mod-msg" class="text-xs text-slate-400"></span>
-        </div>
-
-        <!-- Mod list -->
-        <div id="mod-list" class="space-y-1 text-sm text-slate-400 italic">
-          {{ t('ui.loading') }}
-        </div>
-
+    <div id="tab-mods" role="tabpanel" aria-labelledby="tab-btn-mods" class="tab-panel gh-card !rounded-t-none !border-t-0 hidden space-y-5">
+      <p class="text-sm text-warn flex items-start gap-2">{{ icon('info') }}{{ t('server.mods.help') }}</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="mod-id-input" type="text" inputmode="numeric" aria-label="{{ t('server.mods.id_label') }}"
+               placeholder="{{ t('server.mods.id_placeholder') }}" class="gh-field flex-1 min-w-[12rem] !w-auto">
+        <button type="button" class="gh-btn gh-btn-primary" onclick="addMod()">{{ icon('plus') }}<span>{{ t('server.mods.add') }}</span></button>
+        <span id="mod-msg" class="text-xs text-muted" aria-live="polite"></span>
       </div>
+      <div id="mod-list" class="space-y-1 text-sm text-muted">{{ t('ui.loading') }}</div>
     </div>
     {% endif %}
-
   </div>
+
+  <!-- Side: how to connect -->
+  <aside class="min-w-0 space-y-5">
+    {% include "partials/connect.html" %}
+    <div id="steamcmd-status" class="gh-card !py-3 flex items-center gap-2 text-xs text-muted">
+      <span id="steamcmd-dot" class="w-2 h-2 rounded-full bg-faint" aria-hidden="true"></span>
+      <span id="steamcmd-text">{{ t('server.steamcmd.loading') }}</span>
+    </div>
+  </aside>
 </div>
 
 <script>
@@ -415,15 +306,24 @@
 
   function switchTab(name) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-    document.querySelectorAll('.tab-btn').forEach(b => {
-      b.classList.remove('text-white', 'bg-slate-700');
-      b.classList.add('text-slate-400');
-    });
+    document.querySelectorAll('.tab-btn').forEach(b => { b.setAttribute('aria-selected', 'false'); b.tabIndex = -1; });
     document.getElementById('tab-' + name).classList.remove('hidden');
     const btn = document.getElementById('tab-btn-' + name);
-    btn.classList.add('text-white', 'bg-slate-700');
-    btn.classList.remove('text-slate-400');
+    btn.setAttribute('aria-selected', 'true');
+    btn.tabIndex = 0;
   }
+
+  // Arrow keys move between tabs (the tab pattern of WAI-ARIA).
+  document.getElementById('tabs')?.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...document.querySelectorAll('.tab-btn')];
+    let i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[i].focus();
+    tabs[i].click();
+    e.preventDefault();
+  });
 
   loadSteamcmdStatus();
 
@@ -445,7 +345,7 @@
     // Build select replacing the text input
     const sel = document.createElement('select');
     sel.name = 'WorldIslandId';
-    sel.className = 'w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
+    sel.className = 'gh-field';
 
     const newOpt = document.createElement('option');
     newOpt.value = '';
@@ -629,7 +529,7 @@
     const el = document.getElementById('mod-list');
     if (!el) return;
     if (!mods.length) {
-      el.className = 'space-y-1 text-sm text-slate-400';
+      el.className = 'space-y-1 text-sm text-muted';
       el.innerHTML = '<p>' + esc(t('js.mods.none')) + '</p>';
       return;
     }
@@ -638,10 +538,10 @@
       const key = String(m.id || m.name);     // remove by workshop id when available
       const idLabel = m.id ? t('js.mods.workshop', {id: m.id}) : t('js.mods.manual');
       return `
-      <div class="flex items-center justify-between bg-slate-900 rounded-lg px-3 py-2 gap-4">
+      <div class="flex items-center justify-between bg-surface-2 border border-line rounded-lg px-3 py-2 gap-4">
         <div class="min-w-0">
           <div class="text-white font-mono truncate" translate="no">${esc(m.name || key)}</div>
-          <div class="text-xs text-slate-500">${esc(idLabel)}</div>
+          <div class="text-xs text-faint">${esc(idLabel)}</div>
         </div>
         <button data-mod="${esc(key)}" onclick="removeMod(this.dataset.mod)"
                 class="text-red-400 hover:text-red-300 text-xs shrink-0">✕ ${esc(t('js.ui.delete'))}</button>
@@ -651,7 +551,7 @@
 
   async function loadMods() {
     const el = document.getElementById('mod-list');
-    if (el) el.innerHTML = '<p class="text-slate-500 text-xs">' + esc(t('js.ui.loading')) + '</p>';
+    if (el) el.innerHTML = '<p class="text-faint text-xs">' + esc(t('js.ui.loading')) + '</p>';
     const res = await act('/servers/{{ server.id }}/mods', {quiet: true});
     if (!res) {
       if (el) el.innerHTML = '<p class="text-red-400 text-xs">' + esc(t('js.mods.load_failed')) + '</p>';

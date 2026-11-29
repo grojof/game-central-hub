@@ -162,6 +162,9 @@
   .gh-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
 
   /* A server card lights up while its game runs (the live part carries data-status). */
+  /* The status names a crash's reason; once the crash report is on the page it says it instead. */
+  body:has(#crash-report) #server-status [data-crash-reason] { display: none; }
+
   .gh-server-card { transition: border-color .2s, box-shadow .2s; }
   .gh-server-card:hover { border-color: var(--color-control); }
   .gh-server-card:has([data-status="running"]) {

@@ -141,6 +141,8 @@ failed = "Wrong username or password."
 title = "Servers"
 manage = "Manage"
 
+no_address = "Open it to see how players connect."
+
 [dashboard.empty]
 title = "No servers yet"
 text = "Add your first game server to get started."
@@ -285,6 +287,9 @@ loading = "Loading..."
 delete = "Delete"
 
 dismiss = "Dismiss"
+
+copied = "Copied"
+copy_failed = "Selected: press Ctrl+C"
 
 [js.steamcmd]
 found = "SteamCMD found"
@@ -449,3 +454,57 @@ other = "{count} running"
 [dashboard.server_count]
 one = "{count} server"
 other = "{count} servers"
+
+[connect]
+title = "How to connect"
+unknown = "The panel does not know which ports this game uses. Check the game's documentation for the ports to open and how players join."
+
+[connect.invite]
+label = "Invite code"
+help = "Players join with this code from the game's menu. No ports need to be opened."
+pending = "The invite code appears here after the server's first start. No ports need to be opened."
+
+[connect.local]
+label = "On your local network"
+none = "No local network address was found on this machine."
+help = "For players in the same network as this server."
+
+[connect.public]
+label = "From the internet"
+help = "For players outside your network (the ports below must be forwarded)."
+missing = "The public address is not set yet."
+set = "Set or detect it in Settings"
+
+[connect.hint]
+forward = "For players outside your network, forward {ports} on your router to {address} (this machine)."
+cgnat = "If players still cannot join with the ports forwarded, your internet provider may share your public address with other customers (CGNAT); ask them for a public IP. The panel cannot check this."
+
+[guide]
+title = "Get this server ready"
+intro = "Four steps, in this order. Each one is ticked as soon as it is done."
+
+[guide.status]
+done = "done"
+next = "next step"
+pending = "pending"
+
+[guide.install]
+title = "Install"
+text = "Download the game's server with SteamCMD."
+action = "Install now"
+
+[guide.configure]
+title = "Configure"
+text = "Name, passwords and options of the server, in the Configuration tab."
+action = "Open the configuration"
+
+[guide.ports]
+title = "Open the ports"
+text = "Forward the game's ports on your router so players outside your network can join."
+see = "See the ports"
+action = "Done, they are open"
+
+[guide.start]
+title = "Start"
+text = "Start the server and share the address with your players."
+action = "Start the server"

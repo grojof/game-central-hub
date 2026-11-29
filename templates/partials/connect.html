@@ -1,0 +1,50 @@
+{#- How players reach this server (spec server-connection). `connect` comes from core.connection.view. -#}
+{%- from "components/ui.html" import copy_value with context -%}
+{%- from "partials/icons.html" import icon -%}
+<section id="connect" class="gh-card" aria-labelledby="connect-title">
+  <h2 id="connect-title" class="flex items-center gap-2 text-base font-semibold text-text mb-4">
+    <span class="text-accent-2">{{ icon('globe') }}</span>{{ t('connect.title') }}</h2>
+
+  {%- if not connect.known %}
+  <p class="text-sm text-muted">{{ t('connect.unknown') }}</p>
+
+  {%- elif not connect.ports %}
+    {%- if connect.invite_code %}
+    <p class="gh-label">{{ t('connect.invite.label') }}</p>
+    {{ copy_value(connect.invite_code, t('connect.invite.label')) }}
+    <p class="gh-help">{{ t('connect.invite.help') }}</p>
+    {%- else %}
+    <p class="text-sm text-muted">{{ t('connect.invite.pending') }}</p>
+    {%- endif %}
+
+  {%- else %}
+  <div class="grid gap-5 md:grid-cols-2">
+    <div class="min-w-0">
+      <p class="gh-label flex items-center gap-1.5">{{ icon('network', 'w-3.5 h-3.5') }}{{ t('connect.local.label') }}</p>
+      {% for address in connect.local %}
+      <div class="{% if not loop.first %}mt-2{% endif %}">{{ copy_value(address, t('connect.local.label')) }}</div>
+      {% else %}
+      <p class="text-sm text-muted">{{ t('connect.local.none') }}</p>
+      {% endfor %}
+      <p class="gh-help">{{ t('connect.local.help') }}</p>
+    </div>
+    <div class="min-w-0">
+      <p class="gh-label flex items-center gap-1.5">{{ icon('globe', 'w-3.5 h-3.5') }}{{ t('connect.public.label') }}</p>
+      {% if connect.public %}
+      {{ copy_value(connect.public, t('connect.public.label')) }}
+      <p class="gh-help">{{ t('connect.public.help') }}</p>
+      {% else %}
+      <p class="text-sm text-muted">{{ t('connect.public.missing') }}
+        <a href="/settings#network" class="text-accent-2 underline underline-offset-4">{{ t('connect.public.set') }}</a></p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="mt-5 pt-4 border-t border-line space-y-2 text-sm text-muted">
+    <p class="flex items-start gap-2"><span class="text-warn mt-0.5">{{ icon('shield', 'w-4 h-4') }}</span>
+      <span>{{ t('connect.hint.forward', ports=connect.ports_text, address=connect.primary or '—') }}</span></p>
+    <p class="flex items-start gap-2"><span class="text-faint mt-0.5">{{ icon('info', 'w-4 h-4') }}</span>
+      <span>{{ t('connect.hint.cgnat') }}</span></p>
+  </div>
+  {%- endif %}
+</section>
