@@ -41,6 +41,20 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Added
 
+- **Servers run unattended.** Each server's **Configuration** tab has a **Maintenance** card, with
+  both of these on for every server, new and existing:
+  - **a crashed game is started again** after 10 seconds, and the page says when and why it
+    crashed. After 3 crashes within 10 minutes the panel stops trying and says so. Games that were
+    running when the machine or the panel restarted (for example after Windows Update) start again
+    by themselves;
+  - **a nightly maintenance**, at 05:00 unless you change it. The panel stops a running game
+    cleanly, backs it up and starts it again, so the game is down for a minute or two. It is skipped
+    while an install runs, and a failed backup still starts the game again.
+
+  Only the last 7 automatic backups per server are kept (1 to 100, on the card). They are marked
+  **Automatic**, and manual, uploaded and imported backups are never deleted. Existing servers get
+  both on the first start of this version, so a running game is down for a minute or two at the
+  next 05:00. ([#21](https://github.com/grojof/game-central-hub/pull/21))
 - **The panel opens each game's ports in Windows Firewall**, for every game, not just
   Enshrouded:
   - before each start, from the ports the game declares, for that game's program only;
@@ -132,6 +146,12 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   repository. ([#2](https://github.com/grojof/game-central-hub/pull/2))
 
 ### Changed
+
+- **Stop asks the game to close before ending it.** The panel sends the game what Ctrl+Break in its
+  console would, so a game that handles it saves and exits. Only if it is still running after 60
+  seconds is it ended by force, as before. The run log says which happened. Restart waits the same
+  way. Deleting a server still ends its game at once.
+  ([#21](https://github.com/grojof/game-central-hub/pull/21))
 
 - `manage.py` speaks English, like the installer and the deploy tool, so `deploy.bat` shows
   English messages throughout. The lines the deploy tool reads keep their format. ([#19](https://github.com/grojof/game-central-hub/pull/19))

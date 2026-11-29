@@ -295,6 +295,7 @@ required = "{field} no puede estar vacío. No se ha guardado nada."
 invalid_choice = "{field}: elige una de las opciones de la lista. No se ha guardado nada."
 
 [server.backup]
+automatic = "Automática"
 create = "Crear copia"
 upload = "Subir copia"
 import_label = "Carpeta o ZIP que importar"
@@ -310,6 +311,25 @@ restore = "Restaurar"
 restore_confirm = "¿Restaurar esta copia? El servidor debe estar detenido. Se sobrescribirán los datos actuales."
 delete_confirm = "¿Eliminar esta copia?"
 none = "Todavía no hay copias de seguridad."
+
+[server.maintenance]
+title = "Mantenimiento"
+intro = "Lo que el panel hace solo con este servidor, sin nadie delante."
+auto_restart = "Arrancar de nuevo el juego si se cae"
+auto_restart_help = "10 segundos después de una caída. Si se cae 3 veces en 10 minutos, el panel deja de intentarlo y lo dice en esta página. También lo arranca de nuevo tras reiniciarse la máquina o el panel."
+enabled = "Mantenimiento nocturno: parar el juego limpiamente, hacer una copia y arrancarlo de nuevo"
+enabled_help = "El juego está parado uno o dos minutos. Si está parado, solo se hace la copia. Se salta mientras haya una instalación, actualización o reparación."
+time = "Hora"
+keep = "Copias automáticas que guardar"
+keep_help = "De 1 a 100. Las copias automáticas más antiguas se borran; las manuales, subidas e importadas, nunca."
+next = "Próxima ejecución"
+last = "Última ejecución"
+never = "Todavía no se ha ejecutado."
+off = "Desactivado"
+save = "Guardar"
+saved = "Ajustes de mantenimiento guardados."
+invalid_time = "La hora del mantenimiento debe ser una hora del día de 00:00 a 23:59 (HH:MM). No se ha guardado nada."
+invalid_keep = "Las copias automáticas que guardar deben ser un número entero de 1 a 100. No se ha guardado nada."
 
 [server.backup.format]
 title = "Formato del archivo de copia"
@@ -813,3 +833,20 @@ idle = "En pausa tras 10 minutos sin actividad. Pulsa En vivo para continuar."
 left = "En pausa."
 limit = "En pausa tras 30 minutos. Pulsa En vivo para continuar."
 lost = "Se ha perdido la conexión. Pulsa En vivo para volver a intentarlo."
+
+
+[restart]
+done = "Reiniciado automáticamente el {at} tras una caída. Por qué se cayó: {reason}"
+after_panel = "Arrancado de nuevo automáticamente el {at}: estaba en marcha cuando se paró el panel o la máquina."
+
+[restart.gave_up]
+one = "El reinicio automático se ha rendido: el juego se cayó {count} vez en 10 minutos. Por qué se cayó la última vez: {reason}"
+other = "El reinicio automático se ha rendido: el juego se cayó {count} veces en 10 minutos. Por qué se cayó la última vez: {reason}"
+
+
+[maintenance]
+done = "Hecho el {at}: copia guardada en {file}."
+done_restarted = "Hecho el {at}: el juego se paró, se guardó la copia en {file} y se arrancó de nuevo."
+skipped_job = "Saltado el {at}: había una instalación, actualización o reparación en curso (trabajo {job}), así que el juego no se paró ni se copió. Se hará en la próxima hora de mantenimiento."
+not_stopped = "Saltado el {at}: el juego no se paró, así que no se hizo la copia. Revisa su registro."
+backup_failed = "El {at} falló la copia; si el juego estaba en marcha, se arrancó de nuevo. {reason}"

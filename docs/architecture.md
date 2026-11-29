@@ -21,6 +21,8 @@ flowchart TB
     SS --> J["core/jobs<br/>job records = the lock"]
     SS --> SJ["core/steamcmd_job<br/>verified install"]
     R --> GR["core/game_runs<br/>start · stop · watch"]
+    SCH["core/scheduler · core/maintenance<br/>nightly maintenance"] --> SS
+    GR -- "crash" --> SS
     GR --> L["core/launcher<br/>detached start"]
     L --> GP["Game processes<br/>outside the panel's tree"]
     SJ --> SC["SteamCMD"]
@@ -33,7 +35,7 @@ flowchart TB
     classDef safeguard fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef data fill:#ede9fe,stroke:#7c3aed,color:#3b0764
     classDef ext fill:#f1f5f9,stroke:#64748b,color:#0f172a
-    class R,GR,SJ,L,CLI action
+    class R,GR,SJ,L,CLI,SCH action
     class MW,SS,RT,J safeguard
     class DB,LOGS data
     class B,GP,SC ext
@@ -112,15 +114,37 @@ timestamp to `data/runs/<server>/<start>.log`, keeps the last 50 lines and waits
 handle. When the game ends it records `stopped` (the panel asked) or `crashed` with the exit code,
 a plain-language reason (`core/exit_codes.py`, e.g. `-1` = the game's own error) and the last lines.
 
-**Stop** kills the game and its descendants; graceful shutdown is a later change. A process is only
-re-attached or stopped when pid, creation time and executable all match what was recorded, so a pid
-reused by another program after a reboot is never touched.
+**Stop** first asks the game to close: `core/console_signal.py` starts a short-lived helper (the
+panel's Python, isolated, with no console of its own) that attaches to the game's console and sends
+Ctrl+Break to its process group. Only if the game is still running after the driver's
+`stop_grace_s` (60 s by default) are it and its descendants ended by force. The run log says which
+happened. Stop answers at once and does this on a thread; deleting a server ends the game without
+waiting. If the panel stops while a game is stopping, the stop is finished when the panel
+re-attaches to it. A process is only re-attached or stopped when pid, creation time and executable
+all match what was recorded, so a pid reused by another program after a reboot is never touched.
+
+**Automatic restart.** When a game crashes, the watcher calls `game_runs.on_crash`, which the
+lifespan sets to `server_service.auto_restart`. If the server's restart is on, that waits 10 s and
+starts it through the same `server_service.start` as the Start button (firewall included), unless
+the operator acted meanwhile. The 3rd crash within 10 minutes leaves it crashed, with a note: the
+guard is in memory, so a panel restart resets it. The note (`server_runtime.restart_note`, a stored
+message) shows on the server page until the next start or stop.
+
+**Nightly maintenance.** The lifespan starts `core/scheduler.run`, an asyncio task that every 30 s
+runs `core/maintenance.run_due` in a thread. Slots are local wall-clock times without a zone, so
+daylight saving needs no zone data. Each due server's slot is recorded first (it never runs twice),
+then one server at a time is stopped cleanly, backed up as automatic, pruned to its
+`keep_auto_backups` and started again. A job skips it, and a failed backup still starts the game
+again. The result is a stored message on `server_instances`. With `GAMEHUB_UNATTENDED=0` (the test
+suite) neither the restart nor the scheduler runs.
 
 ## Reconciliation on start (`core/reconcile.py`)
 
 Before serving requests the panel re-attaches to games that kept running, records the ones that
 ended while it was down as crashed, marks jobs whose owner process is gone as interrupted (and stops
-their SteamCMD), leaves a job of a live `manage.py` alone, and deletes logs older than 30 days.
+their SteamCMD), leaves a job of a live `manage.py` alone, and deletes logs older than 30 days. The
+games that ended are then started again, each on its own thread, if their automatic restart is on
+(`server_service.restart_after_panel`).
 
 ## Driver system (`drivers/`)
 
@@ -227,7 +251,9 @@ SYSTEM, because the panel and the games run as LocalSystem from it.
 
 ## Backups (`core/backup_manager.py`, `routers/backups.py`)
 
-Create, upload, import (a folder or ZIP on the server) and restore. The restore plans the destination
+Create, upload, import (a folder or ZIP on the server) and restore. `server_service.create_backup`
+makes a backup for the Create backup button and for the maintenance, which marks its backups
+`is_auto` and prunes only those (`server_service.prune_auto_backups`). The restore plans the destination
 of each file (only inside `get_backup_paths()`), rejects duplicates and ZIPs with no recognizable
 content, and runs the driver's `pre_restore` / `post_restore` hooks. Usage: [backups.md](backups.md).
 
@@ -236,7 +262,10 @@ content, and runs the driver's `pre_restore` / `post_restore` hooks. Usage: [bac
 SQLite through SQLAlchemy Core (synchronous engine; the async functions run in worker threads),
 schema versioned with Alembic and upgraded by the panel or `manage.py` at start, after copying the
 file to `hub.db.<revision>.bak`. Tables: `users`, `server_instances`, `backups`, `server_runtime`,
-`jobs` (`server_instances.ports_confirmed_at` since migration 0004). The database is `<paths.data>/hub.db` (`C:\gamehub\data\hub.db` in production).
+`jobs` (`server_instances.ports_confirmed_at` since migration 0004; the maintenance settings and
+results on `server_instances`, `auto_restart` turned on and `server_runtime.restart_note` since 0006,
+which adds columns with plain `ALTER TABLE ADD COLUMN`: a batch would rebuild `server_instances` and,
+with foreign keys on, delete the rows that reference it). The database is `<paths.data>/hub.db` (`C:\gamehub\data\hub.db` in production).
 
 ## Languages (`core/i18n.py`, `locales/`)
 

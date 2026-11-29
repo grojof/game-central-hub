@@ -1,0 +1,53 @@
+{#- The server page's Maintenance card (spec server-maintenance "Maintenance settings and results on
+    the server page", server-lifecycle "Automatic restart after a crash"). Swapped in place by its
+    form; `maintenance` is routers.servers._maintenance_view. -#}
+{%- from "partials/icons.html" import icon -%}
+<section id="maintenance" class="mt-6 pt-6 border-t border-line" aria-labelledby="maintenance-title">
+  <h2 id="maintenance-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
+    <span class="text-accent-2">{{ icon('rotate-cw') }}</span>{{ t('server.maintenance.title') }}</h2>
+  <p class="text-sm text-muted mb-5">{{ t('server.maintenance.intro') }}</p>
+  <form hx-post="/servers/{{ server.id }}/maintenance" hx-target="#maintenance" hx-swap="outerHTML" class="space-y-5">
+    <div>
+      <label class="flex items-center gap-2 cursor-pointer text-sm text-text">
+        <input id="auto-restart" name="auto_restart" type="checkbox" value="1" {{ 'checked ' if maintenance.auto_restart }}class="gh-check"
+               aria-describedby="auto-restart-help">
+        {{ t('server.maintenance.auto_restart') }}
+      </label>
+      <p id="auto-restart-help" class="gh-help ml-6">{{ t('server.maintenance.auto_restart_help') }}</p>
+    </div>
+    <div>
+      <label class="flex items-center gap-2 cursor-pointer text-sm text-text">
+        <input id="maintenance-enabled" name="maintenance_enabled" type="checkbox" value="1" {{ 'checked ' if maintenance.enabled }}class="gh-check"
+               aria-describedby="maintenance-enabled-help">
+        {{ t('server.maintenance.enabled') }}
+      </label>
+      <p id="maintenance-enabled-help" class="gh-help ml-6">{{ t('server.maintenance.enabled_help') }}</p>
+      <div class="flex flex-wrap items-end gap-3 ml-6 mt-3">
+        <div>
+          <label for="maintenance-time" class="gh-label">{{ t('server.maintenance.time') }}</label>
+          <input id="maintenance-time" name="maintenance_time" type="time" step="60" required value="{{ maintenance.time }}" class="gh-field">
+        </div>
+        <div>
+          <label for="keep-auto-backups" class="gh-label">{{ t('server.maintenance.keep') }}</label>
+          <input id="keep-auto-backups" name="keep_auto_backups" type="number" min="1" max="100" step="1" required
+                 value="{{ maintenance.keep }}" aria-describedby="keep-auto-backups-help" class="gh-field">
+        </div>
+      </div>
+      <p id="keep-auto-backups-help" class="gh-help ml-6">{{ t('server.maintenance.keep_help') }}</p>
+    </div>
+    <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+      <div><dt class="text-muted">{{ t('server.maintenance.next') }}</dt>
+        <dd class="text-text">
+          {%- if maintenance.enabled and maintenance.next %}<time datetime="{{ maintenance.next_iso }}" translate="no">{{ maintenance.next }}</time>
+          {%- else %}{{ t('server.maintenance.off') }}{% endif %}</dd></div>
+      <div><dt class="text-muted">{{ t('server.maintenance.last') }}</dt>
+        <dd class="text-text" data-maintenance-last>{{ maintenance.last or t('server.maintenance.never') }}</dd></div>
+    </dl>
+    <div class="flex flex-wrap items-center gap-4">
+      <button type="submit" class="gh-btn gh-btn-primary">{{ icon('check') }}<span>{{ t('server.maintenance.save') }}</span></button>
+      {%- if maintenance.saved %}
+      <p class="text-sm text-ok flex items-center gap-2" role="status">{{ icon('circle-check', 'w-4 h-4') }}{{ t('server.maintenance.saved') }}</p>
+      {%- endif %}
+    </div>
+  </form>
+</section>

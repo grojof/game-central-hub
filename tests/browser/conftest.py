@@ -89,7 +89,7 @@ def panel(app_copy: Path, tmp_path: Path) -> Iterator[Panel]:
         assert not isinstance(value, str) or Path(value).is_relative_to(tmp_path), value
     config_path = tmp_path / "config.yaml"
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-    env = {**os.environ, "GAMEHUB_CONFIG": str(config_path), "PYTHONUTF8": "1",
+    env = {**os.environ, "GAMEHUB_CONFIG": str(config_path), "PYTHONUTF8": "1", "GAMEHUB_UNATTENDED": "0",
            "GAMEHUB_NEW_PASSWORD_B64": base64.b64encode(ADMIN_PASSWORD.encode()).decode()}
 
     # Set a real admin password first, as deploy.bat does, so the panel is usable at once.

@@ -172,14 +172,22 @@ def _form(lang: str, entry: Entry, params: dict) -> str:
 
 
 def _shown(lang: str, params: dict) -> dict:
-    """Parameters as shown: a parameter named ``state`` holds a server state and is translated."""
+    """Parameters as shown: a parameter named ``state`` holds a server state and is translated, a
+    ``reason`` that is a stored message is rendered, and an ``at`` timestamp is formatted, all in
+    ``lang``."""
+    shown = dict(params)
     state = params.get("state")
     if isinstance(state, str):
         try:
-            return {**params, "state": _form(lang, _entry(lang, f"state.{state}"), {})}
+            shown["state"] = _form(lang, _entry(lang, f"state.{state}"), {})
         except KeyError:
             pass
-    return params
+    reason = params.get("reason")
+    if isinstance(reason, dict) and "key" in reason:
+        shown["reason"] = render(lang, reason)
+    if isinstance(params.get("at"), str):
+        shown["at"] = fmt_datetime(lang, params["at"])
+    return shown
 
 
 def t(lang: str, key: str, /, **params) -> str:

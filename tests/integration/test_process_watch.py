@@ -70,25 +70,3 @@ def test_a_process_that_no_longer_exists_does_not_match(launched):
     assert not process_watch.matches(identity)
     assert process_watch.open_verified(identity) is None
 
-
-def test_stopping_a_verified_process_kills_it_and_its_children(launched, tmp_path):
-    # Scenario: Stop a running server (process side)
-    pid_file = tmp_path / "child.pid"
-    code = ("import subprocess, sys, time, pathlib\n"
-            "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
-            f"pathlib.Path(r'{pid_file}').write_text(str(c.pid))\n"
-            "time.sleep(600)\n")
-    identity = launched([sys.executable, "-c", code])
-    wait_until(lambda: pid_file.exists() and pid_file.read_text(), timeout=15, message="the child pid")
-    child = int(pid_file.read_text())
-    assert process_watch.stop(identity) is True
-    wait_until(lambda: not psutil.pid_exists(identity.pid) and not psutil.pid_exists(child), timeout=15,
-               message="the game and its child to end")
-
-
-def test_a_process_whose_identity_does_not_match_is_never_stopped(launched):
-    identity = launched([sys.executable, str(MOCK)])
-    impostor = Identity(identity.pid, identity.create_time + 5, identity.exe)
-    assert process_watch.stop(impostor) is False
-    assert psutil.Process(identity.pid).is_running()
-

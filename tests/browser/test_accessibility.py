@@ -116,3 +116,47 @@ def test_the_login_page_fits_a_phone(edge, panel):
         expect(page.locator("button[type=submit]")).to_be_in_viewport()
     finally:
         context.close()
+
+
+# --- The Maintenance card (change unattended-servers, task 5.3) --------------------------------
+
+MAINTENANCE_CONTROLS = ["auto-restart", "maintenance-enabled", "maintenance-time", "keep-auto-backups"]
+
+
+def test_the_maintenance_card_fits_a_phone_and_is_usable_with_the_keyboard(page, panel):
+    sid = panel.create_mock_server("Night")
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(f"/servers/{sid}")
+    page.click("#tab-btn-config")
+    card = page.locator("#maintenance")
+    card.scroll_into_view_if_needed()
+    expect(card).to_be_visible()
+    widths = page.evaluate("""() => {
+      const main = document.querySelector('main');
+      return {doc: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+              main: [main.scrollWidth, main.clientWidth]};
+    }""")
+    assert widths["doc"][0] <= widths["doc"][1] and widths["main"][0] <= widths["main"][1], widths
+    for control in MAINTENANCE_CONTROLS:
+        box = page.locator(f"#{control}").bounding_box()
+        assert box and box["x"] >= 0 and box["x"] + box["width"] <= 375, f"{control} is off screen: {box}"
+
+    page.focus("#auto-restart")
+    page.keyboard.press("Shift+Tab")     # reach it with the keyboard, as a person would (focus-visible)
+    page.keyboard.press("Tab")
+    seen = []
+    for _ in range(12):
+        focused = page.evaluate(FOCUS)
+        assert focused and focused["ring"], f"no visible focus ring on {focused}"
+        if not seen or seen[-1] != (focused["id"] or focused["text"]):
+            seen.append(focused["id"] or focused["text"])
+        if focused["tag"] == "BUTTON":
+            break
+        page.keyboard.press("Tab")
+    assert seen[:4] == MAINTENANCE_CONTROLS, seen
+    assert page.evaluate("document.activeElement.type") == "submit"
+
+    page.fill("#keep-auto-backups", "3")
+    page.keyboard.press("Enter")
+    expect(page.locator("#maintenance [role=status]")).to_be_visible()
+    expect(page.locator("#keep-auto-backups")).to_have_value("3")

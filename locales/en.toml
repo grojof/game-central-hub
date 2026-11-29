@@ -296,6 +296,7 @@ required = "{field} cannot be empty. Nothing was saved."
 invalid_choice = "{field}: choose one of the options in the list. Nothing was saved."
 
 [server.backup]
+automatic = "Automatic"
 create = "Create backup"
 upload = "Upload backup"
 import_label = "Folder or ZIP to import"
@@ -311,6 +312,25 @@ restore = "Restore"
 restore_confirm = "Restore this backup? The server must be stopped. The current data will be overwritten."
 delete_confirm = "Delete this backup?"
 none = "No backups yet."
+
+[server.maintenance]
+title = "Maintenance"
+intro = "What the panel does for this server on its own, with nobody at the keyboard."
+auto_restart = "Start the game again if it crashes"
+auto_restart_help = "10 seconds after a crash. If it crashes 3 times within 10 minutes, the panel stops trying and says so on this page. Also starts it again after the machine or the panel restarts."
+enabled = "Nightly maintenance: stop the game cleanly, back it up and start it again"
+enabled_help = "The game is down for a minute or two. A stopped game is only backed up. It is skipped while an install, update or repair runs."
+time = "Time"
+keep = "Automatic backups to keep"
+keep_help = "From 1 to 100. Older automatic backups are deleted; manual, uploaded and imported backups never are."
+next = "Next run"
+last = "Last run"
+never = "It has not run yet."
+off = "Off"
+save = "Save"
+saved = "Maintenance settings saved."
+invalid_time = "The maintenance time must be a time of day from 00:00 to 23:59 (HH:MM). Nothing was saved."
+invalid_keep = "Automatic backups to keep must be a whole number from 1 to 100. Nothing was saved."
 
 [server.backup.format]
 title = "Backup file format"
@@ -619,3 +639,20 @@ idle = "Paused after 10 minutes without activity. Press Live to continue."
 left = "Paused."
 limit = "Paused after 30 minutes. Press Live to continue."
 lost = "The connection was lost. Press Live to try again."
+
+
+[restart]
+done = "Restarted automatically on {at} after a crash. Why it crashed: {reason}"
+after_panel = "Started again automatically on {at}: it was running when the panel or the machine stopped."
+
+[restart.gave_up]
+one = "Automatic restart gave up: the game crashed {count} time within 10 minutes. Why it last crashed: {reason}"
+other = "Automatic restart gave up: the game crashed {count} times within 10 minutes. Why it last crashed: {reason}"
+
+
+[maintenance]
+done = "Done on {at}: backed up to {file}."
+done_restarted = "Done on {at}: the game was stopped, backed up to {file} and started again."
+skipped_job = "Skipped on {at}: an install, update or repair (job {job}) was in progress, so the game was not stopped or backed up. It runs again at the next maintenance time."
+not_stopped = "Skipped on {at}: the game did not stop, so it was not backed up. Check its log."
+backup_failed = "On {at} the backup failed; a game that was running was started again. {reason}"

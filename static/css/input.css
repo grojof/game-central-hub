@@ -172,8 +172,11 @@
     box-shadow: 0 0 32px -12px var(--color-accent-strong);
   }
 
-  /* Keyboard focus, always visible (spec panel-ui "Keyboard focus"). */
+  /* Keyboard focus, always visible (spec panel-ui "Keyboard focus"). Tab moves through a time
+     field's hour and minute segments; on the minutes Chromium no longer matches :focus on the field
+     itself, only :focus-within, so the ring follows that (and a typed-into field shows it on any focus). */
   .gh-btn:focus-visible, .gh-field:focus-visible, .gh-tab:focus-visible, .gh-check:focus-visible,
+  input.gh-field[type="time"]:focus-within,
   a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid var(--color-accent); outline-offset: 2px;
   }

@@ -14,9 +14,9 @@ import logging
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from core import exit_codes, firewall, game_process, jobs, messages, process_watch, runtime, tail
+from core import console_signal, exit_codes, firewall, game_process, jobs, messages, process_watch, runtime, tail
 from core.logfiles import LogWriter, run_log_path
 from core.process_watch import Identity, ProcessHandle
 from core.processes import kill_tree
@@ -25,6 +25,11 @@ from core.runtime import InvalidTransition, State
 logger = logging.getLogger(__name__)
 LAST_LINES = 50
 POLL_S = 0.25
+DEFAULT_GRACE_S = 60     # GameDriver.stop_grace_s
+
+# Called (on its own thread) with the server id when a game ends without a stop: the panel sets
+# it to the automatic restart (change unattended-servers D2). None: nothing happens.
+on_crash: Callable[[int], None] | None = None
 
 
 class StartRefused(Exception):
@@ -44,6 +49,8 @@ class _Run:
         self.server_id, self.identity, self.handle, self.log, self.tails = server_id, identity, handle, log, tails
         self.last: collections.deque[str] = collections.deque(maxlen=LAST_LINES)
         self.abandon = threading.Event()   # set by forget(): stop watching, record nothing
+        self.forced: str | None = None     # why a stop had to end the game by force
+        self.quiet = False                 # set by reset(): a crash calls no hook
         self.thread = threading.Thread(target=self._watch, name=f"game-run-{server_id}", daemon=True)
 
     def _pump(self, final: bool = False) -> None:
@@ -79,16 +86,26 @@ class _Run:
             if row["state"] == State.RUNNING:
                 runtime.transition(self.server_id, State.STOPPING)
             runtime.transition(self.server_id, State.STOPPED, last_reason=None, **fields)
-            self.log.write(f"Stopped by the panel (exit code {code})")
+            self.log.write(_stopped_line(self.forced, code))
             return
         reason = exit_codes.reason(code) if code is not None else messages.message("exit.ended_while_panel_down")
         runtime.transition(self.server_id, State.CRASHED, last_reason=reason, **fields)
         self.log.write(f"Crashed: {messages.render(reason)}")
+        hook = on_crash
+        if hook is not None and not self.quiet:
+            threading.Thread(target=hook, args=(self.server_id,), name=f"game-crash-{self.server_id}",
+                             daemon=True).start()
 
 
 _runs: dict[int, _Run] = {}
 _registry_lock = threading.Lock()
 _server_locks: dict[int, threading.Lock] = collections.defaultdict(threading.Lock)
+
+
+def _stopped_line(forced: str | None, code: int | None) -> str:
+    if forced is None:
+        return f"Stopped by the panel: the game closed by itself (exit code {code})"
+    return f"Stopped by the panel: the game was ended by force, {forced} (exit code {code})"
 
 
 def _now() -> str:
@@ -143,7 +160,7 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
             raise StartRefused(messages.message(f"job.busy.{active['kind']}", job=active["id"]))
         try:
             runtime.transition(server_id, State.STARTING, stop_requested=False, last_reason=None,
-                               last_lines=[], last_exit_code=None, last_exit_at=None)
+                               last_lines=[], last_exit_code=None, last_exit_at=None, restart_note=None)
         except InvalidTransition as exc:
             if exc.current in (State.NOT_INSTALLED, State.INSTALLING):
                 raise StartRefused(messages.message("server.start.not_installed")) from None
@@ -187,22 +204,86 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
         return row
 
 
-def stop(server_id: int) -> dict[str, Any]:
-    """Stop a starting or running server: kill the game and its descendants."""
+def stop(server_id: int, grace_s: float | None = None, force: bool = False) -> dict[str, Any]:
+    """Stop a starting or running server (spec server-lifecycle "Stopping a server").
+
+    The server goes to stopping at once and the answer comes back; in the background the game is
+    asked to close (Ctrl+Break) and gets ``grace_s`` seconds (the driver's ``stop_grace_s``) to save
+    and exit before it and its descendants are ended by force. ``force`` skips the request and
+    ends it now, before returning (deleting a server does not wait for it to save)."""
+    grace = DEFAULT_GRACE_S if grace_s is None else grace_s
     with _server_locks[server_id]:
         row = runtime.get_runtime(server_id, initial=State.STOPPED)
         if row["state"] not in (State.RUNNING, State.STARTING):
             return row
-        row = runtime.transition(server_id, State.STOPPING, stop_requested=True)
+        row = runtime.transition(server_id, State.STOPPING, stop_requested=True, restart_note=None)
         with _registry_lock:
             run = _runs.get(server_id)
         if run is not None:
-            kill_tree(run.identity.pid)
+            if force:
+                run.forced = "without waiting for it to close"
+                kill_tree(run.identity.pid)
+            else:
+                threading.Thread(target=_stop_watched, args=(run, grace), name=f"game-stop-{server_id}",
+                                 daemon=True).start()
             return row
         identity = Identity(row["pid"], row["pid_create_time"] or 0.0, row["exe"] or "") if row["pid"] else None
-        if identity is not None:
-            process_watch.stop(identity)
-        return runtime.transition(server_id, State.STOPPED, pid=None)
+        if identity is None:
+            return runtime.transition(server_id, State.STOPPED, pid=None)
+        if force:
+            return _stop_unwatched(server_id, identity, row.get("run_log"), grace, force=True)
+        threading.Thread(target=_stop_unwatched, args=(server_id, identity, row.get("run_log"), grace),
+                         name=f"game-stop-{server_id}", daemon=True).start()
+        return row
+
+
+def _stop_watched(run: _Run, grace: float) -> None:
+    """Ask a watched game to close; end it by force if it is still there after ``grace``. Its
+    watcher records the end (STOPPED, since a stop was requested) and how it ended."""
+    try:
+        if console_signal.send_break(run.identity.pid):
+            run.thread.join(grace)
+            if not run.thread.is_alive():
+                return                       # it closed by itself
+            run.forced = f"it did not close within {grace:g} s"
+        else:
+            run.forced = "the close request could not be sent"
+        kill_tree(run.identity.pid)
+    except Exception:
+        logger.exception("Stopping server %s failed", run.server_id)
+
+
+def _stop_unwatched(server_id: int, identity: Identity, run_log: str | None, grace: float,
+                    force: bool = False) -> dict[str, Any]:
+    """The same for a game the panel does not watch (it kept running across a panel restart):
+    wait on a verified handle, end it by force if needed, then record the stop."""
+    fields: dict[str, Any] = {"pid": None, "last_reason": None}
+    line = None
+    try:
+        handle = process_watch.open_verified(identity)
+        if handle is not None:            # None: already gone, or the pid is not that game any more
+            with handle:
+                forced = "without waiting for it to close" if force else None
+                if forced is None:
+                    if not console_signal.send_break(identity.pid):
+                        forced = "the close request could not be sent"
+                    elif not handle.wait(grace):
+                        forced = f"it did not close within {grace:g} s"
+                if forced is not None:
+                    kill_tree(identity.pid)
+                    handle.wait(10)
+                code = handle.exit_code()
+            fields.update(last_exit_code=code, last_exit_at=_now())
+            line = _stopped_line(forced, code)
+    except Exception:
+        logger.exception("Stopping server %s failed", server_id)
+    finally:
+        if line and run_log:
+            log = LogWriter(run_log)
+            log.write(line)
+            log.close()
+        row = runtime.transition(server_id, State.STOPPED, **fields)
+    return row
 
 
 def is_watched(server_id: int) -> bool:
@@ -215,6 +296,7 @@ def reset() -> None:
     with _registry_lock:
         runs = list(_runs.values())
     for run in runs:
+        run.quiet = True
         try:
             kill_tree(run.identity.pid, timeout=5)
         except Exception:
@@ -245,6 +327,12 @@ def reattach(server_id: int, row: dict[str, Any], driver: Any, install_path: str
     with _registry_lock:
         _runs[server_id] = run
     run.thread.start()
+    if row.get("state") == State.STOPPING:
+        # The panel stopped while it was stopping this game: finish that stop (a game that ignores
+        # the close request would otherwise run on, shown as stopping).
+        grace = getattr(driver, "stop_grace_s", None) or DEFAULT_GRACE_S
+        threading.Thread(target=_stop_watched, args=(run, grace), name=f"game-stop-{server_id}",
+                         daemon=True).start()
     return True
 
 

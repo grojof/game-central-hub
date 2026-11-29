@@ -5,6 +5,7 @@ import logging
 import subprocess
 import threading
 from functools import partial
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Form, Depends
@@ -17,14 +18,13 @@ from core.web import request_language, templates
 
 import database
 from auth_utils import get_current_user
-from core.backup_manager import create_backup
 from routers.backups import backup_row_html, list_import_candidates
 from core.driver_loader import get_driver, list_drivers
 from core.steamcmd_manager import detect_steamcmd
 import time
 from html import escape
 
-from core import firewall, game_runs, jobs, messages, server_service, steamcmd_job
+from core import firewall, game_runs, jobs, messages, scheduler, server_service, steamcmd_job
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -128,6 +128,7 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "guide": guide.steps(driver, inst, row, _connection_of(inst, driver, config)),
             "config": config,
             "config_schema": schema,
+            "maintenance": _maintenance_view(request, inst),
             "backups": backups,
             "user": user,
             "steamcmd_default_dir": _steamcmd_default_dir(_cfg(request)),
@@ -186,11 +187,7 @@ async def server_controls(request: Request, instance_id: int, user=Depends(get_c
 # ── Process control ───────────────────────────────────────────────────────────
 
 def _start(request: Request, inst: dict, driver) -> dict:
-    server_service.runtime_row(inst, driver)
-    config = json.loads(inst["config_json"] or "{}")
-    cfg = _cfg(request)
-    return game_runs.start(inst["id"], driver, inst["install_path"], config, cfg["paths"]["data"],
-                           firewall_enabled=firewall.managed(cfg))
+    return server_service.start(inst, driver, _cfg(request))
 
 
 @router.post("/{instance_id}/start", response_class=HTMLResponse)
@@ -204,15 +201,22 @@ async def start_server(request: Request, instance_id: int, user=Depends(get_curr
 @router.post("/{instance_id}/stop", response_class=HTMLResponse)
 async def stop_server(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    await _row(inst, get_driver(inst["driver_name"]))
-    row = await asyncio.to_thread(game_runs.stop, instance_id)
+    driver = get_driver(inst["driver_name"])
+    await _row(inst, driver)
+    row = await asyncio.to_thread(game_runs.stop, instance_id, _grace_of(driver))
     return HTMLResponse(_controls_fragment(request, row))
+
+
+def _grace_of(driver) -> float:
+    """Seconds the game gets to close by itself when stopped (spec server-lifecycle)."""
+    return getattr(driver, "stop_grace_s", None) or game_runs.DEFAULT_GRACE_S
 
 
 def _restart(request: Request, inst: dict, driver) -> dict:
     server_service.ensure_no_active_job(inst["id"])
-    game_runs.stop(inst["id"])
-    deadline = time.monotonic() + 60
+    grace = _grace_of(driver)
+    game_runs.stop(inst["id"], grace)
+    deadline = time.monotonic() + grace + 15     # the game's time to close, then the forced end
     while server_service.runtime_row(inst, driver)["state"] in ACTIVE_STATES:
         if time.monotonic() > deadline:
             raise server_service.Refused(messages.message("server.restart.not_stopped"))
@@ -238,9 +242,12 @@ def _controls_fragment(request: Request, row: dict) -> str:
         reason = messages.render(row["last_reason"], lang)
     # The last start's notice, e.g. the firewall could not be opened (spec game-firewall).
     notice = messages.render(row["notice"], lang) if row.get("notice") else None
+    # The last automatic restart, or that it gave up (spec server-lifecycle "Automatic restart").
+    note = row.get("restart_note")
+    restart = {"text": messages.render(note, lang), "gave_up": note["key"] == "restart.gave_up"} if note else None
     return templates.get_template("partials/server_controls.html").render(
         request=request, live={"id": row["server_id"], "state": state, "figures": process_stats.figures(row)},
-        reason=reason, notice=notice, running=state in ACTIVE_STATES, busy=state == "installing")
+        reason=reason, notice=notice, restart=restart, running=state in ACTIVE_STATES, busy=state == "installing")
 
 
 # ── Install / Update / Repair via SteamCMD (jobs) ─────────────────────────────
@@ -610,6 +617,50 @@ async def save_config(request: Request, instance_id: int, user=Depends(get_curre
     )
 
 
+# ── Maintenance (change unattended-servers D7) ───────────────────────────────
+
+def _maintenance_view(request: Request, inst: dict, saved: bool = False) -> dict:
+    """What the Maintenance card shows: the settings, the next run and the last result."""
+    lang = request_language(request)
+    nxt = scheduler.next_run(inst, datetime.now())
+    result = messages.loads(inst.get("last_maintenance_result"))
+    return {"auto_restart": bool(inst.get("auto_restart")), "enabled": bool(inst.get("maintenance_enabled")),
+            "time": inst.get("maintenance_time") or "05:00", "keep": inst.get("keep_auto_backups") or 7,
+            "next": i18n.fmt_datetime(lang, nxt.astimezone().isoformat()) if nxt else None,
+            "next_iso": nxt.astimezone().isoformat(timespec="minutes") if nxt else None,
+            "last": messages.render(result, lang) if result else None, "saved": saved}
+
+
+def _keep_count(text: str) -> int | None:
+    try:
+        value = int(text.strip())
+    except (AttributeError, ValueError):
+        return None
+    return value if 1 <= value <= 100 else None
+
+
+@router.post("/{instance_id}/maintenance", response_class=HTMLResponse)
+async def save_maintenance(request: Request, instance_id: int, user=Depends(get_current_user)):
+    """Automatic restart and the nightly maintenance of a server (spec server-maintenance)."""
+    inst = await _get_instance_or_404(instance_id)
+    form = await request.form()
+    time_text = str(form.get("maintenance_time", "")).strip()
+    parsed = scheduler.parse_time(time_text)
+    if parsed is None:
+        raise Refused(messages.message("server.maintenance.invalid_time"), status=422)
+    keep = _keep_count(str(form.get("keep_auto_backups", "")))
+    if keep is None:
+        raise Refused(messages.message("server.maintenance.invalid_keep"), status=422)
+    values = {"auto_restart": 1 if "auto_restart" in form else 0,
+              "maintenance_enabled": 1 if "maintenance_enabled" in form else 0,
+              "maintenance_time": f"{parsed[0]:02d}:{parsed[1]:02d}", "keep_auto_backups": keep}
+    values["last_maintenance_at"] = scheduler.settled({**inst, **values}, datetime.now())
+    await asyncio.to_thread(database.update_instance_settings_sync, instance_id, **values)
+    inst = await database.get_instance(instance_id)
+    return templates.TemplateResponse(request, "partials/maintenance.html",
+                                      context={"server": inst, "maintenance": _maintenance_view(request, inst, saved=True)})
+
+
 # ── Backups ───────────────────────────────────────────────────────────────────
 
 @router.post("/{instance_id}/backup", response_class=HTMLResponse)
@@ -618,20 +669,9 @@ async def create_server_backup(
 ):
     inst = await _get_instance_or_404(instance_id)
     driver = get_driver(inst["driver_name"])
-    await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)   # SteamCMD writes the files
-
-    paths = driver.get_backup_paths(inst["install_path"]) if driver else [inst["install_path"]]
-    backup_dir = _cfg(request)["paths"]["backups"]
-
-    try:
-        meta = await create_backup(inst["name"], paths, backup_dir, inst["install_path"])
-    except OSError as exc:
-        raise Refused(messages.message("backup.create.failed", reason=str(exc)), status=500) from exc
-
-    backup_id = await database.create_backup_record(
-        instance_id, meta["filename"], meta["path"], meta["size_bytes"]
-    )
-    return HTMLResponse(backup_row_html(request, instance_id, backup_id, meta["filename"], meta["size_bytes"]))
+    # Refused while SteamCMD writes the files, or if the ZIP cannot be written.
+    meta = await asyncio.to_thread(server_service.create_backup, inst, driver, _cfg(request))
+    return HTMLResponse(backup_row_html(request, instance_id, meta["id"], meta["filename"], meta["size_bytes"]))
 
 
 # ── Delete server ─────────────────────────────────────────────────────────────
@@ -641,7 +681,7 @@ async def delete_server(request: Request, instance_id: int, user=Depends(get_cur
     inst = await _get_instance_or_404(instance_id)
     await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
     await _row(inst, get_driver(inst["driver_name"]))
-    await asyncio.to_thread(game_runs.stop, instance_id)
+    await asyncio.to_thread(lambda: game_runs.stop(instance_id, force=True))   # no need to save
     await database.delete_instance(instance_id)
     if firewall.managed(_cfg(request)):
         # Spec game-firewall "Rules are removed with the server": a failure never keeps the server.

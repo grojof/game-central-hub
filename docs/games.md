@@ -17,8 +17,12 @@ related: [adding-drivers.md, backups.md, setup-production.md]
 | `generic` | Any executable | — | The game's own | `.exe` path and arguments |
 
 All Steam drivers are installed and updated with **Install / Update** (anonymous SteamCMD).
-None of them has RCON or a clean shutdown: **Stop** terminates the process (the games save with their
-autosave). Make a backup before stopping if you have just made important changes.
+
+**Stop asks the game to close first.** The panel sends it what Ctrl+Break in its console would, so a
+game that handles it saves and exits. If it is still running after 60 seconds, the panel ends it and
+every process it started, as before. The run log says which happened: "closed by itself" or "ended
+by force". None of the games has RCON. Tell the panel's maintainer if a game is always ended by
+force, so its waiting time can be shortened.
 
 **Windows Firewall.** Before each start, the panel opens the game's ports for that game's program
 only: one rule per server and protocol, named `Game Central Hub - server <id> (UDP|TCP)`. The rule
@@ -60,8 +64,27 @@ disappears once the server has started.
 | Crashed | The game ended on its own; the page shows why and its last lines | Read the reason, fix it, start again |
 
 Games keep running when the panel or its service restarts (for example during an update); the panel
-finds them again when it starts. If a game ended while the panel was not running, it is shown as
-crashed with that explanation.
+finds them again when it starts. If a game ended while the panel was not running (the machine
+restarted, for example after Windows Update), it is shown as crashed with that explanation, and
+started again if its automatic restart is on.
+
+## Running unattended
+
+Each server's **Configuration** tab has a **Maintenance** card. Both are on for every server, and can
+be turned off there:
+
+- **Start the game again if it crashes.** 10 seconds after a crash the panel starts it again. The
+  page says when, and why it crashed. If it crashes 3 times within 10 minutes, the panel stops trying
+  and the page says so; start it yourself once the cause is fixed. A game you stop is never started
+  again by the panel. The same applies after the machine or the panel restarts.
+- **Nightly maintenance** (05:00 unless you change it, server time). The panel stops a running game
+  cleanly, backs it up and starts it again, so the game is down for a minute or two. A stopped game
+  is only backed up. The maintenance is skipped while an install, update or repair runs. If the panel
+  was not running at that time, it runs when the panel comes back within an hour, and otherwise the
+  next day. If the backup fails, the game is started again anyway. The card shows the next run and
+  what happened the last time.
+
+The automatic backups and how many are kept: [backups.md](backups.md#automatic-backups).
 
 States, figures and install progress update by themselves while the page is open, also when the
 change comes from another browser or from `manage.py`. If the live connection is not possible, for
