@@ -117,7 +117,17 @@ def auto_restart(server_id: int, cfg: dict, driver_for: Callable[[dict], Any], a
 
     After a crash it waits RESTART_DELAY_S first; ``after_panel`` is a game that ended while the
     panel was not running, started at once. The CRASH_LIMIT-th crash within CRASH_WINDOW_S leaves
-    it crashed with a note. An operator who starts it meanwhile wins: nothing is started twice."""
+    it crashed with a note. An operator who starts it meanwhile wins: nothing is started twice.
+    It runs on its own thread and never raises: a server deleted meanwhile is simply left alone."""
+    try:
+        _auto_restart(server_id, cfg, driver_for, after_panel)
+    except Exception:
+        if database.get_instance_sync(server_id) is None:
+            return                                  # deleted while it was being handled
+        logger.exception("Automatic restart of server %s failed", server_id)
+
+
+def _auto_restart(server_id: int, cfg: dict, driver_for: Callable[[dict], Any], after_panel: bool) -> None:
     inst = database.get_instance_sync(server_id)
     if not inst or not inst.get("auto_restart"):
         return

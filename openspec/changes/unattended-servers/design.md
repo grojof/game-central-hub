@@ -117,6 +117,11 @@ recording CRASHED.
   not act meanwhile) and no job is active, it starts it through the same `_start` the route uses
   (firewall included). It then writes the note `restart.done`, with the time and the reason.
 
+**It never raises.** `auto_restart` runs on its own thread. If the server is deleted while it is
+being handled (CI found the race: the instance read, then the server and its runtime row deleted
+before the runtime is read, so `get_runtime(initial=...)` fails on the foreign key), nothing
+happens. Any other error is logged.
+
 **The note.** It goes in a new nullable runtime column `restart_note` (a stored message). A manual
 start or stop clears it. The controls fragment shows it next to the firewall notice: a separate
 column, because the two can coexist.

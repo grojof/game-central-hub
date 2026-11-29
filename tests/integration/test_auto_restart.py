@@ -154,6 +154,29 @@ def test_a_server_deleted_during_the_delay_is_not_started(env, monkeypatch):
     assert not game_runs.is_watched(sid)
 
 
+def test_a_server_deleted_right_after_it_crashed_is_left_alone(env, monkeypatch):
+    # The race CI found: the instance is read, then the server (and its runtime row) is deleted
+    # before the runtime is read. Nothing may escape the restart thread.
+    sid, install, cfg = env
+    runtime.transition(sid, State.STARTING)
+    runtime.transition(sid, State.RUNNING)
+    runtime.transition(sid, State.CRASHED)
+    real = database.get_instance_sync
+    calls = []
+
+    def read_then_delete(server_id):
+        inst = real(server_id)
+        if not calls:
+            database.delete_instance_sync(server_id)
+        calls.append(server_id)
+        return inst
+
+    monkeypatch.setattr(database, "get_instance_sync", read_then_delete)
+    server_service.auto_restart(sid, cfg, lambda inst: FakeDriver([sys.executable, str(MOCK)]))
+    assert real(sid) is None
+    assert not game_runs.is_watched(sid)
+
+
 def test_a_manual_start_or_stop_clears_the_note(env):
     sid, install, cfg = env
     note = messages.message("restart.after_panel", at="2026-11-29T05:00:00+00:00")
