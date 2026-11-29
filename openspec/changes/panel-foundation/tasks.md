@@ -61,8 +61,8 @@
 ## 8. Final checks
 
 - [x] 8.1 Re-check htmx releases: if a newer 4.x (for example `v4.0.2`, eligible from 2026-12-02) has been public for 14 days, vendor it, update `vendor.json` and the notices, and rerun the browser tests; record the result in the PR; verify the vendored-file test passes.
-- [ ] 8.2 Run the full pytest suite (warnings as errors, coverage ratchet; raise `fail_under` if coverage grew), the browser tests, the Pester suite, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and in CI, and that no process or temporary panel is left running.
-- [ ] 8.3 Run the real panel locally in Spanish and English against a mock server: refused restore, expired session, first login with `admin`, lockout after 5 failures; record the checks in the PR description.
+- [x] 8.2 Run the full pytest suite (warnings as errors, coverage ratchet; raise `fail_under` if coverage grew), the browser tests, the Pester suite, `pip-audit`, `openspec validate --all --strict` and `docs-check`; verify all pass locally and in CI, and that no process or temporary panel is left running.
+- [x] 8.3 Run the real panel locally in Spanish and English against a mock server: refused restore, expired session, first login with `admin`, lockout after 5 failures; record the checks in the PR description.
 
 ## Workflow follow-up
 
