@@ -732,5 +732,25 @@ locked = "El juego tiene este log bloqueado ahora mismo. Vuelve a intentarlo en 
 
 download = "Descargar"
 
+live = "En vivo"
+live_help = "Sigue la salida según se escribe. Se pausa sola cuando sales de esta pestaña."
+
 [live]
 delayed = "Las actualizaciones en vivo no están disponibles ahora: la página se refresca cada pocos segundos y volverá a ir en vivo sola."
+
+[console.source]
+label = "Salida que mostrar"
+game = "Log del juego"
+console = "Salida de consola"
+
+[js.console]
+earlier = "No se muestran las líneas anteriores. Descarga el log para verlo entero."
+skipped = "Se han saltado {size} de salida para ir al día."
+
+[js.console.paused]
+manual = "En pausa. Pulsa En vivo para volver a seguir la salida."
+hidden = "En pausa mientras la pestaña estaba oculta. Pulsa En vivo para continuar."
+idle = "En pausa tras 10 minutos sin actividad. Pulsa En vivo para continuar."
+left = "En pausa."
+limit = "En pausa tras 30 minutos. Pulsa En vivo para continuar."
+lost = "Se ha perdido la conexión. Pulsa En vivo para volver a intentarlo."

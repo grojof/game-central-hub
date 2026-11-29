@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import time
 from typing import AsyncIterator, Awaitable, Callable
 
@@ -20,14 +21,18 @@ from starlette.background import BackgroundTask
 
 import database
 from auth_utils import session_user
-from core import jobs, live, process_stats, server_service
+from core import console, i18n, jobs, live, messages, process_stats, server_service, tail
 from core.driver_loader import get_driver
-from core.web import templates
+from core.server_service import Refused
+from core.web import request_language, templates
 from routers.servers import _controls_fragment, _install_progress
 
 router = APIRouter()
 
-DEFAULTS = {"tick": 1.0, "figures_every": 5.0, "keepalive_every": 15.0, "max_seconds": None}
+DEFAULTS = {"tick": 1.0, "figures_every": 5.0, "keepalive_every": 15.0, "max_seconds": None,
+            "console_tick": 0.5, "console_max_seconds": 30 * 60}
+CONSOLE_FIRST_LINES = 200
+ENDING = {"paused"}          # events after which the stream ends
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 Events = list[tuple[str, str]]
 
@@ -41,13 +46,15 @@ def _session_key(request: Request) -> str:
     return hashlib.sha256((request.cookies.get("session") or "").encode()).hexdigest()[:16]
 
 
-def _stream(request: Request, produce: Callable[[], Awaitable[Events | None]]) -> Response:
+def _stream(request: Request, produce: Callable[[], Awaitable[Events | None]], tick: float | None = None) -> Response:
     """A ``text/event-stream`` response calling ``produce`` every tick; ``None`` from it ends the
     stream. 503 when the live connection limits are reached."""
     slot = live.registry.acquire(_session_key(request))
     if slot is None:
         return Response(status_code=503, headers={"Retry-After": "30"})
     settings = _settings(request)
+    if tick is not None:
+        settings["tick"] = tick
     cookie = request.cookies.get("session")
 
     async def body() -> AsyncIterator[bytes]:
@@ -59,6 +66,8 @@ def _stream(request: Request, produce: Callable[[], Awaitable[Events | None]]) -
                     return
                 for event, data in events:
                     yield format_sse_event(event=event, data_str=data)
+                if any(event in ENDING for event, _ in events):
+                    return
                 now = time.monotonic()
                 if settings["max_seconds"] is not None and now - started >= settings["max_seconds"]:
                     return
@@ -143,3 +152,60 @@ async def dashboard_events(request: Request):
 
     return _stream(request, lambda: asyncio.to_thread(snapshot))
 
+
+def _lines_event(lines: list[str], skipped: int = 0, partial: bool = False) -> tuple[str, str]:
+    """Lines as JSON text with their level; the page inserts them as text, never as HTML."""
+    return "lines", json.dumps({"lines": [[tail.level(line), line] for line in lines], "skipped": skipped,
+                                "partial": partial}, ensure_ascii=False)
+
+
+@router.get("/servers/{instance_id}/console/stream")
+async def console_stream(request: Request, instance_id: int, source: str | None = None):
+    """Follow a server's output while the operator keeps the console live (spec server-console):
+    the last lines first, then only what is appended, read every 0.5 s; ``missing`` until the file
+    exists; ``paused`` with reason ``limit`` after the time cap."""
+    inst = await database.get_instance(instance_id)
+    if inst is None:
+        return Response(status_code=404)
+    driver = get_driver(inst["driver_name"])
+    try:
+        chosen = console.choose(source, driver, inst["install_path"])
+    except console.UnknownSource:
+        raise Refused(messages.message("console.unknown_source"), status=422) from None
+    settings = _settings(request)
+    data_dir = request.app.state.config["paths"]["data"]
+    missing_text = i18n.t(request_language(request), "console.not_yet")
+    state = {"follower": None, "missing_sent": False, "started": time.monotonic(), "paused": False}
+
+    def step() -> Events | None:
+        if state["paused"]:
+            return None
+        if time.monotonic() - state["started"] >= settings["console_max_seconds"]:
+            state["paused"] = True
+            return [("paused", "limit")]
+        current = database.get_instance_sync(instance_id)
+        if current is None:
+            return None
+        row = server_service.runtime_row(current, driver)
+        path = console.path_of(chosen, current, driver, row, data_dir)
+        follower = state["follower"]
+        if path is None or not path.is_file():
+            if follower is None and not state["missing_sent"]:
+                state["missing_sent"] = True
+                return [("missing", missing_text)]
+            if follower is None:
+                return []
+        if follower is None or follower.path != path:
+            first_time = follower is None and not state["missing_sent"]
+            # Follow from now before reading the last lines: a line written in between may show
+            # twice, never be lost.
+            state["follower"] = tail.Follower(path, start="end" if first_time else "start")
+            if first_time:
+                last = tail.last_lines(path, CONSOLE_FIRST_LINES)
+                return [_lines_event(last.lines, partial=last.earlier_not_loaded)] if last and last.lines else []
+        chunk = state["follower"].read()
+        if chunk.lines or chunk.skipped:
+            return [_lines_event(chunk.lines, chunk.skipped)]
+        return []
+
+    return _stream(request, lambda: asyncio.to_thread(step), tick=settings["console_tick"])

@@ -17,7 +17,6 @@ from core.web import request_language, templates
 
 import database
 from auth_utils import get_current_user
-from core.process_manager import process_manager
 from core.backup_manager import create_backup
 from routers.backups import backup_row_html, list_import_candidates
 from core.driver_loader import get_driver, list_drivers
@@ -124,6 +123,7 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
                             if row.get("last_reason") else "",
             "install_fragment": await _install_fragment_for(request, instance_id),
             "controls": await asyncio.to_thread(_controls_fragment, request, row),
+            "console_sources": console.sources(driver, inst["install_path"]),
             "connect": _connect_view(request, inst, driver, config),
             "guide": guide.steps(driver, inst, row, _connection_of(inst, driver, config)),
             "config": config,

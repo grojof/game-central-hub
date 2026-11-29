@@ -91,8 +91,17 @@
     <!-- Console tab -->
     <div id="tab-console" role="tabpanel" aria-labelledby="tab-btn-console" class="tab-panel gh-card !rounded-t-none !border-t-0 !p-0 overflow-hidden">
       <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
-        <button id="log-reload-btn" type="button" class="gh-btn gh-btn-sm" hx-get="/servers/{{ server.id }}/logs"
-                hx-target="#log-output" hx-swap="innerHTML" hx-indicator="#log-spinner" hx-include="#log-lines-select">
+        <label for="console-source" class="sr-only">{{ t('console.source.label') }}</label>
+        <select id="console-source" name="source" class="gh-field gh-field-sm !w-auto">
+          {%- for source in console_sources %}
+          <option value="{{ source }}">{{ t('console.source.' ~ source) }}</option>
+          {%- endfor %}
+        </select>
+        <button id="console-live" type="button" class="gh-btn gh-btn-sm" aria-pressed="false"
+                title="{{ t('console.live_help') }}">
+          <span class="console-live-dot w-2 h-2 rounded-full bg-faint" aria-hidden="true"></span><span>{{ t('console.live') }}</span></button>
+        <button id="log-reload-btn" type="button" class="gh-btn gh-btn-ghost gh-btn-sm" hx-get="/servers/{{ server.id }}/logs"
+                hx-target="#log-output" hx-swap="innerHTML" hx-indicator="#log-spinner" hx-include="#log-lines-select, #console-source">
           {{- icon('rotate-cw', 'w-3.5 h-3.5') }}<span>{{ t('server.log.load') }}</span></button>
         <span id="log-spinner" class="htmx-indicator text-faint text-xs">{{ t('ui.loading') }}</span>
         <label for="log-lines-select" class="sr-only">{{ t('server.log.lines_label') }}</label>
@@ -108,10 +117,11 @@
           <button type="button" onclick="setLogFilter('log-warn')" id="filter-warn" class="gh-btn gh-btn-ghost gh-btn-sm log-filter-btn">{{ t('server.log.warnings') }}</button>
           <button type="button" onclick="document.getElementById('log-output').innerHTML=''; applyLogFilter('all');"
                   class="gh-btn gh-btn-ghost gh-btn-sm">{{ t('server.log.clear') }}</button>
-          <a href="/servers/{{ server.id }}/console/download" class="gh-btn gh-btn-ghost gh-btn-sm" download>
+          <a id="console-download" href="/servers/{{ server.id }}/console/download" class="gh-btn gh-btn-ghost gh-btn-sm" download>
             {{- icon('download', 'w-3.5 h-3.5') }}<span>{{ t('console.download') }}</span></a>
         </div>
       </div>
+      <p id="console-state" class="px-4 pt-2 text-xs text-faint empty:hidden" role="status" aria-live="polite"></p>
       <div id="log-output" role="log" aria-live="off" class="h-80 sm:h-[28rem] overflow-y-auto p-4 bg-bg font-mono text-faint text-xs">
         {{ t('server.log.hint') }}
       </div>
@@ -503,6 +513,27 @@
     note: 'live-note',
   });
   refreshActionBtns();   // the status came with the page
+
+  // The console is live only while the operator asks for it (spec server-console).
+  const consoleSource = document.getElementById('console-source');
+  const consoleLive = liveConsole({
+    url: '/servers/{{ server.id }}/console/stream',
+    output: 'log-output', button: 'console-live', state: 'console-state', source: 'console-source',
+    onLines: () => applyLogFilter(currentFilter),
+  });
+  consoleSource.addEventListener('change', () => {
+    document.getElementById('console-download').href =
+      '/servers/{{ server.id }}/console/download?source=' + encodeURIComponent(consoleSource.value);
+  });
+  // Load log shows a fixed snapshot: it stops following first.
+  document.getElementById('log-reload-btn').addEventListener('click', () => {
+    if (consoleLive.isLive()) { consoleLive.pause('manual'); }
+  });
+  document.addEventListener('panel:console', (evt) => {
+    document.querySelector('.console-live-dot').classList.toggle('bg-ok', evt.detail.live);
+    document.querySelector('.console-live-dot').classList.toggle('animate-pulse', evt.detail.live);
+    document.querySelector('.console-live-dot').classList.toggle('bg-faint', !evt.detail.live);
+  });
 
   async function confirmInstall() {
     // The server refuses (and says why) if the game is running or another job is active.

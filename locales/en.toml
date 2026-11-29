@@ -543,5 +543,25 @@ locked = "The game keeps this log locked right now. Try again in a moment, or st
 
 download = "Download"
 
+live = "Live"
+live_help = "Follow the output as it is written. It pauses by itself when you leave this tab."
+
 [live]
 delayed = "Live updates are not available right now: the page refreshes every few seconds and goes live again by itself."
+
+[console.source]
+label = "Output to show"
+game = "Game log"
+console = "Console output"
+
+[js.console]
+earlier = "Earlier lines are not shown. Download the log to see all of it."
+skipped = "{size} of output were skipped to keep up."
+
+[js.console.paused]
+manual = "Paused. Press Live to follow the output again."
+hidden = "Paused while this tab was hidden. Press Live to continue."
+idle = "Paused after 10 minutes without activity. Press Live to continue."
+left = "Paused."
+limit = "Paused after 30 minutes. Press Live to continue."
+lost = "The connection was lost. Press Live to try again."

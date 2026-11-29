@@ -20,7 +20,6 @@ from routers import language as language_router
 from routers import dashboard as dashboard_router
 from routers import servers as servers_router
 from routers import backups as backups_router
-from routers import logs as logs_router
 from routers import live as live_router
 from routers import settings as settings_router
 from routers import system as system_router
@@ -87,7 +86,7 @@ app = FastAPI(title="Game Central Hub", lifespan=lifespan)
 
 class AuthMiddleware(BaseHTTPMiddleware):
     _public = {"/login", "/logout", "/language"}
-    _public_prefixes = ("/static", "/ws/")
+    _public_prefixes = ("/static",)
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
@@ -153,7 +152,6 @@ app.include_router(language_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(servers_router.router, prefix="/servers")
 app.include_router(backups_router.router)
-app.include_router(logs_router.router)
 app.include_router(live_router.router)
 app.include_router(settings_router.router, prefix="/settings")
 app.include_router(system_router.router, prefix="/system")

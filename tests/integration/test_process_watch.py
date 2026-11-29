@@ -92,13 +92,3 @@ def test_a_process_whose_identity_does_not_match_is_never_stopped(launched):
     assert process_watch.stop(impostor) is False
     assert psutil.Process(identity.pid).is_running()
 
-
-def test_the_old_process_manager_tree_kill_tolerates_a_vanished_process():
-    # The latent UnboundLocalError in ProcessManager._kill_tree (psutil.Process failing first).
-    import subprocess
-
-    from core.process_manager import process_manager
-
-    proc = subprocess.Popen([sys.executable, "-c", "pass"])
-    proc.wait(timeout=30)
-    process_manager._kill_tree(proc)   # must not raise

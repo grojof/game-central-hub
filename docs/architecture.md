@@ -13,8 +13,8 @@ related: [adding-drivers.md, configuration.md, games.md]
 
 ```mermaid
 flowchart TB
-    B["Browser<br/>HTMX polling"] --> MW["AuthMiddleware<br/>signed session cookie"]
-    MW --> R["routers/<br/>dashboard · servers · backups · logs · settings · system"]
+    B["Browser<br/>htmx · live streams (SSE)"] --> MW["AuthMiddleware<br/>signed session cookie"]
+    MW --> R["routers/<br/>dashboard · servers · live · backups · settings · system"]
     CLI["manage.py<br/>admin CLI"] --> SS
     R --> SS["core/server_service<br/>what is allowed now"]
     SS --> RT["core/runtime<br/>stored state machine"]
@@ -152,6 +152,45 @@ The server page shows this in the *How to connect* block. It also shows a step g
 servers (`core/guide.py`): install, configure, open the ports, start. The guide is worked out from
 the real state, and the ports step from the operator's confirmation (`ports_confirmed_at`).
 
+## Live updates and the console (`routers/live.py`, `core/live.py`, `core/tail.py`)
+
+- **Streams.** The dashboard (`GET /events`) and the server page (`GET /servers/{id}/events`) each
+  open one Server-Sent Events stream.
+  - Every second the stream reads the stored state and the job and renders the same partials the
+    normal routes return. It sends an event only when the HTML changes: at once for a new state, at
+    most every 5 s when only the CPU and memory figures changed.
+  - Changes made by another browser, `manage.py` or the game itself arrive the same way, because
+    they are all in the database.
+- **Page side.** `liveUpdates()` in `static/js/panel.js` swaps each event into its element. It
+  closes the stream while the tab is hidden, and reopens it for a fresh snapshot. If the stream
+  fails, it asks a normal route once, so a 401 still takes the page to the login. It then polls the
+  old routes (5 s) with a "delayed" note and retries the stream after 5, 10, 20, 40, 60 s.
+- **Limits.**
+  - `core/live.py` allows 4 open streams per session and 32 in total; more get 503, which the page
+    treats as "poll".
+  - The session is checked when a stream opens (401 without one) and again at every 15 s
+    keep-alive. When it has ended, the stream sends `session` and closes.
+  - `run.py` gives uvicorn a 5 s graceful shutdown, so open pages never hold a stopping service.
+- **Console.** It is live only on request: `GET /servers/{id}/console/stream?source=game|console`.
+  - It sends the last 200 lines, then only the bytes appended, read every 0.5 s.
+  - It answers `missing` until the file exists, and `paused` after 30 minutes.
+  - The page (`liveConsole()`) pauses on a hidden tab, on leaving the page and after 10 minutes
+    without activity. It keeps at most 2,000 lines and inserts them as text.
+- **Reading files (`core/tail.py`).** No file is read whole.
+  - `last_lines()` reads backwards from the end in 64 KiB blocks, up to 256 KiB.
+  - `Follower` reads only what was appended, 64 KiB at a time. It follows a replaced or emptied
+    file from its start, cuts lines over 8 KiB, and jumps to the latest output when more than 1 MiB
+    is pending, saying how much it skipped.
+  - The run watcher uses the same `Follower`, with no limit and no skipping, so the run log keeps
+    every line.
+- **Sources and downloads (`core/console.py`).**
+  - The sources are the game's own log (the driver's `get_log_path`, inside the install folder) and
+    the captured console output of the last run (inside `<data>/runs/<id>`). Paths are resolved, so
+    a link out of those folders is refused.
+  - Downloads (`/console/download`, `?download=1` on the run and job logs) send the file as it is
+    when the download starts, in blocks, named `<server>-<source>-<date>.log`. A file the game keeps
+    locked gets a 409 with the reason.
+
 ## Backups (`core/backup_manager.py`, `routers/backups.py`)
 
 Create, upload, import (a folder or ZIP on the server) and restore. The restore plans the destination
@@ -196,7 +235,8 @@ shown). One handler answers:
 - **Background requests** (`HX-Request: true`, sent by htmx and by the page scripts' `act()`): the
   alert fragment `partials/alert.html` with `HX-Retarget: #alerts` and `HX-Reswap: afterbegin`, so
   htmx puts it in the page's fixed `#alerts` region and never over the part of the page that asked.
-  The region is outside every polled fragment, so refreshes keep the message; a new action clears it.
+  The region is outside every live or polled fragment, so updates keep the message; a new action
+  clears it.
 - **Full pages:** `error.html` with the message and a link to the dashboard.
 
 `act()` in `static/js/panel.js` is how page scripts call the panel: it follows `HX-Redirect`, shows
@@ -207,9 +247,9 @@ buttons it disabled (the server's state then decides which are allowed).
 
 - **Session:** an HTTP-only `session` cookie signed with `itsdangerous`, holding the user id and the
   account's `session_version`. `AuthMiddleware` (`main.py`) checks both on every request; public
-  routes: `/login`, `/logout`, `/language`, `/static/*` (the `/ws/*` WebSockets check the cookie
-  themselves). Changing the password (panel or `manage.py secure`) increments the version, which
-  ends every other session.
+  routes: `/login`, `/logout`, `/language`, `/static/*`. Live streams answer 401 without a session
+  (an `EventSource` cannot follow a redirect) and end when the session does. Changing the password
+  (panel or `manage.py secure`) increments the version, which ends every other session.
 - **Without a session:** a full page gets a 302 to `/login?next=<page>`; a background request gets
   401 with `HX-Redirect`, so the whole page goes to the login instead of a badge showing the login
   form. `safe_next()` keeps every return address inside the panel.
@@ -242,8 +282,9 @@ buttons it disabled (the server's state then decides which are allowed).
 - **Copy:** `copyText()` in `static/js/panel.js` copies exactly the value. Over plain HTTP on the
   LAN (no clipboard API) it falls back to a hidden selection.
 - **htmx 4** (`static/js/htmx.min.js`, pinned with its SHA-256 in `static/js/vendor.json` and checked
-  by a test) polls the stored state (`/servers/{id}/controls`) and the job (`/install/status`); the
-  install area and the last crash are rendered on page load, so a reload never loses them.
+  by a test) handles forms and actions. The state, the figures and the job arrive through the live
+  streams above. The status, the install area and the last crash are rendered on page load, so a
+  reload never loses them.
 
 ## Flow of a typical action: Start
 

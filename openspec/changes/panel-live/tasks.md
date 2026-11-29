@@ -24,20 +24,20 @@
 
 ## 4. Live console (`server-console`)
 
-- [ ] 4.1 Write failing API tests for `GET /servers/{id}/console/stream` (last lines then appended lines as JSON `lines` events with levels; `missing` before the file exists; `skipped` after a burst; following a replaced file; 422 for another source; the 30-minute cap ending with `paused` and reason `limit`, shortened by a test setting; 401, 404 and 503 as the other streams) (scenarios "Going live", "Log rotated", "Burst of output", "No output yet"); verify they fail.
-- [ ] 4.2 Implement the console stream on `Follower` in `routers/live.py` (0.5 s reads, sources of D7, path confinement); verify 4.1 passes.
-- [ ] 4.3 Write a failing API test that wraps the file opener of `core/tail.py` and asserts it is never called for a server whose page and status stream are open while no console is live, while the game log grows (scenario "Nobody watching"); verify it passes with the implementation of 4.2 (no change expected) or fix what opens the file.
-- [ ] 4.4 Rebuild the console toolbar (source selector with only the sources the server has, Load log, Live toggle with its reduced-motion-safe dot, filters, Clear, Download) and the client in `panel.js` (append escaped text nodes, keep 2,000 lines, pause on `visibilitychange`, `pagehide` and 10 minutes without activity, with the paused line and its reason; resume on Live); add the texts in both catalogs; verify with 4.5.
-- [ ] 4.5 Write browser tests in Edge: Live shows lines appended by the test within 2 s; an emulated hidden tab pauses it and the stream closes; inactivity pauses it with the timer shortened through a test hook; more than 2,000 lines keep 2,000 in the page; the filters work on live lines (scenarios "Going live", "Tab hidden", "Idle page", "Burst of output"); verify they pass.
+- [x] 4.1 Write failing API tests for `GET /servers/{id}/console/stream` (last lines then appended lines as JSON `lines` events with levels; `missing` before the file exists; `skipped` after a burst; following a replaced file; 422 for another source; the 30-minute cap ending with `paused` and reason `limit`, shortened by a test setting; 401, 404 and 503 as the other streams) (scenarios "Going live", "Log rotated", "Burst of output", "No output yet"); verify they fail.
+- [x] 4.2 Implement the console stream on `Follower` in `routers/live.py` (0.5 s reads, sources of D7, path confinement); verify 4.1 passes.
+- [x] 4.3 Write a failing API test that wraps the file opener of `core/tail.py` and asserts it is never called for a server whose page and status stream are open while no console is live, while the game log grows (scenario "Nobody watching"); verify it passes with the implementation of 4.2 (no change expected) or fix what opens the file.
+- [x] 4.4 Rebuild the console toolbar (source selector with only the sources the server has, Load log, Live toggle with its reduced-motion-safe dot, filters, Clear, Download) and the client in `panel.js` (append escaped text nodes, keep 2,000 lines, pause on `visibilitychange`, `pagehide` and 10 minutes without activity, with the paused line and its reason; resume on Live); add the texts in both catalogs; verify with 4.5.
+- [x] 4.5 Write browser tests in Edge: Live shows lines appended by the test within 2 s; an emulated hidden tab pauses it and the stream closes; inactivity pauses it with the timer shortened through a test hook; more than 2,000 lines keep 2,000 in the page; the filters work on live lines (scenarios "Going live", "Tab hidden", "Idle page", "Burst of output"); verify they pass.
 
 ## 5. Removal of the WebSocket and the old process manager
 
-- [ ] 5.1 Replace the two WebSocket cases in `tests/api/test_auth.py` with stream cases (401 without a session); remove `routers/logs.py`, its include in `main.py`, the unused import in `routers/servers.py`, `core/process_manager.py`, `tests/integration/test_process_manager.py`, `tests/unit/test_process_state.py`, the old tree-kill case in `tests/integration/test_process_watch.py` and the cleanup reference in `tests/conftest.py`; verify `grep process_manager` finds nothing outside the archive and the affected tests pass.
+- [x] 5.1 Replace the two WebSocket cases in `tests/api/test_auth.py` with stream cases (401 without a session); remove `routers/logs.py`, its include in `main.py`, the unused import in `routers/servers.py`, `core/process_manager.py`, `tests/integration/test_process_manager.py`, `tests/unit/test_process_state.py`, the old tree-kill case in `tests/integration/test_process_watch.py` and the cleanup reference in `tests/conftest.py`; verify `grep process_manager` finds nothing outside the archive and the affected tests pass.
 
 ## 6. Documentation and release notes
 
-- [ ] 6.1 Update `docs/architecture.md` (live updates, the console reading and its limits, downloads, shutdown timeout; remove the WebSocket), `docs/games.md` (the console, Live and its pausing, downloads) and the `hub-core` skill (streams: session, limits, shutdown, never read a whole log; use `core/tail.py`); run `docs-check`; verify it passes.
-- [ ] 6.2 Add the user-visible effects to `CHANGELOG.md`; check `AGENTS.md` needs no change; verify `docs-check` and `openspec validate --all --strict`.
+- [x] 6.1 Update `docs/architecture.md` (live updates, the console reading and its limits, downloads, shutdown timeout; remove the WebSocket), `docs/games.md` (the console, Live and its pausing, downloads) and the `hub-core` skill (streams: session, limits, shutdown, never read a whole log; use `core/tail.py`); run `docs-check`; verify it passes.
+- [x] 6.2 Add the user-visible effects to `CHANGELOG.md`; check `AGENTS.md` needs no change; verify `docs-check` and `openspec validate --all --strict`.
 
 ## 7. Final checks
 
