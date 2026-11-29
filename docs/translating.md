@@ -59,7 +59,7 @@ the language file under keys derived from the driver: `driver.<driver>.descripti
 4. Run the completeness test and fix what it reports:
 
    ```powershell
-   .\.venv\Scripts\python.exe -m pytest tests/unit/test_i18n_catalogs.py tests/unit/test_i18n_keys.py
+   .\.venv\Scripts\python.exe -m pytest tests/unit/test_i18n_catalogs.py tests/unit/test_i18n_keys.py tests/unit/test_driver_texts.py
    ```
 
 The language appears in the selector on the next panel start. Dates, numbers and plural rules

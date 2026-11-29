@@ -47,14 +47,19 @@ ZIP, so you don't need `Unblock-File` or to change the execution policy.
 
 ## Option A — Install while at the server (Server Core)
 
-1. Copy `GameCentralHub_<date>.zip` to the server (USB drive or shared folder) and extract it. On
-   Server Core, from PowerShell (in `sconfig`, option 15):
+1. Get the project onto the server. With internet, from PowerShell (on Server Core, `sconfig`
+   option 15), as in the [README](../README.md#quick-start):
 
    ```powershell
-   Expand-Archive D:\GameCentralHub_2026-11-28.zip -DestinationPath C:\
-   cd C:\GameCentralHub
-   .\deploy.bat
+   [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+   Invoke-WebRequest https://github.com/grojof/game-central-hub/archive/refs/heads/main.zip -OutFile $env:TEMP\game-central-hub.zip -UseBasicParsing
+   Expand-Archive $env:TEMP\game-central-hub.zip C:\gamehub-src
+   C:\gamehub-src\game-central-hub-main\deploy.bat
    ```
+
+   Without internet, copy that ZIP from another computer (USB drive or shared folder), extract it
+   the same way and use option B from a PC with internet, or answer yes to *Include the
+   prerequisites* ([Prerequisites](#prerequisites)).
 
 2. Choose **1. On THIS computer** and then **1. Install / update the panel**. It takes about 10-20
    minutes (the panel's own Python, Visual C++, DirectX, Server Core features, dependencies).
@@ -83,8 +88,9 @@ ZIP, so you don't need `Unblock-File` or to change the execution policy.
    powershell -ExecutionPolicy Bypass -File .\setup\deploy.ps1
    ```
 
-3. Choose **2. On a remote server over the network**, type the IP, the user (`Administrator`) and
-   its password. The first time, it asks whether to add the IP to *TrustedHosts*: answer **y**.
+3. Choose **2. On a remote server over the network**, type the IP, the user and its password.
+   The suggested user is `Administrador` (Spanish Windows) until you save another one; on an
+   English Windows it is `Administrator`. The first time, it asks whether to add the IP to *TrustedHosts*: answer **y**.
 4. **1. Install / update the panel**: if nothing is installed, it installs (and asks the same
    questions as option A); if it is already installed, it updates.
 
@@ -130,7 +136,8 @@ Menu option **3** (or the question at the end of the first installation):
    - Extra: `C:\Users\yo\Desktop\Enshrouded\MyWorld\enshrouded_server.json`
    - Or directly an already prepared ZIP, such as `MyWorld_restore_23012026.zip`.
 5. Shows the ports you need to forward on the router (e.g. `UDP 17000 -> 192.168.1.50`).
-   The driver opens the Windows firewall when the game starts.
+   Enshrouded's driver opens the Windows firewall when the game starts; for other games, open
+   the ports in the firewall yourself ([games.md](games.md#how-players-connect)).
 6. It asks whether to **start the game server now**; it asks for the panel password.
 
 A restore first moves the current save aside (`savegame.pre-restore-<date>`), fixes the bind
@@ -165,12 +172,15 @@ last 5 are kept.
 | 5. Start a game server | Starts it through the panel |
 | 6. State | Version, service, URLs, free disk space, game servers |
 | 7. Restart the panel | `Restart-Service gamehub_service` |
-| 8. Show the panel logs | Last lines of `C:\gamehub\logs\*.log` |
-| 9. Roll back | Restores a previous `app-<date>.zip` backup |
+| 8. Show the panel logs | Last lines of the two most recent files in `C:\gamehub\logs` |
+| 9. Roll back | Restores a previous `app-<date>.zip` backup of `app\` (and optionally `data\`). It does not restore `C:\gamehub\python` or the service: if that version needs other dependencies, run option 1 from that version of the code |
 | R. Enable remote management | Local mode only: WinRM for your network (and optionally one IP) |
 
 Optional parameters (skip questions): `-Local`, `-ComputerName 192.168.1.50`,
-`-UserName Administrator`, `-UseSSL`, `-InstallRoot D:\gamehub`.
+`-UserName Administrator`, `-UseSSL`, `-Port 5986` (WinRM port), `-InstallRoot D:\gamehub`,
+`-ServiceName gamehub_dev` (a second instance), `-KeepAppBackups 5` (how many `app-<date>.zip`
+copies to keep). The tool remembers the last server, user and transport (never the password) in
+`%APPDATA%\GameCentralHub\deploy.json`.
 
 Server operations are performed by `C:\gamehub\app\manage.py`, which reuses the panel's
 code, run with the panel's own Python (`C:\gamehub\python\python.exe`; on a server not yet
@@ -206,11 +216,11 @@ On your PC: `powershell -ExecutionPolicy Bypass -File .\setup\deploy.ps1 -UseSSL
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| `The WinRM client cannot process the request ... TrustedHosts` | IP not trusted on your PC | Answer **s** to "Anadir a TrustedHosts" (add to TrustedHosts), or use `-UseSSL` |
+| `The WinRM client cannot process the request ... TrustedHosts` | IP not trusted on your PC | Answer **y** to "Add <server> to TrustedHosts?", or use `-UseSSL` |
 | `Access is denied` | Wrong user or password. On Spanish-language Windows the built-in account is **`Administrador`**; or the account is an admin but not the built-in one | The tool tries `.\user` and `IP\user` (only two: each failure counts toward the Windows account lockout). On the server, security event **4625** gives the exact reason (`0xC000006A` password, `0xC0000064` user, `0xC0000234` locked out). For non-built-in admin accounts, `LocalAccountTokenFilterPolicy = 1` (option **R** in local mode does this). If that doesn't solve it, install in local mode (option A) |
 | `WinRM cannot complete the operation` / timeout | WinRM not enabled or firewall | Step 1 of option B; check with `Test-NetConnection IP -Port 5985` |
-| `el panel no esta instalado` (the panel is not installed) in options 2-5 | Option 1 is missing, or it is a version older than `manage.py` | Run option 1 |
+| `the panel is not installed on this server` in options 2-5 | Option 1 is missing, or it is a version older than `manage.py` | Run option 1 |
 | `El servidor de juego esta arrancado` (the game server is running) | A running game is not restored or updated | Stop it in the panel and try again |
-| `setup-server.ps1 termino con codigo 1` (setup-server.ps1 exited with code 1) | Installer failure (see output) | During an update, accept the rollback it offers; otherwise, fix the problem and try again |
+| `setup-server.ps1 ended with code 1` | Installer failure (see output) | During an update, accept the rollback it offers; otherwise, fix the problem and try again |
 
 Manual installation without the tool: [setup-production.md](setup-production.md).

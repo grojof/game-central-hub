@@ -6,7 +6,7 @@ Project skills live in `.claude/skills/`, where Claude Code discovers them autom
 
 | Skill | Use it for | File |
 |-------|-----------|------|
-| `hub-core` | Panel core: FastAPI routes and middleware, auth, process manager, SteamCMD, backups, database, `run.py`, `manage.py` | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
+| `hub-core` | Panel core: FastAPI routes and middleware, auth, game processes, live streams, SteamCMD, backups, database, `run.py`, `manage.py` | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
 | `game-hub-driver` | Creating or changing a game server driver | [SKILL.md](.claude/skills/game-hub-driver/SKILL.md) |
 
 ## Language
@@ -57,7 +57,7 @@ apply → archive**. The project context and the per-artifact rules live in
   skipped when a pull request changes only specs or docs, and on a later push that changes only
   those after the previous commit passed, so ticking tasks does not re-run them; nothing runs
   again after the merge, since `main` only takes pull requests that passed). How to run each one:
-  [docs/setup-dev-windows.md](docs/setup-dev-windows.md).
+  [docs/setup-dev-windows.md](docs/setup-dev-windows.md#docs-specs-and-dependency-checks).
 - **A change is archived** only when `openspec validate --all --strict`, the full suites, CI and
   `docs-check` pass, and its user-visible effects are in [CHANGELOG.md](CHANGELOG.md).
 - **Dependencies** are edited in `requirements*.in` and locked with hashes; never edit the

@@ -9,8 +9,7 @@ group without opening a remote desktop every time.
 
 > **Status: pre-release, under active redesign.** There are no releases yet; the work happens in
 > small pull requests driven by [OpenSpec](https://github.com/Fission-AI/OpenSpec) changes. The
-> user interface is currently in Spanish only; an English (default) + Spanish interface is planned.
-> Where the docs name a UI label, they quote the current Spanish text with its English meaning.
+> panel is in English and Spanish; the docs quote its English labels.
 
 ```mermaid
 flowchart LR
@@ -38,7 +37,7 @@ flowchart LR
 Installing and updating are the same steps: the deploy tool detects an existing installation and
 updates it, keeping `config.yaml`, users, game servers and saves, and saves a copy of the previous
 version (menu **9** rolls back). The panel runs with its own Python 3.14, so the server needs none.
-Every third-party file is pinned in `prerequisites.json` and checked by hash. The server downloads
+Every third-party file the installer uses is pinned in `prerequisites.json` and checked by hash. The server downloads
 it from its official source, or the deploy tool brings it from your PC when the server has no
 internet ([deploy.md](docs/deploy.md#prerequisites)).
 
@@ -53,7 +52,8 @@ C:\gamehub-src\game-central-hub-main\deploy.bat
 ```
 
 Choose **1** (this machine), then **1** (install / update the panel). On a first installation
-continue with **2** (secure the panel) and **3** (install a game).
+answer yes to the questions that follow: secure the panel and install a game (also options **2**
+and **3** later).
 
 **From your Windows PC, over the network** (the server needs remote management enabled once:
 menu **R** on the server, see [docs/deploy.md](docs/deploy.md)):

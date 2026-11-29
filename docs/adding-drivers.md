@@ -25,17 +25,20 @@ class MyGameDriver(GameDriver):
     description  = "Short description"
     steam_app_id = 123456              # App ID of the dedicated server on SteamDB
                                        # None if it isn't on Steam
+    server_executable = "MyGameServer.exe"   # the server binary, relative to the install folder
+    requires = ["steamcmd"]            # Steam games need SteamCMD
+    prerequisites = ("vc_runtime",)    # what it needs from Windows (prerequisites.json)
 
     def get_start_command(self, install_path: str, config: dict) -> list[str]:
         # Returns the command that starts the server
-        return [f"{install_path}/MyGameServer.exe", "-port", "7777"]
+        return [f"{install_path}/{self.server_executable}", "-port", "7777"]
 
     def get_backup_paths(self, install_path: str) -> list[str]:
         # Returns the paths to include in the backup (relative or absolute)
         return [f"{install_path}/Saves"]
 
     def get_config_schema(self) -> list[ConfigField]:
-        # Fields shown in the UI's "Configuración" (settings) tab
+        # Fields shown in the server page's "Configuration" tab
         return [
             ConfigField(key="ServerName", label="Name", type="text", required=True),
             ConfigField(key="MaxPlayers", label="Max players", type="number", default=10),

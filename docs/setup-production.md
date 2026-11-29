@@ -19,9 +19,11 @@ desktop) and as a reference for the installer.
   its own.
 - Console **as Administrator**.
 - Either internet access or the prerequisites brought by the deploy tool ([offline](#without-internet)).
-  The addresses the installer may use are `www.python.org` and `files.pythonhosted.org` (Python, pip
-  and the Python packages), `download.visualstudio.microsoft.com` and `download.microsoft.com`
-  (Visual C++ and DirectX), `github.com` (WinSW) and Windows Update (Server Core features).
+  The addresses the installer may use are `www.python.org` (Python), `pypi.org` and
+  `files.pythonhosted.org` (pip and the Python packages), `download.visualstudio.microsoft.com`
+  and `download.microsoft.com` (Visual C++ and DirectX), `github.com` and the
+  `*.githubusercontent.com` host its downloads redirect to (WinSW), and Windows Update (Server
+  Core features).
 
 ## Install
 
@@ -48,8 +50,9 @@ The installer works in this order, and the panel keeps running until step 5:
    `requirements.txt` changed), Visual C++ (only if it is missing or older than the pinned
    version, read from the registry) and DirectX (only if its DLLs are missing).
 3. **Obtains** every file it needs: from the cache, then from the package (`prerequisites\`, when
-   the deploy tool brought them), then from the internet. It also fills the wheelhouse, the Python
-   packages of `requirements.txt` checked against their hashes. If anything cannot be obtained, it
+   the deploy tool brought them), then from the internet. When the runtime has to be rebuilt it
+   also fills the wheelhouse, the Python packages of `requirements.txt` checked against their
+   hashes. If anything cannot be obtained, it
    lists all of it in one error and **stops before changing anything**: the panel keeps running.
 4. **Builds** the new Python runtime in `C:\gamehub\python.new` and checks that it holds exactly
    the locked packages. Then it installs Visual C++, *Server Core App Compatibility* (Server Core
@@ -81,15 +84,17 @@ restart Windows (Visual C++ or Server Core features), restart before starting ga
 
 Run `deploy.bat` on a PC with internet and answer **yes** to *Include the prerequisites*
 ([deploy.md](deploy.md)). The PC downloads and verifies them into the project's `cache\` and sends
-only what the server's cache does not already hold. On the server, `-Offline` makes sure nothing
-is downloaded:
+only what the server's cache does not already hold; the installer then downloads nothing it
+already has. To make sure the installer itself downloads nothing, run it with `-Offline`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1 -Offline
 ```
 
 Offline, if a file is in neither the cache nor the package, the installer lists every missing file
-and stops before changing anything. You can also copy the files by hand into
+and stops before changing anything. `-Offline` covers the pinned files and the Python packages; the
+Server Core features still come from Windows Update unless you give `-ServerCoreAppCompatSource`
+and `-MediaFoundationSource` (a Windows ISO or folder). You can also copy the files by hand into
 `C:\gamehub\cache\<id>\<version>\<file>`, with the names in `prerequisites.json`. They are
 verified like any other.
 
@@ -139,9 +144,11 @@ After updating to the version with English and Spanish (`panel-foundation`): eve
 once more (the session format changed); the copy kept is `data\hub.db.0002.bak`. The panel opens in
 Spanish when the browser prefers Spanish, in English otherwise, and the language selector in the
 sidebar keeps your choice. If the admin still uses `admin`, the next login asks for a new password.
-After 5 failed logins for a username from one computer, that computer waits 15 minutes. From your PC it is more convenient
-with `deploy.bat`, which also saves a copy of the previous version so you can roll back
-([deploy.md](deploy.md)).
+After 5 failed logins for a username from one computer, that username waits 15 minutes on that
+computer (after 20 failures from one computer, every username does).
+
+From your PC it is more convenient with `deploy.bat`, which also saves a copy of the previous
+version so you can roll back ([deploy.md](deploy.md)).
 
 ## Installer options
 
@@ -151,7 +158,7 @@ with `deploy.bat`, which also saves a copy of the previous version so you can ro
 | `-AppDir "D:\gamehub\app"` | Application folder |
 | `-ServiceName gamehub_dev` | Service name (useful for a second instance) |
 | `-StartPort 9090` | Starting port instead of the one in `config.yaml` |
-| `-Offline` | Never use the network: every file must be in the cache or in the package ([without internet](#without-internet)) |
+| `-Offline` | Download nothing: every pinned file and Python package must be in the cache or in the package; Windows features still need Windows Update or the `-...Source` options ([without internet](#without-internet)) |
 | `-ServerCoreAppCompatSource "D:\..."` / ISO | Offline source for the App Compatibility FOD |
 | `-MediaFoundationSource "D:\..."` | Offline source for Media Foundation |
 | `-SkipVcRuntimeInstall`, `-SkipServerCoreAppCompatInstall`, `-SkipMediaFoundationInstall`, `-SkipDirectXInstall` | Don't install that prerequisite (Unreal Engine games may then fail to start) |
@@ -186,8 +193,9 @@ Stopping the service also stops the game servers it manages.
 
 ## SteamCMD
 
-The installer creates `C:\gamehub\steamcmd` but doesn't download SteamCMD. Install it from the
-panel's dashboard (SteamCMD button) or by hand from the
+The installer creates `C:\gamehub\steamcmd` but doesn't download SteamCMD. Install it in the panel
+(**Settings → SteamCMD**, or the button on a server page while it is missing), with `deploy.bat`
+option 3, or by hand from the
 [official Valve guide](https://developer.valvesoftware.com/wiki/SteamCMD).
 
 ## Problems with a game

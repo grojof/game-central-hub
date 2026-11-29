@@ -38,8 +38,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 ### Added
 
 - **Install without internet.** `deploy.bat` can download the prerequisites on your PC, verify them
-  and send only what the server lacks (*Include the prerequisites*). The server then installs with
-  `-Offline` and makes no network request. Verified files are kept in `C:\gamehub\cache` and are
+  and send only what the server lacks (*Include the prerequisites*); the server then downloads
+  nothing it already has, and `setup-server.ps1 -Offline` makes sure it downloads nothing at all.
+  Verified files are kept in `C:\gamehub\cache` and are
   not downloaded again on later updates. ([#16](https://github.com/grojof/game-central-hub/pull/16))
 - **What games need from Windows** on the **System** page: Visual C++, DirectX, Server Core App
   Compatibility, Media Foundation and `dsound.dll`. Each one says whether it is present, which games

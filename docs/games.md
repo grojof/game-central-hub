@@ -89,7 +89,7 @@ The panel says what happened; the job log (link under the result) has every Stea
 
 | Message says | What to do |
 |--------------|-----------|
-| The game was not downloaded (SteamCMD ended without a result) | Start the install again; it was already retried 3 times. Check the server's internet connection |
+| The game was not downloaded (SteamCMD ended without a result) | Start the install again; it was already tried 3 times. Check the server's internet connection |
 | Needs a Steam account that owns it | Check that the App ID is the **dedicated server's**; games that need an account are not supported yet |
 | Steam has no dedicated server for Windows with this App ID | Check the App ID |
 | Its server program is missing | Run **Repair** (it validates every file) |
@@ -140,7 +140,7 @@ The reason comes from the game's exit code; the last lines usually say exactly w
 
 ### Windrose closes on startup with `rc=3221225781`
 
-That code is `0xC0000135`: a DLL or a runtime is missing. In order:
+That code is `0xC0000135`: a DLL or a runtime is missing.
 
 First look at **System** in the panel: *Prerequisites for games* lists what Windrose needs from
 Windows, whether each one is present and what to do. The same list closes the installer's summary

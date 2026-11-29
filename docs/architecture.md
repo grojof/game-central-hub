@@ -145,7 +145,8 @@ purpose), an invite code, or that the panel does not know (`Connection(known=Fal
 - `with_port()`: `address:port`, or `[address]:port` for IPv6. This is exactly what the Copy buttons
   copy.
 - `public_address()`: validates the public address setting (an IP or a host name).
-- `detect_public_address()`: the panel's **only** request to the internet, made only from the
+- `detect_public_address()`: the panel's only request to the internet besides SteamCMD (which
+  it downloads and runs only when the operator installs SteamCMD or a game), made only from the
   Detect button in the settings: one HTTPS GET to `https://1.1.1.1/cdn-cgi/trace` (certificate
   verified, 5 s timeout, at most 4 KB read). The answer is accepted only if it is an address the
   internet can reach. The test suite fails any connection that leaves the machine.

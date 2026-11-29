@@ -1,8 +1,9 @@
 ---
 name: hub-core
 description: >
-  Work on Game Central Hub's core: FastAPI routes and middleware, auth and sessions, the process
-  manager, SteamCMD integration, backups, the SQLite layer, run.py/uvicorn and manage.py.
+  Work on Game Central Hub's core: FastAPI routes and middleware, auth and sessions, game
+  processes and live streams, SteamCMD integration, backups, the SQLite layer, run.py/uvicorn and
+  manage.py.
   Use when changing routers/, core/, main.py, run.py, auth_utils.py, database.py or manage.py.
   Not for adding or changing a single game (use game-hub-driver) or for PowerShell setup scripts.
 license: MIT
@@ -38,7 +39,7 @@ metadata:
 
 | Topic | Rule | Why |
 |-------|------|-----|
-| Child processes | Use `subprocess.Popen` + reader/watcher threads and push lines to the loop with `loop.call_soon_threadsafe`; never `asyncio.create_subprocess_exec`. | On Windows it fails with winloop (`socketpair`) and with `--reload` (SelectorEventLoop). The current design works with any loop. |
+| Child processes | Use `subprocess.Popen` (or the detached launcher for games) and run blocking waits in `asyncio.to_thread`; never `asyncio.create_subprocess_exec`. Game output is followed from files (`core/tail.py`), not pipes. | On Windows it fails with winloop (`socketpair`) and with `--reload` (SelectorEventLoop). The current design works with any loop. |
 | Blocking work in routes | Wrap `subprocess.run`, `zipfile`, `urllib`, disk walks in `await loop.run_in_executor(None, fn, ...)` (use `functools.partial` for kwargs). | A blocking call freezes every request and live stream. |
 | Templates | `templates.TemplateResponse(request, "page.html", context={...})` with `request` first. | The old `(name, {"request": ...})` form raises `TypeError: unhashable type: 'dict'` on current Starlette. |
 | Passwords | Use `bcrypt` directly (`auth_utils.hash_password` / `verify_password`). | passlib is abandoned and broken with bcrypt 4+. |
@@ -51,7 +52,7 @@ metadata:
 | Refusing an action | Raise `core.server_service.Refused(message, status)` (404/409/422/429/500); a driver or backup `MessageError` becomes 422 by itself. Never build error HTML in a route and never answer a refusal with 200. | `routers/errors.py` answers background requests with an alert retargeted to `#alerts` and full pages with `error.html`, in the reader's language. |
 | htmx 4 | Event names use colons (`htmx:after:swap`), the swapped element is `evt.detail.ctx.target`, `hx-disable` disables during a request, attributes are not inherited, 4xx/5xx are swapped. A self-replacing polling element (`outerHTML`) fires no event that reaches `body`: derive state from the DOM. Page scripts call the panel through `act()` (`static/js/panel.js`), never `fetch` directly. | htmx is pinned by SHA-256 in `static/js/vendor.json`; check its source (`dist/htmx.js` of the same tag) before relying on a behaviour. |
 | Page design | Build pages from the components: the `gh-*` classes in `static/css/input.css` and the macros in `templates/components/ui.html` (import them `with context`). Colours, fonts and radius come from the `@theme` tokens (`bg-surface-1`, `text-muted`, `text-ok`...), never Tailwind palette colours (`slate-`, `indigo-`...) or hand-styled controls. Icons come from `templates/partials/icons.html` (add one in `tools/build_icons.py`). Fragments a route returns are partial templates, not f-strings. After changing classes, rebuild `tailwind.css`. | `tests/api/test_shared_components.py` fails on a control without a `gh-` class; `tests/unit/test_design_tokens.py` checks contrast and reduced motion. |
-| No external assets, no outgoing requests | Pages load nothing from outside the panel (fonts, icons and scripts are local). The only request to the internet is Detect in Settings > Network (`core/connection.fetch_trace`); never add another one at start, on a schedule or from a page load. | The panel must work offline. The autouse `no_outgoing_connections` fixture fails any test whose code connects beyond loopback: fake the opener (`monkeypatch.setattr(connection, "fetch_trace", ...)`). |
+| No external assets, no outgoing requests | Pages load nothing from outside the panel (fonts, icons and scripts are local). The only request to the internet on the panel's own account is Detect in Settings > Network (`core/connection.fetch_trace`); SteamCMD is downloaded and run only when the operator asks. Never add another one at start, on a schedule or from a page load. | The panel must work offline. The autouse `no_outgoing_connections` fixture fails any test whose code connects beyond loopback: fake the opener (`monkeypatch.setattr(connection, "fetch_trace", ...)`). |
 | Live streams | Pages get state, figures and job progress from `routers/live.py` (Server-Sent Events): render the same partials as the normal routes and send only changes. A stream checks its slot in `core/live.registry` (503 above the limits), the session at open (401) and at every keep-alive, and ends when the client goes; do the checks before returning the `StreamingResponse`. Never make the markup poll again: use `liveUpdates()` in `panel.js`, which polls only as a fallback. | An `EventSource` cannot follow redirects or read status codes; uvicorn waits for open streams on stop, which is why `run.py` sets `timeout_graceful_shutdown`. Tests make streams finite with `app.state.live` and never run while another pytest session runs. |
 | Reading logs | Never `read_text()` a log: use `core/tail.py` (`last_lines` from the end, `Follower` for appended bytes) and `core/console.py` for which file a source is and whether it is inside its allowed folder. Send files with the snapshot response in `routers/servers.py`, not `FileResponse`. | Game logs grow to hundreds of MB; the service runs as LocalSystem, so every path is confined; a log still being written is longer than the Content-Length `FileResponse` sent. |
 | Config file | Read and write it only through `core/config.py`: `resolve_config_path()` (`GAMEHUB_CONFIG` or `<app>/config.yaml`), `load_config()` and `save_config(cfg, path)`. In routes use `request.app.state.config` and `request.app.state.config_path`; change a deep copy and apply it only after `save_config` succeeds; catch `ConfigError` and show its message. | One file, written atomically; `ConfigError` messages are operator-facing; tests point `GAMEHUB_CONFIG` at a temporary file. Never open `BASE_DIR / "config.yaml"` directly. |
@@ -64,8 +65,10 @@ metadata:
 ## Commands
 
 ```powershell
-python run.py --reload                     # dev server, host/port from config.yaml (9090)
+.\.venv\Scripts\python.exe run.py --reload   # dev server, host/port from config.yaml (9090)
 .\.venv\Scripts\python.exe -m pytest       # test suite
 .\.venv\Scripts\python.exe manage.py --help      # on a server: C:\gamehub\python\python.exe manage.py --help
 tools\tailwindcss.exe -c tailwind.config.js -i static/css/input.css -o static/css/tailwind.css   # after changing template classes
+# tools\tailwindcss.exe is not in git: the standalone Tailwind CLI 4.2.4 for Windows x64 from the
+# tailwindlabs/tailwindcss GitHub releases. tools\build_icons.py needs the gh CLI.
 ```
