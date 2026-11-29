@@ -30,7 +30,7 @@ __all__ = ["DatabaseError", "DatabaseUpgradeError", "DatabaseVersionError", "Int
            "SCHEMA_HEAD", "init_db", "migrate", "get_engine"]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-SCHEMA_HEAD = "0006"          # newest revision in migrations/versions (checked by a test)
+SCHEMA_HEAD = "0007"          # newest revision in migrations/versions (checked by a test)
 PRE_VERSIONING_REVISION = "0001"
 
 _db_path: str = ""
@@ -251,7 +251,8 @@ def create_instance_sync(name: str, driver_name: str, install_path: str, config_
 
 # Per-server settings the operator changes on the server page (change unattended-servers D7).
 INSTANCE_SETTINGS = frozenset({"auto_restart", "maintenance_enabled", "maintenance_time", "keep_auto_backups",
-                               "last_maintenance_at", "last_maintenance_result"})
+                               "last_maintenance_at", "last_maintenance_result",
+                               "auto_update_game", "game_build_latest", "game_checked_at", "game_check_error"})
 
 
 def update_instance_settings_sync(instance_id: int, **values: Any) -> None:

@@ -1,0 +1,20 @@
+{#- The server page's game update line (spec game-updates "A pending game update is shown"); swapped
+    in place by Check now. `game_update` is routers.servers._game_update_view. -#}
+{%- from "partials/icons.html" import icon -%}
+<div id="game-update" class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" role="status">
+  {%- if game_update.error_text %}
+  <span class="text-warn flex items-start gap-2">{{ icon('triangle-exclamation-point', 'w-4 h-4 mt-0.5') }}<span class="break-words">{{ game_update.error_text }}</span></span>
+  {%- elif game_update.pending %}
+  <span class="text-info flex items-center gap-2" data-game-update-pending="1">{{ icon('download', 'w-4 h-4') }}
+    {{- t('server.game_update.pending', installed=game_update.installed, latest=game_update.latest) }}</span>
+  {%- elif game_update.checked_at %}
+  <span class="text-ok flex items-center gap-2">{{ icon('circle-check', 'w-4 h-4') }}{{ t('server.game_update.up_to_date') }}</span>
+  {%- else %}
+  <span class="text-muted">{{ t('server.game_update.never') }}</span>
+  {%- endif %}
+  {%- if game_update.checked_at %}
+  <span class="text-xs text-faint">{{ t('server.game_update.checked', at=game_update.checked_at) }}</span>
+  {%- endif %}
+  <button type="button" class="gh-btn gh-btn-sm" hx-post="/servers/{{ server.id }}/game-update/check" hx-target="#game-update"
+          hx-swap="outerHTML" hx-disable="this">{{ icon('rotate-cw', 'w-3.5 h-3.5') }}<span>{{ t('server.game_update.check_now') }}</span></button>
+</div>

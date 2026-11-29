@@ -24,7 +24,7 @@ from core.steamcmd_manager import detect_steamcmd
 import time
 from html import escape
 
-from core import firewall, game_runs, jobs, messages, scheduler, server_service, steamcmd_job
+from core import firewall, game_runs, game_updates, jobs, messages, scheduler, server_service, steamcmd_job
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -129,6 +129,7 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "config": config,
             "config_schema": schema,
             "maintenance": _maintenance_view(request, inst),
+            "game_update": _game_update_view(request, inst, driver),
             "backups": backups,
             "user": user,
             "steamcmd_default_dir": _steamcmd_default_dir(_cfg(request)),
@@ -617,6 +618,30 @@ async def save_config(request: Request, instance_id: int, user=Depends(get_curre
     )
 
 
+# ── Game updates (change game-updates-and-disk D3) ───────────────────────────
+
+def _game_update_view(request: Request, inst: dict, driver) -> dict | None:
+    """The server page's game update line; None for a server without a Steam app."""
+    found = game_updates.view(inst, driver)
+    if found is None:
+        return None
+    lang = request_language(request)
+    return {**found, "error_text": messages.render(found["error"], lang) if found["error"] else None}
+
+
+@router.post("/{instance_id}/game-update/check", response_class=HTMLResponse)
+async def game_update_check(request: Request, instance_id: int, user=Depends(get_current_user)):
+    """Check now (spec game-updates): refused while any SteamCMD job runs."""
+    inst = await _get_instance_or_404(instance_id)
+    driver = _driver_of(inst)
+    if await asyncio.to_thread(jobs.active_jobs):
+        raise Refused(messages.message("server.game_update.busy"))
+    await asyncio.to_thread(game_updates.check, inst, _cfg(request), driver)
+    inst = await database.get_instance(instance_id)
+    return templates.TemplateResponse(request, "partials/game_update.html",
+                                      context={"server": inst, "game_update": _game_update_view(request, inst, driver)})
+
+
 # ── Maintenance (change unattended-servers D7) ───────────────────────────────
 
 def _maintenance_view(request: Request, inst: dict, saved: bool = False) -> dict:
@@ -624,7 +649,9 @@ def _maintenance_view(request: Request, inst: dict, saved: bool = False) -> dict
     lang = request_language(request)
     nxt = scheduler.next_run(inst, datetime.now())
     result = messages.loads(inst.get("last_maintenance_result"))
+    driver = get_driver(inst["driver_name"])
     return {"auto_restart": bool(inst.get("auto_restart")), "enabled": bool(inst.get("maintenance_enabled")),
+            "steam": bool(getattr(driver, "steam_app_id", None)), "auto_update_game": bool(inst.get("auto_update_game")),
             "time": inst.get("maintenance_time") or "05:00", "keep": inst.get("keep_auto_backups") or 7,
             "next": i18n.fmt_datetime(lang, nxt.astimezone().isoformat()) if nxt else None,
             "next_iso": nxt.astimezone().isoformat(timespec="minutes") if nxt else None,
@@ -654,6 +681,8 @@ async def save_maintenance(request: Request, instance_id: int, user=Depends(get_
     values = {"auto_restart": 1 if "auto_restart" in form else 0,
               "maintenance_enabled": 1 if "maintenance_enabled" in form else 0,
               "maintenance_time": f"{parsed[0]:02d}:{parsed[1]:02d}", "keep_auto_backups": keep}
+    if getattr(get_driver(inst["driver_name"]), "steam_app_id", None):   # only Steam games have updates
+        values["auto_update_game"] = 1 if "auto_update_game" in form else 0
     values["last_maintenance_at"] = scheduler.settled({**inst, **values}, datetime.now())
     await asyncio.to_thread(database.update_instance_settings_sync, instance_id, **values)
     inst = await database.get_instance(instance_id)

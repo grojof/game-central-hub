@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import database
-from core import backup_manager, firewall, game_runs, jobs, messages, reconcile, runtime
+from core import backup_manager, disk, firewall, game_runs, jobs, messages, reconcile, runtime
 from core.runtime import State
 from core.steamcmd_job import InstallRequest
 
@@ -49,6 +49,18 @@ def ensure_no_active_job(server_id: int) -> None:
         raise Refused(messages.message(f"job.busy.{active['kind']}", job=active["id"]))
 
 
+def ensure_room_for_steamcmd(install_path: str) -> None:
+    """Refuse an install, update or repair on a drive with less than 2 GB free (spec disk-space);
+    a drive that cannot be read is not refused here (SteamCMD reports its own error)."""
+    try:
+        free = disk.free_bytes(install_path)
+    except OSError:
+        return
+    if free < disk.STEAMCMD_MIN_FREE:
+        raise Refused(messages.message("steamcmd.no_space", path=str(install_path), free_bytes=free,
+                                       needed_bytes=disk.STEAMCMD_MIN_FREE))
+
+
 def default_kind(row: dict) -> str:
     return "install" if row["state"] == State.NOT_INSTALLED else "update"
 
@@ -64,6 +76,7 @@ def prepare_install(inst: dict, driver: Any, kind: str | None, steamcmd: list[st
         raise Refused(messages.message("server.install.bad_kind"), status=400)
     if row["state"] in (State.STARTING, State.RUNNING, State.STOPPING):
         raise Refused(messages.message("server.install.stop_first"))
+    ensure_room_for_steamcmd(inst["install_path"])
     try:
         job = jobs.create_job(inst["id"], kind, owner_kind=owner_kind)
     except jobs.JobBusyError as exc:

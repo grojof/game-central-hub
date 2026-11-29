@@ -139,3 +139,56 @@ def test_automatic_backups_are_marked_and_manual_ones_are_not(logged_in_client, 
         rows[re.search(r'translate="no">([^<]+)<', row).group(1)] = row
     mark = _shown(lang, "server.backup.automatic")
     assert mark in rows["auto.zip"] and mark not in rows["manual.zip"]
+
+
+# --- Game updates in the maintenance (change game-updates-and-disk D5, task 5.2) ---------------
+
+def _steam_server(tmp_path, name="Ensh") -> int:
+    (tmp_path / name).mkdir()
+    sid = database.create_instance_sync(name, "enshrouded", str(tmp_path / name))
+    runtime.get_runtime(sid, initial=State.NOT_INSTALLED)
+    return sid
+
+
+def test_a_steam_server_shows_the_game_updates_setting_on_by_default(logged_in_client, tmp_path):
+    # Scenario: Default for a new server (game-updates)
+    sid = _steam_server(tmp_path)
+    card = _card(logged_in_client.get(f"/servers/{sid}").text)
+    assert re.search(r'id="auto-update-game"[^>]*checked', card)
+    assert _shown("en", "server.maintenance.auto_update_game") in card
+
+
+def test_a_generic_server_has_no_game_updates_setting(logged_in_client, tmp_path):
+    sid = _server(tmp_path)
+    assert 'id="auto-update-game"' not in _card(logged_in_client.get(f"/servers/{sid}").text)
+
+
+def test_turning_game_updates_off_is_stored(logged_in_client, tmp_path):
+    # Scenario: Game updates setting
+    sid = _steam_server(tmp_path)
+    response = _save(logged_in_client, sid)          # the form without auto_update_game
+    assert response.status_code == 200
+    assert database.get_instance_sync(sid)["auto_update_game"] == 0
+    assert not re.search(r'id="auto-update-game"[^>]*checked', _card(response.text))
+    _save(logged_in_client, sid, auto_update_game="1")
+    assert database.get_instance_sync(sid)["auto_update_game"] == 1
+
+
+def test_saving_a_generic_server_leaves_its_game_updates_value_alone(logged_in_client, tmp_path):
+    sid = _server(tmp_path)
+    _save(logged_in_client, sid)
+    assert database.get_instance_sync(sid)["auto_update_game"] == 1
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+@pytest.mark.parametrize("result", [
+    messages.message("maintenance.done_updated", at="2026-12-01T05:03:00+01:00", file="E_1.zip", old=26331994, new=26430253),
+    messages.message("maintenance.update_failed", at="2026-12-01T05:03:00+01:00", file="E_1.zip",
+                     reason=messages.message("steamcmd.no_space", path="D:/games", free_bytes=1024 ** 3, needed_bytes=2 * 1024 ** 3)),
+])
+def test_the_new_results_are_shown_in_the_readers_language(logged_in_client, tmp_path, lang, result):
+    sid = _steam_server(tmp_path)
+    database.update_instance_settings_sync(sid, last_maintenance_result=messages.dumps(result))
+    logged_in_client.cookies.set("lang", lang)
+    card = _card(logged_in_client.get(f"/servers/{sid}").text)
+    assert str(escape(messages.render(result, lang))) in card

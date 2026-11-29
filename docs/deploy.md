@@ -179,7 +179,7 @@ page says why. Nothing is changed when the download does not match what GitHub p
 
 1. Copy the new version of the project (new ZIP, `git pull`…).
 2. `deploy.bat` → local or network mode → **1. Install / update the panel**. You will see `UPDATE`.
-3. If games are running it warns you: restarting the panel stops them.
+3. If games are running it lists them: they keep running while the panel restarts.
 4. If something fails, it offers to roll back right away to the backup it just made.
 
 | Kept | Replaced |

@@ -258,6 +258,28 @@ makes a backup for the Create backup button and for the maintenance, which marks
 of each file (only inside `get_backup_paths()`), rejects duplicates and ZIPs with no recognizable
 content, and runs the driver's `pre_restore` / `post_restore` hooks. Usage: [backups.md](backups.md).
 
+## Game updates and disk space (`core/game_updates.py`, `core/disk.py`)
+
+- **The build on Steam.** `game_updates.fetch_build` runs one SteamCMD session,
+  `+login anonymous +app_info_update 1 +app_info_print <id> +quit`, on the jobs' runner and stall
+  guard, and reads `depots -> branches -> public -> buildid` from the VDF it prints. Each depot's
+  `manifests -> public` is a manifest id, not the build; the recorded real output is
+  `tests/fixtures/steamcmd/app-info-2278520.txt`. The installed build is the manifest's `buildid`.
+  An update is pending when Steam's build is later.
+- **When.** On each scheduler tick `check_one_due` checks at most one installed Steam server whose
+  last check is a day old, and none while any job runs (two SteamCMD sessions on one SteamCMD folder
+  can collide). Check now on the server page runs one at once. The result (`game_build_latest`,
+  `game_checked_at`, `game_check_error`) is stored on `server_instances` (migration 0007).
+- **The maintenance.** Before stopping the game, `maintenance.run` checks again (when
+  `auto_update_game` is on). After the backup, a pending update runs as an `update` job, created by
+  `server_service.prepare_install` and run in the maintenance's own thread. A failed or refused
+  update still starts the game, and the result says why. No update is installed without that
+  maintenance's backup.
+- **Disk space.** `core/disk.py` lists the drives of the games, backups and data folders, each
+  once, and calls a drive low below 10 GB or 10 % free. The dashboard and System show those drives.
+  `prepare_install` refuses a job below 2 GB free on the server's drive. Backups are not checked:
+  they hold only saves and settings.
+
 ## Updating the panel (`core/updates.py`, `setup/update-panel.ps1`)
 
 A version is published from a tag `vX.Y.Z` (`.github/workflows/release.yml`). `setup/build-release.ps1`

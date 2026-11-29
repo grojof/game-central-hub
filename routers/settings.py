@@ -11,6 +11,7 @@ from core.server_service import Refused
 from core.web import request_language, templates
 
 from auth_utils import get_current_user
+from core.disk import nearest_existing   # re-exported: the Settings page tests use it
 from core.config import ConfigError, save_config
 from core.steamcmd_manager import detect_steamcmd
 
@@ -19,15 +20,6 @@ router = APIRouter()
 
 def _cfg(request: Request) -> dict:
     return request.app.state.config
-
-
-def nearest_existing(path: str) -> Path:
-    """The folder itself, or its nearest parent that exists (a folder not created yet will be on
-    that parent's drive)."""
-    folder = Path(path).absolute()
-    while not folder.exists() and folder.parent != folder:
-        folder = folder.parent
-    return folder
 
 
 def _disks(cfg: dict) -> list[dict]:

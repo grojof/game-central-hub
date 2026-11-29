@@ -269,6 +269,14 @@ advice = "Windows Server con Experiencia de escritorio lo incluye. El panel nunc
 missing = "SteamCMD no está instalado. Instálalo para poder usar Instalar / Actualizar."
 loading = "SteamCMD: comprobando..."
 
+[server.game_update]
+pending = "Hay una actualización del juego (de la build {installed} a la {latest})."
+up_to_date = "El juego está actualizado."
+checked = "Comprobado el {at}."
+never = "Todavía no se ha comprobado: el panel comprueba el juego una vez al día."
+check_now = "Comprobar ahora"
+busy = "El juego se puede comprobar cuando no haya ninguna instalación, actualización o reparación en curso. Vuelve a intentarlo cuando termine."
+
 [server.action]
 start = "Arrancar"
 stop = "Detener"
@@ -335,6 +343,8 @@ delete_confirm = "¿Eliminar esta copia?"
 none = "Todavía no hay copias de seguridad."
 
 [server.maintenance]
+auto_update_game = "Instalar las actualizaciones del juego en el mantenimiento"
+auto_update_game_help = "Si Steam tiene una build más nueva, se instala después de la copia y antes de volver a arrancar el juego. Así pueden entrar los jugadores con el juego actualizado."
 title = "Mantenimiento"
 intro = "Lo que el panel hace solo con este servidor, sin nadie delante."
 auto_restart = "Arrancar de nuevo el juego si se cae"
@@ -415,6 +425,7 @@ added = "Mod {id} añadido."
 remove_confirm = "¿Eliminar el mod {id}?"
 
 [steamcmd]
+no_space = "La unidad de {path} tiene {free_bytes} libres; instalar o actualizar un juego necesita al menos {needed_bytes}. Haz sitio primero."
 windows_only = "La instalación automática solo está disponible en Windows."
 target = "Carpeta de destino: {path}"
 not_writable = "No se puede escribir en la carpeta elegida. Elige otra carpeta o revisa sus permisos."
@@ -638,6 +649,7 @@ label = "Dirección del proxy P2P"
 placeholder = "Déjala vacía para conservar la actual o la predeterminada"
 
 [game]
+check_failed = "La comprobación de actualizaciones del juego falló: {reason}"
 not_installed = "El servidor del juego no está instalado en {path}. Instálalo primero con Instalar / Actualizar."
 
 [game.generic]
@@ -867,6 +879,8 @@ other = "El reinicio automático se ha rendido: el juego se cayó {count} veces 
 
 
 [maintenance]
+done_updated = "Hecho el {at}: se hizo la copia en {file} y el juego se actualizó de la build {old} a la {new}."
+update_failed = "El {at} se hizo la copia en {file}, pero la actualización del juego falló: {reason}"
 done = "Hecho el {at}: copia guardada en {file}."
 done_restarted = "Hecho el {at}: el juego se paró, se guardó la copia en {file} y se arrancó de nuevo."
 skipped_job = "Saltado el {at}: había una instalación, actualización o reparación en curso (trabajo {job}), así que el juego no se paró ni se copió. Se hará en la próxima hora de mantenimiento."
@@ -902,3 +916,12 @@ version = "El paquete dice ser la versión {found}, no la {expected}, así que n
 [js.update]
 restarting = "El panel se está reiniciando. Esta página lo espera."
 slow = "El panel no ha vuelto tras 10 minutos. Revisa el servicio gamehub_service y el registro de la actualización en la carpeta logs de la instalación."
+
+[disk]
+low = "La unidad {drive} ({uses}) solo tiene {free_bytes} libres."
+low_help = "Las actualizaciones de los juegos y los backups necesitan espacio: libera algo, por ejemplo borrando backups o registros antiguos."
+
+[disk.use]
+games = "juegos"
+backups = "backups"
+data = "datos del panel"

@@ -356,3 +356,14 @@ def no_real_update(monkeypatch, tmp_path):
 
     monkeypatch.setattr(updates, "LAUNCH", refuse)
     monkeypatch.setattr(updates, "APP_DIR", tmp_path / "no-app-in-tests" / "app")
+
+
+# ── Disk space (core/disk.py, change game-updates-and-disk D6) ────────────────────────────────
+# No test depends on the free space of the machine it runs on: every drive reports plenty unless
+# a test sets its own sizes (monkeypatch disk.USAGE).
+
+@pytest.fixture(autouse=True)
+def ample_disk_space(monkeypatch):
+    from core import disk
+
+    monkeypatch.setattr(disk, "USAGE", lambda path: disk.Usage(total=1024 ** 4, free=512 * 1024 ** 3))

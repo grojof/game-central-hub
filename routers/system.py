@@ -6,7 +6,7 @@ import logging
 import psutil
 from fastapi import APIRouter, Request, Depends
 from fastapi.responses import HTMLResponse, JSONResponse
-from core import messages, prerequisites, updates, version
+from core import disk, messages, prerequisites, updates, version
 from core.config import ConfigError, save_config
 from core.server_service import Refused
 from core.web import request_language, templates
@@ -54,8 +54,9 @@ def _updates_card(request: Request, saved: bool = False) -> HTMLResponse:
 @router.get("", response_class=HTMLResponse)
 async def system_page(request: Request, user=Depends(get_current_user)):
     prereqs = _game_prerequisites(request_language(request))
-    return templates.TemplateResponse(request, "system.html", context={"user": user, "prereqs": prereqs,
-                                                                       "updates": _updates_view(request)})
+    return templates.TemplateResponse(request, "system.html", context={
+        "user": user, "prereqs": prereqs, "updates": _updates_view(request),
+        "low_disks": await asyncio.to_thread(disk.low, request.app.state.config)})
 
 
 @router.post("/updates/check", response_class=HTMLResponse)

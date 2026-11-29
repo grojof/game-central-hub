@@ -145,8 +145,13 @@ def _filters() -> None:
     def fmt_size(context, value):
         return i18n.fmt_size(request_language(context["request"]), value)
 
+    @pass_context
+    def disk_use(context, use):
+        """What the panel keeps on a drive (core.disk.FOLDERS), in the request's language."""
+        return i18n.t(request_language(context["request"]), f"disk.use.{use}")
+
     templates.env.filters.update(fmt_datetime=fmt_datetime, fmt_number=fmt_number,
-                                 fmt_percent=fmt_percent, fmt_size=fmt_size)
+                                 fmt_percent=fmt_percent, fmt_size=fmt_size, disk_use=disk_use)
 
 
 _filters()
