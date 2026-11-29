@@ -10,7 +10,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 
-from core import driver_texts, i18n
+from core import driver_texts, i18n, tail
 from core.driver_loader import get_driver
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -87,6 +87,7 @@ def _fail(message: str):
 
 
 templates.env.globals["fail"] = _fail
+templates.env.globals["tail_level"] = tail.level
 
 
 @pass_context

@@ -59,6 +59,29 @@ Games keep running when the panel or its service restarts (for example during an
 finds them again when it starts. If a game ended while the panel was not running, it is shown as
 crashed with that explanation.
 
+States, figures and install progress update by themselves while the page is open, also when the
+change comes from another browser or from `manage.py`. If the live connection is not possible, for
+example behind a proxy that buffers it, the page says updates are delayed and refreshes every few
+seconds.
+
+## The console and the logs
+
+The **Console** tab shows either source:
+- **Game log:** the game's own log file, for games that write one.
+- **Console output:** what the game printed in its last run. Every game has it, generic ones
+  included.
+
+What you can do with it:
+- **Load log** shows the last lines (200 to 1,000) without reading the whole file, however large it
+  is.
+- **Live** follows the output as it is written. It pauses by itself when you switch to another tab,
+  leave the page or do nothing for 10 minutes, and after 30 minutes in any case; press **Live**
+  again to continue. While nobody watches, the panel does not read the log at all.
+- The page keeps the last 2,000 lines. When a game writes more than can be shown at once, the
+  console says how much it skipped.
+- **Download** saves the selected log as a file. The crash report also lets you download the run
+  log, and an install result its job log.
+
 ## When an install fails
 
 The install only counts as done when SteamCMD reports success **and** the game is complete on disk.

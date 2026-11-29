@@ -13,6 +13,8 @@ import uvicorn
 import database
 from core.config import ConfigError, load_config, resolve_config_path
 
+GRACEFUL_SHUTDOWN_S = 5   # seconds open live streams may delay a stop (see main())
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     app_config = load_config(resolve_config_path()).get("app", {})
@@ -41,7 +43,10 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         pass
 
-    uvicorn.run("main:app", host=args.host, port=args.port, reload=args.reload, loop=loop)
+    # Open live pages must not hold a stopping service: after 5 s uvicorn cancels the streams
+    # (WinSW kills the service after 15 s; panel-live design D5).
+    uvicorn.run("main:app", host=args.host, port=args.port, reload=args.reload, loop=loop,
+                timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S)
     return 0
 
 

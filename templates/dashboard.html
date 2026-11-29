@@ -12,6 +12,7 @@
       <span class="inline-block w-2 h-2 rounded-full {% if running_count %}bg-ok{% else %}bg-faint{% endif %}" aria-hidden="true"></span>
       {{ t('dashboard.running_count', count=running_count) }} · {{ t('dashboard.server_count', count=servers|length) }}
     </p>
+    <p id="live-note" class="mt-1 text-xs text-warn" role="status" hidden>{{ t('live.delayed') }}</p>
     {% endif %}
   </div>
   {{ link_button(t('nav.add_server'), '/servers/add', 'plus', 'primary') }}
@@ -29,8 +30,7 @@
       </div>
     </div>
 
-    <div id="dash-status-{{ server.id }}" class="mt-4"
-         hx-get="/api/stats/{{ server.id }}" hx-trigger="every 5s" hx-swap="innerHTML">
+    <div id="dash-status-{{ server.id }}" class="mt-4">
       {% with live = server.live %}{% include "partials/server_live.html" %}{% endwith %}
     </div>
 
@@ -47,6 +47,17 @@
   </article>
   {% endfor %}
 </div>
+
+<script>
+  // Each card follows its server live; asked every 5 s while the stream is not available.
+  liveUpdates({
+    url: '/events',
+    events: {{ servers|map(attribute='id')|list|tojson }}.map(id => 'card-' + id),
+    target: name => 'dash-status-' + name.slice(5),
+    fallback: {{ servers|map(attribute='id')|list|tojson }}.map(id => ({url: '/api/stats/' + id, target: 'dash-status-' + id, every: 5000})),
+    note: 'live-note',
+  });
+</script>
 
 {% else %}
 <div class="gh-card flex flex-col items-center justify-center py-20 text-center">

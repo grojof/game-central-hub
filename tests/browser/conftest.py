@@ -51,6 +51,7 @@ class Panel:
     config: dict
     root: Path
     http: httpx.Client
+    process: subprocess.Popen     # in its own process group: Ctrl+Break reaches only the panel
 
     def create_mock_server(self, name: str = "Mock") -> int:
         """Create a generic server that runs tools/mock_server.py, and return its id."""
@@ -98,7 +99,7 @@ def panel(app_copy: Path, tmp_path: Path) -> Iterator[Panel]:
 
     log = (tmp_path / "panel.log").open("w", encoding="utf-8")
     proc = subprocess.Popen([sys.executable, "run.py"], cwd=app_copy, env=env, stdout=log,
-                            stderr=subprocess.STDOUT)
+                            stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     url = f"http://127.0.0.1:{port}"
 
     def answers() -> bool:
@@ -114,10 +115,11 @@ def panel(app_copy: Path, tmp_path: Path) -> Iterator[Panel]:
     try:
         wait_until(answers, timeout=60, interval=0.2, message="the panel to answer /login")
         _login(client)
-        yield Panel(url=url, config=config, root=tmp_path, http=client)
+        yield Panel(url=url, config=config, root=tmp_path, http=client, process=proc)
     finally:
         client.close()
-        kill_tree(proc.pid, timeout=10)
+        if proc.poll() is None:
+            kill_tree(proc.pid, timeout=10)
         proc.wait(timeout=30)
         log.close()
         root = tmp_path.resolve()

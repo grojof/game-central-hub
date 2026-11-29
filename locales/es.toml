@@ -230,7 +230,6 @@ clear = "Limpiar"
 hint = "Pulsa «Cargar log» para ver el log del servidor."
 
 not_found = "No se encontró el log."
-not_yet = "Todavía no hay log."
 read_failed = "No se pudo leer el log: {reason}"
 
 [server.log.lines]
@@ -723,3 +722,35 @@ games_drive = "Disco de los juegos"
 data_drive = "Disco de los datos"
 free_of = "{free} libres de {total}"
 more = "CPU y memoria de esta máquina"
+
+[console]
+not_yet = "La salida aparecerá aquí después del primer arranque del servidor."
+earlier_not_loaded = "Solo se ha cargado la parte más reciente de un log muy largo. Descárgalo para verlo entero."
+unknown_source = "Este servidor no tiene esa salida. Elige el log del juego o la salida de consola."
+
+locked = "El juego tiene este log bloqueado ahora mismo. Vuelve a intentarlo en un momento, o para antes el servidor."
+
+download = "Descargar"
+
+live = "En vivo"
+live_help = "Sigue la salida según se escribe. Se pausa sola cuando sales de esta pestaña."
+
+[live]
+delayed = "Las actualizaciones en vivo no están disponibles ahora: la página se refresca cada pocos segundos y volverá a ir en vivo sola."
+
+[console.source]
+label = "Salida que mostrar"
+game = "Log del juego"
+console = "Salida de consola"
+
+[js.console]
+earlier = "No se muestran las líneas anteriores. Descarga el log para verlo entero."
+skipped = "Se han saltado {size} de salida para ir al día."
+
+[js.console.paused]
+manual = "En pausa. Pulsa En vivo para volver a seguir la salida."
+hidden = "En pausa mientras la pestaña estaba oculta. Pulsa En vivo para continuar."
+idle = "En pausa tras 10 minutos sin actividad. Pulsa En vivo para continuar."
+left = "En pausa."
+limit = "En pausa tras 30 minutos. Pulsa En vivo para continuar."
+lost = "Se ha perdido la conexión. Pulsa En vivo para volver a intentarlo."

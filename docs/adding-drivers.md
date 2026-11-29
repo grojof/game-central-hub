@@ -95,7 +95,11 @@ changes made while the server is running are lost.
 
 **Stop** terminates the process tree (`TerminateProcess`) and kills it after 10 s if it is still alive.
 `get_stop_input()` exists in `GameDriver` for a future clean shutdown via stdin, but
-`process_manager.stop()` doesn't use it yet: don't rely on it to save the game.
+`core/game_runs.stop()` doesn't use it yet: don't rely on it to save the game.
+
+`get_log_path()` also gives the panel's console its **Game log** source: it is read from the end and
+followed only while the operator presses **Live**, and it can be downloaded. It must point inside
+the install folder; a path elsewhere is treated as absent.
 
 ## Optional hooks
 

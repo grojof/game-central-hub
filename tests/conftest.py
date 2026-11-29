@@ -201,14 +201,6 @@ def fresh_login_limiter(monkeypatch):
 def reset_runtime():
     """Leave no game/installer processes or in-memory install state behind after a test."""
     yield
-    pm_module = sys.modules.get("core.process_manager")
-    if pm_module is not None:
-        pm = pm_module.process_manager
-        for state in list(pm._processes.values()):
-            pm._kill_tree(state.process)
-        pm._processes.clear()
-        pm._virtual_logs.clear()
-        pm._virtual_subscribers.clear()
     runs_module = sys.modules.get("core.game_runs")
     if runs_module is not None:
         runs_module.reset()  # detached games are not our children: kill them explicitly

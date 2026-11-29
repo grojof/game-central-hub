@@ -5,8 +5,11 @@ an action", "Back to the same page"; design D8)."""
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from playwright.sync_api import expect
+
+import database
 
 from tests.browser.conftest import ADMIN_PASSWORD
 
@@ -17,12 +20,16 @@ def _log_in(page):
     page.click("button[type=submit]")
 
 
-def test_expired_session_during_the_status_refresh(page, panel):
-    sid = panel.create_mock_server("Polled")
+def test_expired_session_during_the_status_refresh(page, panel, monkeypatch):
+    # Scenario: Session ends while connected (live-updates), and the whole page goes to the login
+    sid = panel.create_mock_server("Live")
     page.goto("/")
     expect(page.locator(f"#dash-status-{sid} [data-state]")).to_be_visible()
-    page.context.clear_cookies()                       # the session is gone, as when it expires
-    page.wait_for_url(re.compile(r"/login(\?.*)?$"), timeout=20_000)   # the next refresh notices
+    monkeypatch.setattr(database, "_db_path", str(Path(panel.config["paths"]["data"]) / "hub.db"))
+    admin = database.get_user_by_username_sync("admin")
+    database.change_user_password_sync(admin["id"], admin["hashed_password"])   # every session ends
+    # The stream re-checks the session at its next keep-alive (15 s) and the page goes to the login.
+    page.wait_for_url(re.compile(r"/login(\?.*)?$"), timeout=25_000)
     expect(page.locator("input[name=username]")).to_be_visible()      # a whole login page
     expect(page.locator(f"#dash-status-{sid}")).to_have_count(0)      # not inside a badge
     _log_in(page)

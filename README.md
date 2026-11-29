@@ -15,7 +15,7 @@ group without opening a remote desktop every time.
 ```mermaid
 flowchart LR
     PC["deploy.bat<br/>on the server or from your PC"] -- "install · update<br/>games · saves" --> SVC
-    B["Browser"] -- "HTTP :9090<br/>+ WebSocket logs" --> SVC
+    B["Browser"] -- "HTTP :9090<br/>+ live updates (SSE)" --> SVC
     subgraph SRV["Windows Server · C:\gamehub"]
         SVC["gamehub_service<br/>FastAPI + HTMX"] --> DRV["Drivers<br/>one file per game"]
         SVC --> DB[("data\hub.db<br/>SQLite")]

@@ -26,6 +26,8 @@
     {%- if job.log_href %}
     <a class="inline-flex items-center gap-1 text-xs text-accent-2 underline underline-offset-4" target="_blank" href="{{ job.log_href }}">
       {{- icon('external-link', 'w-3.5 h-3.5') }}{{ t('ui.job_log') }}</a>
+    <a class="inline-flex items-center gap-1 text-xs text-accent-2 underline underline-offset-4" download href="{{ job.log_href }}?download=1">
+      {{- icon('download', 'w-3.5 h-3.5') }}{{ t('console.download') }}</a>
     {%- endif %}
   </div>
   {%- endif %}

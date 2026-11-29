@@ -1,4 +1,5 @@
 import asyncio
+import os
 import json
 import logging
 import subprocess
@@ -7,8 +8,8 @@ from functools import partial
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Form, Depends
-from fastapi.responses import Response, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
-from core import connection, driver_texts, guide, process_stats
+from fastapi.responses import Response, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from core import connection, console, driver_texts, guide, process_stats, tail
 from drivers.base import Connection
 from core import i18n
 from core.server_service import Refused
@@ -16,7 +17,6 @@ from core.web import request_language, templates
 
 import database
 from auth_utils import get_current_user
-from core.process_manager import process_manager
 from core.backup_manager import create_backup
 from routers.backups import backup_row_html, list_import_candidates
 from core.driver_loader import get_driver, list_drivers
@@ -122,6 +122,8 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "crash_reason": messages.render(row.get("last_reason"), request_language(request))
                             if row.get("last_reason") else "",
             "install_fragment": await _install_fragment_for(request, instance_id),
+            "controls": await asyncio.to_thread(_controls_fragment, request, row),
+            "console_sources": console.sources(driver, inst["install_path"]),
             "connect": _connect_view(request, inst, driver, config),
             "guide": guide.steps(driver, inst, row, _connection_of(inst, driver, config)),
             "config": config,
@@ -311,48 +313,90 @@ def _install_progress(request: Request, instance_id: int, job: dict | None = Non
 
 
 async def _install_fragment_for(request: Request, instance_id: int) -> str:
-    """What the install area shows when the page loads: the active job (polling) or the last one."""
+    """What the install area shows when the page loads: the active job or the last one. The page's
+    live stream updates it; it polls by itself only when fetched by the fallback (/install/status)."""
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     job = active or await asyncio.to_thread(jobs.last_job, instance_id)
     if job is None:
         return ""
-    return _install_progress(request, instance_id, job, polling=active is not None)
+    return _install_progress(request, instance_id, job, polling=False)
 
 
-def _log_inside(path: str | None, folder: Path) -> Path | None:
-    """The log file only if it really is inside the panel's own log folder (never any other path)."""
-    if not path:
-        return None
+def _existing(path: Path | None) -> Path | None:
+    return path if path is not None and path.is_file() else None
+
+
+def _snapshot_response(path: Path, filename: str | None = None) -> StreamingResponse:
+    """The file as it is now, sent in blocks without loading it (a log still being written grows
+    after its length is sent, so exactly the starting size is sent). Refused with the reason if the
+    game keeps the file locked against reading (design D8)."""
     try:
-        resolved = Path(path).resolve()
-        if resolved.is_file() and resolved.is_relative_to(folder.resolve()):
-            return resolved
-    except (OSError, ValueError):
-        pass
-    return None
+        handle = open(path, "rb")
+    except PermissionError:
+        raise Refused(messages.message("console.locked"), status=409) from None
+    except OSError:
+        raise Refused(messages.message("server.log.not_found"), status=404) from None
+    size = os.fstat(handle.fileno()).st_size
+
+    def blocks():
+        try:
+            left = size
+            while left > 0:
+                data = handle.read(min(tail.BLOCK, left))
+                if not data:
+                    break
+                left -= len(data)
+                yield data
+        finally:
+            handle.close()
+
+    headers = {"Content-Length": str(size), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if filename:
+        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return StreamingResponse(blocks(), media_type="text/plain; charset=utf-8", headers=headers)
 
 
-def _log_response(path: Path | None, lang: str) -> PlainTextResponse:
+@router.get("/{instance_id}/console/download")
+async def console_download(request: Request, instance_id: int, source: str | None = None,
+                           user=Depends(get_current_user)):
+    """The game log or the captured console output, as a file (spec server-console)."""
+    inst = await _get_instance_or_404(instance_id)
+    driver = get_driver(inst["driver_name"])
+    try:
+        chosen = console.choose(source, driver, inst["install_path"])
+    except console.UnknownSource:
+        raise Refused(messages.message("console.unknown_source"), status=422) from None
+    row = await _row(inst, driver)
+    path = _existing(console.path_of(chosen, inst, driver, row, _cfg(request)["paths"]["data"]))
     if path is None:
-        return PlainTextResponse(i18n.t(lang, "server.log.not_found"), status_code=404)
-    return PlainTextResponse(path.read_text(encoding="utf-8", errors="replace"))
+        raise Refused(messages.message("console.not_yet"), status=404)
+    label = "game-log" if chosen == console.GAME else "console"
+    return _snapshot_response(path, console.download_name(inst, label, path))
 
 
-@router.get("/{instance_id}/runs/latest", response_class=PlainTextResponse)
-async def latest_run_log(request: Request, instance_id: int, user=Depends(get_current_user)):
+@router.get("/{instance_id}/runs/latest")
+async def latest_run_log(request: Request, instance_id: int, download: bool = False,
+                         user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
     row = await _row(inst, get_driver(inst["driver_name"]))
     folder = Path(_cfg(request)["paths"]["data"]) / "runs" / str(instance_id)
-    return _log_response(_log_inside(row.get("run_log"), folder), request_language(request))
+    path = _existing(console.inside(row.get("run_log"), folder))
+    if path is None:
+        raise Refused(messages.message("server.log.not_found"), status=404)
+    return _snapshot_response(path, console.download_name(inst, "run", path) if download else None)
 
 
-@router.get("/{instance_id}/jobs/{job_id}/log", response_class=PlainTextResponse)
-async def job_log(request: Request, instance_id: int, job_id: int, user=Depends(get_current_user)):
+@router.get("/{instance_id}/jobs/{job_id}/log")
+async def job_log(request: Request, instance_id: int, job_id: int, download: bool = False,
+                  user=Depends(get_current_user)):
+    inst = await _get_instance_or_404(instance_id)
     job = await asyncio.to_thread(jobs.get_job, job_id)
-    lang = request_language(request)
-    if not job or job["server_id"] != instance_id:
-        return _log_response(None, lang)
-    return _log_response(_log_inside(job.get("log_path"), Path(_cfg(request)["paths"]["data"]) / "jobs"), lang)
+    path = None
+    if job and job["server_id"] == instance_id:
+        path = _existing(console.inside(job.get("log_path"), Path(_cfg(request)["paths"]["data"]) / "jobs"))
+    if path is None:
+        raise Refused(messages.message("server.log.not_found"), status=404)
+    return _snapshot_response(path, console.download_name(inst, f"job-{job_id}", path) if download else None)
 
 
 # ── Worlds (driver-specific) ─────────────────────────────────────────────────
@@ -448,36 +492,24 @@ async def remove_mod(instance_id: int, mod_id: str, user=Depends(get_current_use
 
 # ── Log viewer ───────────────────────────────────────────────────────────────
 
-def _log_level_class(line: str) -> str:
-    lower = line.lower()
-    if ": error:" in lower or "logoutputdevice: error" in lower or "fatal error" in lower:
-        return "log-error"
-    if ": warning:" in lower or "logoutputdevice: warning" in lower:
-        return "log-warn"
-    return "log-info"
-
-
 @router.get("/{instance_id}/logs", response_class=HTMLResponse)
-async def server_logs(request: Request, instance_id: int, lines: int = 500, user=Depends(get_current_user)):
+async def server_logs(request: Request, instance_id: int, source: str | None = None, lines: str | None = None,
+                      user=Depends(get_current_user)):
+    """Load log: the last lines of the game log or of the captured console output, read from the
+    end of the file (spec server-console)."""
     inst = await _get_instance_or_404(instance_id)
     driver = get_driver(inst["driver_name"])
-    log_path = driver.get_log_path(inst["install_path"]) if driver else None
-
-    if not log_path or not Path(log_path).exists():
-        return HTMLResponse(
-            f'<div class="text-faint text-xs py-4">{escape(i18n.t(request_language(request), "server.log.not_yet"))}</div>'
-        )
-
     try:
-        text = Path(log_path).read_text(encoding="utf-8", errors="replace")
-        tail = text.splitlines()[-lines:]
-        rows = "".join(
-            f'<div class="log-line {_log_level_class(line)}">{escape(line)}</div>'
-            for line in tail
-        )
-        return HTMLResponse(f'<div class="log-lines font-mono text-xs">{rows}</div>')
+        chosen = console.choose(source, driver, inst["install_path"])
+    except console.UnknownSource:
+        raise Refused(messages.message("console.unknown_source"), status=422) from None
+    row = await _row(inst, driver)
+    path = console.path_of(chosen, inst, driver, row, _cfg(request)["paths"]["data"])
+    try:
+        result = await asyncio.to_thread(tail.last_lines, path, console.lines_wanted(lines)) if path else None
     except OSError as exc:
         raise Refused(messages.message("server.log.read_failed", reason=str(exc)), status=500) from exc
+    return templates.TemplateResponse(request, "partials/console_lines.html", context={"result": result})
 
 
 # ── Config ────────────────────────────────────────────────────────────────────

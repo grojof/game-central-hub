@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import collections
 import logging
-import os
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core import exit_codes, game_process, jobs, messages, process_watch, runtime
+from core import exit_codes, game_process, jobs, messages, process_watch, runtime, tail
 from core.logfiles import LogWriter, run_log_path
 from core.process_watch import Identity, ProcessHandle
 from core.processes import kill_tree
@@ -34,53 +33,24 @@ class StartRefused(Exception):
         super().__init__(messages.render(message))
 
 
-class _Tail:
-    """New complete lines of a file since a starting point; follows truncation and recreation."""
-
-    def __init__(self, path: Path, from_start: bool):
-        self.path = path
-        stat = self._stat()
-        self.file_id = stat.st_ino if stat else None
-        self.offset = 0 if from_start or stat is None else stat.st_size
-
-    def _stat(self):
-        try:
-            return os.stat(self.path)
-        except OSError:
-            return None
-
-    def read_new(self, final: bool = False) -> list[str]:
-        stat = self._stat()
-        if stat is None:
-            return []
-        if stat.st_ino != self.file_id or stat.st_size < self.offset:
-            self.file_id, self.offset = stat.st_ino, 0   # created, recreated or truncated
-        if stat.st_size == self.offset:
-            return []
-        try:
-            with open(self.path, "rb") as handle:
-                handle.seek(self.offset)
-                data = handle.read()
-        except OSError:
-            return []
-        end = len(data) if final else data.rfind(b"\n") + 1
-        if end <= 0:
-            return []
-        self.offset += end
-        return [line for line in data[:end].decode("utf-8", errors="replace").splitlines() if line.strip()]
+def _follow(path: Path, from_start: bool) -> tail.Follower:
+    """Every line of a game output for the run log: no read limit and no skipping."""
+    return tail.Follower(path, start="start" if from_start else "end", max_read=None, skip_over=None)
 
 
 class _Run:
     def __init__(self, server_id: int, identity: Identity, handle: ProcessHandle, log: LogWriter,
-                 tails: list[tuple[str, _Tail]]):
+                 tails: list[tuple[str, tail.Follower]]):
         self.server_id, self.identity, self.handle, self.log, self.tails = server_id, identity, handle, log, tails
         self.last: collections.deque[str] = collections.deque(maxlen=LAST_LINES)
         self.abandon = threading.Event()   # set by forget(): stop watching, record nothing
         self.thread = threading.Thread(target=self._watch, name=f"game-run-{server_id}", daemon=True)
 
     def _pump(self, final: bool = False) -> None:
-        for source, tail in self.tails:
-            for line in tail.read_new(final):
+        for source, follower in self.tails:
+            for line in follower.read(final).lines:
+                if not line.strip():
+                    continue
                 self.log.write(line, source=source)
                 self.last.append(line)
 
@@ -161,9 +131,9 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
             return _crash_at_launch(server_id, log, exc)
         log.write("Starting: " + " ".join(str(part) for part in command))
         game_log = driver.get_log_path(install_path) if hasattr(driver, "get_log_path") else None
-        tails = [("console", _Tail(console, from_start=True))]
+        tails = [("console", _follow(console, from_start=True))]
         if game_log:
-            tails.append(("game-log", _Tail(Path(game_log), from_start=False)))
+            tails.append(("game-log", _follow(Path(game_log), from_start=False)))
         try:
             info = game_process.launch(command, cwd=install_path, console_log=console)
         except game_process.LaunchError as exc:
@@ -237,10 +207,10 @@ def reattach(server_id: int, row: dict[str, Any], driver: Any, install_path: str
     log.write("Re-attached after a panel restart")
     tails = []
     if row.get("console_log"):
-        tails.append(("console", _Tail(Path(row["console_log"]), from_start=False)))
+        tails.append(("console", _follow(Path(row["console_log"]), from_start=False)))
     game_log = driver.get_log_path(install_path) if driver is not None and hasattr(driver, "get_log_path") else None
     if game_log:
-        tails.append(("game-log", _Tail(Path(game_log), from_start=False)))
+        tails.append(("game-log", _follow(Path(game_log), from_start=False)))
     run = _Run(server_id, identity, handle, log, tails)
     with _registry_lock:
         _runs[server_id] = run

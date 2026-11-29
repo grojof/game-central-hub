@@ -66,7 +66,9 @@ def test_an_active_job_is_shown_with_its_progress_after_a_reload(logged_in_clien
     runtime.get_runtime(server, initial=State.NOT_INSTALLED)
     runtime.transition(server, State.INSTALLING)
     page = logged_in_client.get(f"/servers/{server}").text
-    assert 'id="install-progress"' in page and "every 2s" in page and "42%" in page
+    assert 'id="install-progress"' in page and "42%" in page
+    # The page's live stream updates the box; it does not poll by itself (design D3 of panel-live).
+    assert "every 2s" not in page and f"/servers/{server}/events" in page
     controls = logged_in_client.get(f"/servers/{server}/controls").text
     assert 'data-busy="1"' in controls and "Installing" in controls
 

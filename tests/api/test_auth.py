@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from starlette.websockets import WebSocketDisconnect
 from tests.helpers import ADMIN_PASSWORD
 
 
@@ -52,13 +51,12 @@ def test_a_tampered_session_cookie_is_rejected(app_client):
     assert app_client.get("/", follow_redirects=False).status_code == 302
 
 
-def test_the_logs_websocket_refuses_a_connection_without_a_session(app_client):
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with app_client.websocket_connect("/ws/logs/1") as ws:
-            ws.receive_text()
-    assert exc.value.code == 1008
+@pytest.mark.parametrize("url", ["/events", "/servers/1/events", "/servers/1/console/stream"])
+def test_live_connections_refuse_a_request_without_a_session(app_client, url):
+    # Scenario: Live connection without a session (panel-auth "Access requires a session")
+    response = app_client.get(url, follow_redirects=False)
+    assert response.status_code == 401 and response.text == ""
 
 
-def test_the_logs_websocket_accepts_a_logged_in_user(logged_in_client):
-    with logged_in_client.websocket_connect("/ws/logs/1") as ws:
-        assert ws is not None  # accepted; no buffered lines for an unknown instance
+def test_the_old_log_websocket_is_gone(logged_in_client):
+    assert logged_in_client.get("/ws/logs/1").status_code == 404

@@ -35,17 +35,20 @@ def test_the_dashboard_and_server_page_follow_the_state_by_polling(page, panel):
     expect(page.locator("#btn-start")).to_be_enabled()
 
 
-def test_the_install_progress_stops_polling_when_the_job_ends(page, panel, panel_db):
+def test_the_install_progress_follows_the_job_live(page, panel, panel_db):
+    # Scenario: Install progress from the command line (live-updates)
     sid = panel.create_mock_server("Installing")
     job = jobs.create_job(sid, "install", owner_kind="cli")
     jobs.start_job(job["id"])
     page.goto(f"/servers/{sid}")
-    expect(page.locator("#install-progress[hx-get]")).to_be_visible()
+    expect(page.locator('#install-progress [data-job-status="running"]')).to_be_visible()
+    expect(page.locator("#install-progress[hx-get]")).to_have_count(0)        # live, not polling
     expect(page.locator("#btn-start")).to_be_disabled()
+    jobs.update_progress(job["id"], progress=42, phase="downloading", force=True)
+    expect(page.locator("#install-progress")).to_contain_text("42", timeout=2_000)
     jobs.finish_job(job["id"], "succeeded", messages.message("job.succeeded.installed"))
-    expect(page.locator("#install-progress")).to_contain_text(i18n.t("en", "job.succeeded.installed"), timeout=15_000)
-    expect(page.locator("#install-progress")).not_to_have_attribute("hx-get", "/servers/%d/install/status" % sid)
-    expect(page.locator("#btn-start")).to_be_enabled(timeout=15_000)   # unlocked by the next status poll
+    expect(page.locator("#install-progress")).to_contain_text(i18n.t("en", "job.succeeded.installed"), timeout=2_000)
+    expect(page.locator("#btn-start")).to_be_enabled(timeout=2_000)
 
 
 def test_saving_a_configuration_shows_the_result(page, panel):

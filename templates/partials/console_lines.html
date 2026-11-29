@@ -1,0 +1,14 @@
+{#- Load log: the last lines of a server's output (core/tail.py last_lines), or why there are none.
+    `result` is a LastLines or None. Lines are text: Jinja escapes them. -#}
+{%- if result is none %}
+<p class="text-faint text-xs py-4" data-console="missing">{{ t('console.not_yet') }}</p>
+{%- else %}
+{%- if result.earlier_not_loaded %}
+<p class="text-faint text-xs pb-2" data-console="partial">{{ t('console.earlier_not_loaded') }}</p>
+{%- endif %}
+<div class="log-lines font-mono text-xs" translate="no">
+{%- for line in result.lines %}{% set level = tail_level(line) %}
+<div class="log-line log-{{ level }}" data-level="{{ level }}">{{ line }}</div>
+{%- endfor %}
+</div>
+{%- endif %}

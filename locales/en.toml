@@ -231,7 +231,6 @@ clear = "Clear"
 hint = "Press \"Load log\" to see the server's log."
 
 not_found = "Log not found."
-not_yet = "There is no log yet."
 read_failed = "The log could not be read: {reason}"
 
 [server.log.lines]
@@ -534,3 +533,35 @@ games_drive = "Games drive"
 data_drive = "Data drive"
 free_of = "{free} free of {total}"
 more = "CPU and memory of this machine"
+
+[console]
+not_yet = "The output appears here after the server's first start."
+earlier_not_loaded = "Only the latest part of a very long log was loaded. Download the log to see all of it."
+unknown_source = "This server has no such output. Choose the game log or the console output."
+
+locked = "The game keeps this log locked right now. Try again in a moment, or stop the server first."
+
+download = "Download"
+
+live = "Live"
+live_help = "Follow the output as it is written. It pauses by itself when you leave this tab."
+
+[live]
+delayed = "Live updates are not available right now: the page refreshes every few seconds and goes live again by itself."
+
+[console.source]
+label = "Output to show"
+game = "Game log"
+console = "Console output"
+
+[js.console]
+earlier = "Earlier lines are not shown. Download the log to see all of it."
+skipped = "{size} of output were skipped to keep up."
+
+[js.console.paused]
+manual = "Paused. Press Live to follow the output again."
+hidden = "Paused while this tab was hidden. Press Live to continue."
+idle = "Paused after 10 minutes without activity. Press Live to continue."
+left = "Paused."
+limit = "Paused after 30 minutes. Press Live to continue."
+lost = "The connection was lost. Press Live to try again."

@@ -26,6 +26,17 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Added
 
+- States, CPU and memory, and install progress update by themselves as they change, on the
+  dashboard and on each server page, also when the change comes from another browser or from
+  `manage.py`. If that is not possible, for example behind a proxy, the page says updates are
+  delayed and refreshes every few seconds instead. ([#14](https://github.com/grojof/game-central-hub/pull/14))
+- **Live console.** Press **Live** to follow a server's output as it is written. It pauses by itself
+  when you switch tabs, leave the page or do nothing for 10 minutes, and the panel does not read the
+  log while nobody watches. Generic servers have a console too: the output the game prints. Very
+  large logs open at once, because only their end is read.
+  ([#14](https://github.com/grojof/game-central-hub/pull/14))
+- **Download** the game log, the console output, the last run log and each install's job log as
+  files. ([#14](https://github.com/grojof/game-central-hub/pull/14))
 - A new look for the whole panel: dark layered surfaces, one accent colour and a soft glow on what is
   active. It uses the Windows fonts, so nothing is downloaded and the panel works offline. It reads
   well (WCAG AA contrast), shows a visible focus ring when you use the keyboard, keeps still when
@@ -80,6 +91,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Changed
 
+- Stopping or restarting the panel's service no longer waits for open pages: it takes at most a few
+  seconds. ([#14](https://github.com/grojof/game-central-hub/pull/14))
+
 - Changing the data folder in the settings asks you to confirm that the database is not moved with
   it; without the confirmation nothing is changed. ([#12](https://github.com/grojof/game-central-hub/pull/12))
 
@@ -127,6 +141,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   ([#4](https://github.com/grojof/game-central-hub/pull/4))
 
 ### Removed
+
+- The unused log WebSocket (`/ws/logs/<id>`); the live console replaces it.
+  ([#14](https://github.com/grojof/game-central-hub/pull/14))
 
 - The unused `apscheduler` dependency. ([#4](https://github.com/grojof/game-central-hub/pull/4))
 - The WSL/Linux/macOS development guide and `setup/setup-dev.sh`: the panel is Windows only and
