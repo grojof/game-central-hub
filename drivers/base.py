@@ -85,17 +85,17 @@ class GameDriver(ABC):
         files (e.g. a ZIP of just the save folder's contents)."""
         return None
 
-    def pre_restore(self, install_path: str, destinations: list[Path]) -> str | None:
+    def pre_restore(self, install_path: str, destinations: list[Path]) -> dict | str | None:
         """Called right before a restore writes files (server is stopped), with the
         absolute paths about to be written. Use it to move current saves aside so
         old and new files don't mix — only if `destinations` actually touch them.
         Return a short message for the UI (e.g. where the old saves went) or None."""
         return None
 
-    def post_restore(self, install_path: str) -> str | None:
+    def post_restore(self, install_path: str) -> dict | str | None:
         """Called after a restore wrote its files. Use it to fix values that only
         made sense on the machine the backup came from (bind IPs, absolute paths).
-        Return a short message for the UI or None."""
+        Return a short catalog message for the UI (``message(key, ...)``) or None."""
         return None
 
 

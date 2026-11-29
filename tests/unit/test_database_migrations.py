@@ -47,7 +47,7 @@ SCHEMA_BEFORE_VERSIONING = """
 BROKEN_REVISION = '''"""broken on purpose (test only)"""
 from alembic import op
 
-revision = "0003"
+revision = "9999"
 down_revision = "{head}"
 branch_labels = None
 depends_on = None
@@ -74,10 +74,18 @@ def _old_database(path: Path) -> Path:
     return path
 
 
+# The columns of the pre-versioning schema: later revisions add columns, never change these.
+ORIGINAL_COLUMNS = {
+    "users": "id, username, hashed_password, created_at",
+    "server_instances": "id, name, driver_name, install_path, config_json, auto_restart, created_at",
+    "backups": "id, server_id, filename, path, size_bytes, is_auto, created_at",
+}
+
+
 def _rows(path: Path) -> dict[str, list[tuple]]:
     with closing(sqlite3.connect(path)) as conn:
-        return {t: conn.execute(f"SELECT * FROM {t} ORDER BY id").fetchall()
-                for t in ("users", "server_instances", "backups")}
+        return {t: conn.execute(f"SELECT {columns} FROM {t} ORDER BY id").fetchall()
+                for t, columns in ORIGINAL_COLUMNS.items()}
 
 
 def _revision(path: Path) -> str | None:
@@ -101,7 +109,7 @@ def _sha(path: Path) -> str:
 def _scripts_with_broken_revision(tmp_path: Path) -> Path:
     scripts = tmp_path / "migrations"
     shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    (scripts / "versions" / "0003_broken.py").write_text(BROKEN_REVISION.format(head=database.SCHEMA_HEAD), encoding="utf-8")
+    (scripts / "versions" / "9999_broken.py").write_text(BROKEN_REVISION.format(head=database.SCHEMA_HEAD), encoding="utf-8")
     return scripts
 
 
@@ -244,3 +252,48 @@ def test_init_db_migrates(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "_db_path", database._db_path)
     asyncio.run(database.init_db(str(db)))
     assert _revision(db) == database.SCHEMA_HEAD
+
+
+# --- 0003: user language, mandatory password change, session version (change panel-foundation) --
+
+def _database_at_0002(tmp_path: Path) -> Path:
+    """A database at revision 0002 (the previous release) with one user, made with the frozen scripts."""
+    scripts = tmp_path / "migrations-0002"
+    shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for later in (scripts / "versions").glob("*.py"):
+        if later.name[:4] > "0002":
+            later.unlink()
+    db = tmp_path / "hub.db"
+    database.migrate(db, script_location=scripts)
+    assert _revision(db) == "0002"
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO users (username, hashed_password) VALUES ('admin', 'the-hash')")
+        conn.commit()
+    return db
+
+
+def test_0003_adds_the_user_columns_and_keeps_the_users(tmp_path):
+    db = _database_at_0002(tmp_path)
+    applied = database.migrate(db)
+    assert applied == ["0003"]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = dict(conn.execute("SELECT * FROM users").fetchone())
+    assert row["username"] == "admin" and row["hashed_password"] == "the-hash"
+    assert row["language"] is None and row["must_change_password"] == 0 and row["session_version"] == 0
+    assert (tmp_path / "hub.db.0002.bak").exists(), "the previous version is kept before upgrading"
+
+
+def test_user_language_password_flag_and_session_version(db):
+    uid = database.create_user_sync("admin", "h1")
+    user = database.get_user_by_id_sync(uid)
+    assert user["language"] is None and user["must_change_password"] == 0 and user["session_version"] == 0
+    database.set_user_language_sync(uid, "es")
+    database.set_must_change_password_sync(uid, True)
+    user = database.get_user_by_id_sync(uid)
+    assert user["language"] == "es" and user["must_change_password"] == 1
+    # Changing the password clears the flag and ends the other sessions (design D10, D11).
+    assert database.change_user_password_sync(uid, "h2") == 1
+    user = database.get_user_by_id_sync(uid)
+    assert user["hashed_password"] == "h2" and user["must_change_password"] == 0 and user["session_version"] == 1
+    assert database.change_user_password_sync(uid, "h3") == 2

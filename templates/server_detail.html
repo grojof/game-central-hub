@@ -5,19 +5,19 @@
 
 <!-- Header -->
 <div class="flex flex-wrap items-center gap-2 mb-6">
-  <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← Dashboard</a>
+  <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← {{ t('nav.dashboard') }}</a>
   <span class="text-slate-600">/</span>
   <h1 class="text-lg sm:text-xl font-semibold text-white truncate">{{ server.name }}</h1>
   <span class="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded shrink-0">
-    {{ server.driver_name }}
+    {{ driver_name(server.driver_name) }}
   </span>
 </div>
 
 <!-- SteamCMD install (hidden once detected) -->
 <div id="steamcmd-install-section" class="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-6 hidden">
-  <p class="text-xs text-slate-400 mb-3">SteamCMD no detectado. Instálalo para poder usar Install / Update.</p>
+  <p class="text-xs text-slate-400 mb-3">{{ t('server.steamcmd.missing') }}</p>
   <div class="flex flex-wrap items-center gap-3">
-    <label class="text-xs text-slate-400">Ruta de instalación</label>
+    <label for="steamcmd-install-path" class="text-xs text-slate-400">{{ t('settings.steamcmd.install_path') }}</label>
     <input id="steamcmd-install-path" name="install_path" type="text"
            value="{{ steamcmd_default_dir }}"
            class="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-xs
@@ -26,10 +26,10 @@
             hx-post="/api/steamcmd/install"
             hx-include="#steamcmd-install-path"
             hx-swap="none"
-            hx-disabled-elt="this"
+            hx-disable="this"
             class="shrink-0 bg-sky-800 hover:bg-sky-700 text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors
                    disabled:opacity-40 disabled:cursor-not-allowed">
-      Instalar SteamCMD
+      {{ t('settings.steamcmd.install') }}
     </button>
   </div>
   <div id="steamcmd-install-msg" class="text-xs text-slate-500 mt-2"></div>
@@ -47,12 +47,12 @@
          hx-swap="innerHTML"
          class="flex items-center gap-1">
       <span class="w-2 h-2 rounded-full bg-slate-600 inline-block"></span>
-      <span class="text-slate-500 text-xs ml-1">Cargando...</span>
+      <span class="text-slate-500 text-xs ml-1">{{ t('ui.loading') }}</span>
     </div>
 
     <div id="steamcmd-status" class="flex items-center gap-2 text-xs text-slate-400">
       <span id="steamcmd-dot" class="w-2 h-2 rounded-full bg-slate-600"></span>
-      <span id="steamcmd-text">SteamCMD: cargando...</span>
+      <span id="steamcmd-text">{{ t('server.steamcmd.loading') }}</span>
     </div>
   </div>
 
@@ -61,32 +61,28 @@
     <button id="btn-start"
             onclick="serverAction(this, '/servers/{{ server.id }}/start')"
             class="bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ▶ Start
+      ▶ {{ t('server.action.start') }}
     </button>
     <button id="btn-stop"
             onclick="serverAction(this, '/servers/{{ server.id }}/stop')"
             class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ■ Stop
+      ■ {{ t('server.action.stop') }}
     </button>
     <button id="btn-restart"
             onclick="serverAction(this, '/servers/{{ server.id }}/restart')"
             class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ↺ Restart
+      ↺ {{ t('server.action.restart') }}
     </button>
     {% if driver and driver.steam_app_id %}
     <button id="btn-install"
             onclick="confirmInstall()"
             class="bg-sky-800 hover:bg-sky-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-      ⬇ Install / Update
+      ⬇ {{ t('server.action.install') }}
     </button>
     {% endif %}
-    <button
-      onclick="if(confirm('¿Eliminar este servidor del panel? (los archivos no se borran)')) {
-        this.disabled = true;
-        fetch('/servers/{{ server.id }}', {method:'DELETE'}).then(()=> location.href='/')
-      }"
+    <button id="btn-delete" onclick="deleteServer(this)"
       class="bg-red-900 hover:bg-red-800 text-red-300 text-sm font-medium px-4 py-1.5 rounded-lg transition-colors">
-      Eliminar
+      {{ t('ui.delete') }}
     </button>
   </div>
 </div>
@@ -97,14 +93,14 @@
 {% if runtime.state == 'crashed' and crash_reason %}
 <!-- Why the server stopped: reason and last lines stored when the game ended -->
 <div id="crash-report" class="bg-red-950/40 border border-red-900 rounded-xl p-4 mb-4 text-sm">
-  <div class="text-red-300 font-medium mb-1">{{ ui['crash.title'] }}</div>
+  <div class="text-red-300 font-medium mb-1">{{ t('ui.crash.title') }}</div>
   <p class="text-red-200 mb-2">{{ crash_reason }}</p>
   {% if runtime.last_lines %}
-  <div class="text-slate-400 text-xs mb-1">{{ ui['crash.last_lines'] }}</div>
+  <div class="text-slate-400 text-xs mb-1">{{ t('ui.crash.last_lines') }}</div>
   <pre class="bg-slate-950 text-slate-300 text-xs rounded-lg p-2 overflow-x-auto max-h-60">{% for line in runtime.last_lines %}{{ line }}
 {% endfor %}</pre>
   {% endif %}
-  <a class="text-xs underline text-slate-400" target="_blank" href="/servers/{{ server.id }}/runs/latest">{{ ui['run_log'] }}</a>
+  <a class="text-xs underline text-slate-400" target="_blank" href="/servers/{{ server.id }}/runs/latest">{{ t('ui.run_log') }}</a>
 </div>
 {% endif %}
 
@@ -112,17 +108,17 @@
 <div class="space-y-0">
   <div id="tabs" class="tabs">
     <div class="flex gap-1 border-b border-slate-700 mb-4 overflow-x-auto">
-      {% for t, label in [('console','Consola'), ('config','Configuración'), ('backups','Backups')] %}
-      <button onclick="switchTab('{{ t }}')" id="tab-btn-{{ t }}"
+      {% for tab in ['console', 'config', 'backups'] %}
+      <button onclick="switchTab('{{ tab }}')" id="tab-btn-{{ tab }}"
               class="tab-btn shrink-0 px-4 py-2 text-sm font-medium rounded-t-lg transition-colors
                      {% if loop.first %}text-white bg-slate-700{% else %}text-slate-400 hover:text-white{% endif %}">
-        {{ label }}
+        {{ t('server.tab.' ~ tab) }}
       </button>
       {% endfor %}
       {% if has_mods %}
       <button onclick="switchTab('mods'); loadMods()" id="tab-btn-mods"
               class="tab-btn shrink-0 px-4 py-2 text-sm font-medium rounded-t-lg transition-colors text-slate-400 hover:text-white">
-        Mods
+        {{ t('server.tab.mods') }}
       </button>
       {% endif %}
     </div>
@@ -138,30 +134,31 @@
                   hx-indicator="#log-spinner"
                   hx-include="#log-lines-select"
                   class="text-sky-400 hover:text-sky-300 text-xs font-medium shrink-0">
-            ↺ Cargar log
+            ↺ {{ t('server.log.load') }}
           </button>
-          <span id="log-spinner" class="htmx-indicator text-slate-500 text-xs">Cargando...</span>
+          <span id="log-spinner" class="htmx-indicator text-slate-500 text-xs">{{ t('ui.loading') }}</span>
+          <label for="log-lines-select" class="sr-only">{{ t('server.log.lines_label') }}</label>
           <select id="log-lines-select" name="lines"
                   class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-slate-300">
-            <option value="200">200 líneas</option>
-            <option value="500" selected>500 líneas</option>
-            <option value="1000">1000 líneas</option>
+            <option value="200">{{ t('server.log.lines', count=200) }}</option>
+            <option value="500" selected>{{ t('server.log.lines', count=500) }}</option>
+            <option value="1000">{{ t('server.log.lines', count=1000) }}</option>
           </select>
           <div class="flex items-center gap-1 ml-auto flex-wrap">
-            <span class="text-xs text-slate-500 mr-1">Filtro:</span>
+            <span class="text-xs text-slate-500 mr-1">{{ t('server.log.filter') }}</span>
             <button onclick="setLogFilter('all')" id="filter-all"
-                    class="log-filter-btn active-filter px-2 py-0.5 rounded text-xs">Todo</button>
+                    class="log-filter-btn active-filter px-2 py-0.5 rounded text-xs">{{ t('server.log.all') }}</button>
             <button onclick="setLogFilter('log-error')" id="filter-error"
-                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-red-400">Error</button>
+                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-red-400">{{ t('server.log.errors') }}</button>
             <button onclick="setLogFilter('log-warn')" id="filter-warn"
-                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-yellow-400">Warning</button>
+                    class="log-filter-btn px-2 py-0.5 rounded text-xs text-slate-400 hover:text-yellow-400">{{ t('server.log.warnings') }}</button>
             <button onclick="document.getElementById('log-output').innerHTML=''; applyLogFilter('all');"
-                    class="px-2 py-0.5 rounded text-xs text-slate-500 hover:text-white ml-2">Limpiar</button>
+                    class="px-2 py-0.5 rounded text-xs text-slate-500 hover:text-white ml-2">{{ t('server.log.clear') }}</button>
           </div>
         </div>
         <div id="log-output"
              class="h-72 sm:h-96 overflow-y-auto p-4 bg-slate-950 text-slate-500 text-xs italic">
-          Pulsa «Cargar log» para ver el log del servidor.
+          {{ t('server.log.hint') }}
         </div>
       </div>
     </div>
@@ -170,7 +167,7 @@
     <div id="tab-config" class="tab-panel hidden">
       <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6">
         {% if config_schema %}
-        <p class="text-xs text-amber-400 mb-4">⚠ Detén el servidor antes de guardar cambios de configuración.</p>
+        <p class="text-xs text-amber-400 mb-4">⚠ {{ t('server.config.stop_first') }}</p>
         <form hx-post="/servers/{{ server.id }}/config"
               hx-target="#config-msg"
               hx-swap="innerHTML"
@@ -188,7 +185,7 @@
               <input type="checkbox" name="{{ field.key }}"
                      {% if config.get(field.key, field.default) %}checked{% endif %}
                      class="w-4 h-4 rounded accent-indigo-500">
-              <span class="text-sm text-slate-400">Activado</span>
+              <span class="text-sm text-slate-400">{{ t('server.config.enabled') }}</span>
             </label>
 
             {% elif field.type == "textarea" %}
@@ -215,12 +212,12 @@
                      class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                             text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
             </div>
-            <p class="text-xs text-slate-500 mt-1" id="world-selector-hint">Cargando partidas guardadas...</p>
+            <p class="text-xs text-slate-500 mt-1" id="world-selector-hint">{{ t('server.config.worlds_loading') }}</p>
 
             {% elif field.type == "password" %}
             {# Never echo stored passwords; empty submission keeps the current one #}
             <input type="password" name="{{ field.key }}" value="" autocomplete="new-password"
-                   placeholder="{{ '•••••••• (vacío = conservar)' if config.get(field.key) else field.placeholder }}"
+                   placeholder="{{ t('server.config.password_keep') if config.get(field.key) else field.placeholder }}"
                    class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
                           text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
 
@@ -242,13 +239,13 @@
           <div class="flex flex-wrap items-center gap-4 pt-2">
             <button type="submit"
                     class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
-              Guardar configuración
+              {{ t('server.config.save') }}
             </button>
             <span id="config-msg" class="text-sm"></span>
           </div>
         </form>
         {% else %}
-        <p class="text-slate-400 text-sm">Este driver no tiene configuración editable desde el panel.</p>
+        <p class="text-slate-400 text-sm">{{ t('server.config.none') }}</p>
         {% endif %}
       </div>
     </div>
@@ -262,12 +259,12 @@
           <button type="button" onclick="createBackup(this)"
                   class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors
                          disabled:opacity-40 disabled:cursor-not-allowed">
-            + Crear backup
+            + {{ t('server.backup.create') }}
           </button>
 
           <!-- Upload -->
           <label class="shrink-0 cursor-pointer bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors">
-            ⬆ Subir backup
+            ⬆ {{ t('server.backup.upload') }}
             <input type="file" accept=".zip" class="hidden" onchange="uploadBackup(this)">
           </label>
           <span id="upload-status" class="text-xs text-slate-400"></span>
@@ -276,7 +273,8 @@
         <!-- Import an old copy already on the server (folder or ZIP) -->
         <form id="import-form" onsubmit="importBackup(event)" class="flex flex-wrap items-center gap-2">
           <input name="source" list="import-candidates" required
-                 placeholder="Carpeta o ZIP en {{ import_dir }} (o ruta absoluta)"
+                 aria-label="{{ t('server.backup.import_label') }}"
+                 placeholder="{{ t('server.backup.import_placeholder', folder=import_dir) }}"
                  class="flex-1 min-w-[240px] bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs
                         text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
           <datalist id="import-candidates">
@@ -285,11 +283,11 @@
           <button type="submit"
                   class="shrink-0 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-colors
                          disabled:opacity-40 disabled:cursor-not-allowed">
-            📁 Importar carpeta
+            📁 {{ t('server.backup.import') }}
           </button>
         </form>
         {% if import_candidates %}
-        <p class="text-xs text-slate-500">Pendientes de importar: {{ import_candidates|join(', ') }}</p>
+        <p class="text-xs text-slate-500">{{ t('server.backup.pending', names=import_candidates|join(', ')) }}</p>
         {% endif %}
 
         <!-- Restore message -->
@@ -297,20 +295,26 @@
 
         <!-- Backup format info -->
         <details class="text-xs text-slate-500">
-          <summary class="cursor-pointer hover:text-slate-300 select-none">Formato del archivo de backup</summary>
-          <div class="mt-2 bg-slate-900 rounded-lg p-3 font-mono space-y-0.5 text-slate-400">
-            <div>backup.zip  <span class="text-slate-600">(rutas relativas a la carpeta de instalación)</span></div>
+          <summary class="cursor-pointer hover:text-slate-300 select-none">{{ t('server.backup.format.title') }}</summary>
+          <div translate="no" class="mt-2 bg-slate-900 rounded-lg p-3 font-mono space-y-0.5 text-slate-400">
+            <div>backup.zip  <span translate="yes" class="text-slate-600">({{ t('server.backup.format.relative') }})</span></div>
             <div class="pl-4">├── R5/</div>
             <div class="pl-8">├── ServerDescription.json</div>
             <div class="pl-8">├── Saved/</div>
-            <div class="pl-12">├── SaveProfiles/Default/RocksDB/ <span class="text-slate-600">(mundos)</span></div>
-            <div class="pl-12">└── Config/WindowsServer/ <span class="text-slate-600">(config)</span></div>
+            <div class="pl-12">├── SaveProfiles/Default/RocksDB/ <span translate="yes" class="text-slate-600">({{ t('server.backup.format.worlds') }})</span></div>
+            <div class="pl-12">└── Config/WindowsServer/ <span translate="yes" class="text-slate-600">({{ t('server.backup.format.config') }})</span></div>
           </div>
-          <p class="mt-2 text-slate-600">Puedes subir un ZIP hecho directamente desde la carpeta del servidor — el restaurador solo extrae los archivos relevantes y omite el resto.
-            También acepta una carpeta raíz extra (<code>MiServidor/...</code>) y, en Enshrouded, los archivos de partida sueltos
-            (<code>3ad85aea</code>, <code>3ad85aea-1</code>…) o una copia renombrada como <code>savegame_backup/</code>.
-            Antes de restaurar, la partida actual se aparta en <code>savegame.pre-restore-&lt;fecha&gt;</code>.</p>
+          <p class="mt-2 text-slate-600">{{ t('server.backup.format.help') }}</p>
         </details>
+
+        <template id="backup-table-head">
+          <thead>
+            <tr class="text-left text-xs text-slate-500 border-b border-slate-700">
+              <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th><th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
+              <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th><th class="pb-2">{{ t('server.backup.actions') }}</th>
+            </tr>
+          </thead>
+        </template>
 
         <!-- Backup table -->
         <div class="overflow-x-auto">
@@ -318,39 +322,21 @@
           <table class="w-full text-sm min-w-[520px]">
             <thead>
               <tr class="text-left text-xs text-slate-500 border-b border-slate-700">
-                <th class="pb-2 pr-4">Archivo</th>
-                <th class="pb-2 pr-4">Fecha</th>
-                <th class="pb-2 pr-4">Tamaño</th>
-                <th class="pb-2">Acciones</th>
+                <th class="pb-2 pr-4">{{ t('server.backup.file') }}</th>
+                <th class="pb-2 pr-4">{{ t('server.backup.date') }}</th>
+                <th class="pb-2 pr-4">{{ t('server.backup.size') }}</th>
+                <th class="pb-2">{{ t('server.backup.actions') }}</th>
               </tr>
             </thead>
             <tbody id="backup-tbody">
               {% for b in backups %}
-              <tr id="backup-{{ b.id }}" class="border-t border-slate-700">
-                <td class="py-2 pr-4 text-white break-all">{{ b.filename }}</td>
-                <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">{{ b.created_at }}</td>
-                <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">{{ "%.1f"|format(b.size_bytes / 1024 / 1024) }} MB</td>
-                <td class="py-2 whitespace-nowrap flex items-center gap-3">
-                  <a href="/backups/{{ b.id }}/download"
-                     class="text-sky-400 hover:text-sky-300 text-xs">⬇ Descargar</a>
-                  <button hx-post="/servers/{{ server.id }}/restore/{{ b.id }}"
-                          hx-confirm="¿Restaurar este backup? El servidor debe estar parado. Se sobreescribirán los datos actuales."
-                          hx-target="#restore-msg"
-                          hx-swap="innerHTML"
-                          class="text-amber-400 hover:text-amber-300 text-xs">↩ Restaurar</button>
-                  <button hx-delete="/backups/{{ b.id }}"
-                          hx-target="#backup-{{ b.id }}"
-                          hx-swap="outerHTML"
-                          hx-confirm="¿Eliminar este backup?"
-                          class="text-red-400 hover:text-red-300 text-xs">✕ Eliminar</button>
-                </td>
-              </tr>
+              {% set server_id = server.id %}{% include "partials/backup_row.html" %}
               {% endfor %}
             </tbody>
           </table>
           {% else %}
           <div id="backup-tbody">
-            <p class="text-slate-500 text-sm py-2">No hay backups todavía.</p>
+            <p class="text-slate-500 text-sm py-2">{{ t('server.backup.none') }}</p>
           </div>
           {% endif %}
         </div>
@@ -363,25 +349,24 @@
       <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6 space-y-5">
 
         <p class="text-xs text-amber-400">
-          ⚠ Los mods son IDs numéricos de Steam Workshop.
-          Reinicia el servidor tras añadir o eliminar mods para que surtan efecto.
+          ⚠ {{ t('server.mods.help') }}
         </p>
 
         <!-- Add mod row -->
         <div class="flex flex-wrap items-center gap-2">
-          <input id="mod-id-input" type="text" placeholder="ID del mod (ej. 1369802940)"
+          <input id="mod-id-input" type="text" aria-label="{{ t('server.mods.id_label') }}" placeholder="{{ t('server.mods.id_placeholder') }}"
                  class="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm
                         text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
           <button onclick="addMod()"
                   class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-            + Añadir mod
+            + {{ t('server.mods.add') }}
           </button>
           <span id="mod-msg" class="text-xs text-slate-400"></span>
         </div>
 
         <!-- Mod list -->
         <div id="mod-list" class="space-y-1 text-sm text-slate-400 italic">
-          Cargando mods...
+          {{ t('ui.loading') }}
         </div>
 
       </div>
@@ -393,23 +378,21 @@
 
 <script>
   async function loadSteamcmdStatus() {
-    try {
-      const res = await fetch('/api/steamcmd/status');
-      if (!res.ok) return;
-      const data = await res.json();
-      const dot = document.getElementById('steamcmd-dot');
-      const text = document.getElementById('steamcmd-text');
-      const installSection = document.getElementById('steamcmd-install-section');
-      if (data.detected) {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        if (installSection) installSection.classList.add('hidden');
-        if (text) text.textContent = (data.message || 'SteamCMD detectado') + (data.path ? ': ' + data.path : '');
-      } else {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
-        if (installSection) installSection.classList.remove('hidden');
-        if (text) text.textContent = data.message || 'SteamCMD no encontrado';
-      }
-    } catch (_) {}
+    const res = await act('/api/steamcmd/status', {quiet: true});
+    if (!res) return;
+    const data = await res.json();
+    const dot = document.getElementById('steamcmd-dot');
+    const text = document.getElementById('steamcmd-text');
+    const installSection = document.getElementById('steamcmd-install-section');
+    if (data.detected) {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      if (installSection) installSection.classList.add('hidden');
+      if (text) text.textContent = (data.message || t('js.steamcmd.found')) + (data.path ? ': ' + data.path : '');
+    } else {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      if (installSection) installSection.classList.remove('hidden');
+      if (text) text.textContent = data.message || t('js.steamcmd.missing');
+    }
   }
 
   let currentFilter = 'all';
@@ -452,87 +435,67 @@
     if (!wrap || !currentInput) return;
 
     const currentVal = currentInput.value;
-    try {
-      const res = await fetch('/servers/{{ server.id }}/worlds');
-      const data = await res.json();
-      const worlds = data.worlds || [];
+    const res = await act('/servers/{{ server.id }}/worlds', {quiet: true});
+    if (!res) {
+      if (hint) hint.textContent = t('js.worlds.failed');
+      return;
+    }
+    const worlds = (await res.json()).worlds || [];
 
-      // Build select replacing the text input
-      const sel = document.createElement('select');
-      sel.name = 'WorldIslandId';
-      sel.className = 'w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
+    // Build select replacing the text input
+    const sel = document.createElement('select');
+    sel.name = 'WorldIslandId';
+    sel.className = 'w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500';
 
-      const newOpt = document.createElement('option');
-      newOpt.value = '';
-      newOpt.textContent = '— Nueva partida (generar automáticamente) —';
-      sel.appendChild(newOpt);
+    const newOpt = document.createElement('option');
+    newOpt.value = '';
+    newOpt.textContent = t('js.worlds.new');
+    sel.appendChild(newOpt);
 
-      worlds.forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w.id;
-        opt.textContent = w.id;
-        if (w.id === currentVal) opt.selected = true;
-        sel.appendChild(opt);
-      });
+    worlds.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = w.id;
+      if (w.id === currentVal) opt.selected = true;
+      sel.appendChild(opt);
+    });
 
-      if (!worlds.find(w => w.id === currentVal) && currentVal) {
-        sel.value = '';
-      }
+    if (!worlds.find(w => w.id === currentVal) && currentVal) {
+      sel.value = '';
+    }
 
-      wrap.innerHTML = '';
-      wrap.appendChild(sel);
-
-      if (hint) {
-        hint.textContent = worlds.length
-          ? `${worlds.length} partida(s) encontrada(s). Selecciona una o elige «Nueva partida».`
-          : 'No se encontraron partidas guardadas. Se creará una nueva al arrancar.';
-      }
-    } catch (_) {
-      if (hint) hint.textContent = 'No se pudieron cargar las partidas.';
+    wrap.replaceChildren(sel);
+    if (hint) {
+      hint.textContent = worlds.length ? t('js.worlds.found', {count: worlds.length}) : t('js.worlds.none');
     }
   }
 
   // Load world selector when config tab is opened
   document.getElementById('tab-btn-config')?.addEventListener('click', loadWorldSelector);
 
-  // ── Upload backup ─────────────────────────────────────────────────────────
+  // ── Backups ───────────────────────────────────────────────────────────────
+  // A successful answer is the new table row; a refusal or failure is shown by act() as an alert.
+  function setUploadStatus(text) {
+    const status = document.getElementById('upload-status');
+    if (status) status.textContent = text;
+  }
+
+  async function addBackupRow(res, okText) {
+    if (!res) { setUploadStatus(''); return false; }
+    insertBackupRow(await res.text());
+    setUploadStatus(okText);
+    return true;
+  }
+
   async function uploadBackup(input) {
     const file = input.files[0];
     if (!file) return;
-    const status = document.getElementById('upload-status');
-    if (status) status.textContent = 'Subiendo...';
-
+    setUploadStatus(t('js.backup.uploading'));
     const formData = new FormData();
     formData.append('file', file);
-
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      await handleBackupResponse(res, '✓ Subido correctamente');
-    } catch (_) {
-      if (status) status.textContent = '✗ Error de red al subir';
-    }
+    const res = await act('/servers/{{ server.id }}/backup/upload', {method: 'POST', body: formData});
+    await addBackupRow(res, '✓ ' + t('js.backup.uploaded'));
     input.value = '';
-  }
-
-  // Successful responses are a <tr>; errors are a <span> shown in #upload-status.
-  async function handleBackupResponse(res, okText) {
-    // Session expired: fetch followed the redirect to /login
-    if (res.redirected && new URL(res.url).pathname === '/login') {
-      window.location.href = '/login';
-      return false;
-    }
-    const html = await res.text();
-    const status = document.getElementById('upload-status');
-    if (!html.trim().startsWith('<tr')) {
-      if (status) status.innerHTML = html || '✗ Error';
-      return false;
-    }
-    insertBackupRow(html);
-    if (status) status.textContent = okText;
-    return true;
   }
 
   function insertBackupRow(html) {
@@ -544,9 +507,7 @@
       // Replace the "no backups" placeholder with a real table first
       const table = document.createElement('table');
       table.className = 'w-full text-sm min-w-[520px]';
-      table.innerHTML = `<thead><tr class="text-left text-xs text-slate-500 border-b border-slate-700">
-        <th class="pb-2 pr-4">Archivo</th><th class="pb-2 pr-4">Fecha</th>
-        <th class="pb-2 pr-4">Tamaño</th><th class="pb-2">Acciones</th></tr></thead>`;
+      table.appendChild(document.getElementById('backup-table-head').content.cloneNode(true));
       const newTbody = document.createElement('tbody');
       newTbody.id = 'backup-tbody';
       table.appendChild(newTbody);
@@ -558,54 +519,55 @@
   }
 
   async function createBackup(btn) {
-    const status = document.getElementById('upload-status');
-    btn.disabled = true;
-    if (status) status.textContent = 'Creando backup...';
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup', { method: 'POST' });
-      await handleBackupResponse(res, '✓ Backup creado');
-    } catch (_) {
-      if (status) status.textContent = '✗ Error de red';
-    }
-    btn.disabled = false;
+    setUploadStatus(t('js.backup.creating'));
+    const res = await act('/servers/{{ server.id }}/backup', {method: 'POST', lock: [btn]});
+    await addBackupRow(res, '✓ ' + t('js.backup.created'));
   }
 
   async function importBackup(ev) {
     ev.preventDefault();
     const form = ev.target;
-    const btn = form.querySelector('button');
-    const status = document.getElementById('upload-status');
-    btn.disabled = true;
-    if (status) status.textContent = 'Importando...';
-    try {
-      const res = await fetch('/servers/{{ server.id }}/backup/import', {
-        method: 'POST',
-        body: new FormData(form),
-      });
-      if (await handleBackupResponse(res, '✓ Importado. Pulsa ↩ Restaurar en la nueva fila.')) form.reset();
-    } catch (_) {
-      if (status) status.textContent = '✗ Error de red al importar';
-    }
-    btn.disabled = false;
+    setUploadStatus(t('js.backup.importing'));
+    const res = await act('/servers/{{ server.id }}/backup/import',
+                          {method: 'POST', body: new FormData(form), lock: [form.querySelector('button')]});
+    if (await addBackupRow(res, '✓ ' + t('js.backup.imported'))) form.reset();
   }
 
-  const ACTION_BTNS = ['btn-start', 'btn-stop', 'btn-restart'];
-  // A job may already be running when the page loads (it lives on the server, not in the page).
-  let _installing = !!document.querySelector('#install-progress[hx-get]');
+  async function deleteServer(btn) {
+    if (!confirm(t('js.server.delete_confirm'))) return;
+    // On success the panel answers HX-Redirect to the dashboard; a refusal stays on this page.
+    await act('/servers/{{ server.id }}', {method: 'DELETE', lock: [btn]});
+  }
+
+  // ── Server controls ──────────────────────────────────────────────────────
+  const CONTROL_BTNS = ['btn-start', 'btn-stop', 'btn-restart', 'btn-install'];
+  // While the install request is on its way; afterwards the page itself says whether a job runs.
+  let _installRequested = false;
+
+  // A job is running while its progress box polls (it lives on the server, not in the page).
+  // Read from the page each time: htmx 4 does not report the swap that replaces the polling box
+  // itself, so a flag set from events could stay stuck and keep the buttons locked.
+  function installing() {
+    return _installRequested || !!document.querySelector('#install-progress[hx-get]');
+  }
 
   function serverBusy() {
     return !!document.querySelector('#server-status [data-busy="1"]');
   }
 
+  function controls() {
+    return CONTROL_BTNS.map(id => document.getElementById(id)).filter(Boolean);
+  }
+
+  // The buttons the server's current state allows (from the last status fragment).
   function setActionBtns(running) {
     const start   = document.getElementById('btn-start');
     const stop    = document.getElementById('btn-stop');
     const restart = document.getElementById('btn-restart');
     const install = document.getElementById('btn-install');
     if (!start) return;
-    if (_installing || serverBusy()) {
-      start.disabled = stop.disabled = restart.disabled = true;
-      if (install) install.disabled = true;
+    if (installing() || serverBusy()) {
+      controls().forEach(b => { b.disabled = true; });
       return;
     }
     start.disabled   = running;
@@ -614,81 +576,51 @@
     if (install) install.disabled = false;
   }
 
+  function refreshActionBtns() {
+    const marker = document.querySelector('#server-status [data-running]');
+    setActionBtns(marker ? marker.dataset.running === '1' : false);
+  }
+
+  // act() re-enables what it locked; then the server's state decides what is really allowed.
+  document.addEventListener('panel:action-done', refreshActionBtns);
+
   async function confirmInstall() {
     // The server refuses (and says why) if the game is running or another job is active.
-    if (!confirm({{ ui['install.confirm']|tojson }})) return;
-
-    _installing = true;
-    // Lock all buttons immediately
-    ['btn-start','btn-stop','btn-restart','btn-install'].forEach(id => {
-      const b = document.getElementById(id);
-      if (b) b.disabled = true;
-    });
-
-    try {
-      const res = await fetch('/servers/{{ server.id }}/install', { method: 'POST' });
-      const html = await res.text();
+    if (!confirm(t('js.install.confirm'))) return;
+    _installRequested = true;
+    const res = await act('/servers/{{ server.id }}/install', {method: 'POST', lock: controls()});
+    _installRequested = false;
+    if (res) {
       const container = document.getElementById('install-progress-container');
       if (container) {
-        container.innerHTML = html;
-        // HTMX won't process dynamically injected HTML — trigger it manually
-        htmx.process(container);
+        container.innerHTML = await res.text();
+        htmx.process(container);   // the progress box polls by itself
       }
-      if (!res.ok) {   // refused (e.g. the game is running or a job is active): the message is shown above
-        _installing = false;
-        const marker = document.querySelector('#server-status [data-running]');
-        setActionBtns(marker ? marker.dataset.running === '1' : false);
-      }
-    } catch (_) {
-      const container = document.getElementById('install-progress-container');
-      if (container) container.innerHTML = '<p class="text-red-400 text-xs">Error de red al iniciar instalación.</p>';
-      _installing = false;
-      setActionBtns(false);
     }
+    refreshActionBtns();
   }
 
   function updateStatusDot(html) {
     const el = document.getElementById('server-status');
     if (!el) return;
     el.innerHTML = html;
-    const marker = el.querySelector('[data-running]');
-    if (marker) setActionBtns(marker.dataset.running === '1');
+    refreshActionBtns();
   }
 
   async function serverAction(btn, url) {
-    ACTION_BTNS.forEach(id => {
-      const b = document.getElementById(id);
-      if (b) b.disabled = true;
-    });
-    try {
-      const res = await fetch(url, { method: 'POST' });
-      const html = await res.text();
-      updateStatusDot(html);
-    } catch (_) {
-      ACTION_BTNS.forEach(id => {
-        const b = document.getElementById(id);
-        if (b) b.disabled = false;
-      });
-    }
+    const res = await act(url, {method: 'POST', lock: controls()});
+    if (res) updateStatusDot(await res.text());
   }
 
-  document.body.addEventListener('htmx:afterSwap', (evt) => {
-    if (evt.target && evt.target.id === 'server-status') {
-      const marker = evt.target.querySelector('[data-running]');
-      if (marker) setActionBtns(marker.dataset.running === '1');
-    }
-    if (evt.target && evt.target.id === 'log-output') {
+  // htmx 4 fires htmx:after:swap on the element that made the request; the swapped element is
+  // evt.detail.ctx.target.
+  document.body.addEventListener('htmx:after:swap', (evt) => {
+    const target = evt.detail && evt.detail.ctx ? evt.detail.ctx.target : null;
+    if (!target) return;
+    if (target.id === 'server-status') refreshActionBtns();
+    if (target.id === 'log-output') {
       applyLogFilter(currentFilter);
-      evt.target.scrollTop = evt.target.scrollHeight;
-    }
-    // Unlock buttons when install polling ends (progress div loses hx-get)
-    if (_installing) {
-      const prog = document.getElementById('install-progress');
-      if (prog && !prog.hasAttribute('hx-get')) {
-        _installing = false;
-        const marker = document.querySelector('#server-status [data-running]');
-        setActionBtns(marker ? marker.dataset.running === '1' : false);
-      }
+      target.scrollTop = target.scrollHeight;
     }
   });
 
@@ -698,35 +630,34 @@
     if (!el) return;
     if (!mods.length) {
       el.className = 'space-y-1 text-sm text-slate-400';
-      el.innerHTML = '<p>No hay mods instalados.</p>';
+      el.innerHTML = '<p>' + esc(t('js.mods.none')) + '</p>';
       return;
     }
     el.className = 'space-y-1 text-sm';
     el.innerHTML = mods.map(m => {
-      const key = m.id || m.name;            // remove by workshop id when available
-      const idLabel = m.id ? `Workshop ID: ${m.id}` : 'Añadido manualmente';
+      const key = String(m.id || m.name);     // remove by workshop id when available
+      const idLabel = m.id ? t('js.mods.workshop', {id: m.id}) : t('js.mods.manual');
       return `
       <div class="flex items-center justify-between bg-slate-900 rounded-lg px-3 py-2 gap-4">
         <div class="min-w-0">
-          <div class="text-white font-mono truncate">${m.name || key}</div>
-          <div class="text-xs text-slate-500">${idLabel}</div>
+          <div class="text-white font-mono truncate" translate="no">${esc(m.name || key)}</div>
+          <div class="text-xs text-slate-500">${esc(idLabel)}</div>
         </div>
-        <button onclick="removeMod('${key}')"
-                class="text-red-400 hover:text-red-300 text-xs shrink-0">✕ Eliminar</button>
+        <button data-mod="${esc(key)}" onclick="removeMod(this.dataset.mod)"
+                class="text-red-400 hover:text-red-300 text-xs shrink-0">✕ ${esc(t('js.ui.delete'))}</button>
       </div>`;
     }).join('');
   }
 
   async function loadMods() {
     const el = document.getElementById('mod-list');
-    if (el) el.innerHTML = '<p class="text-slate-500 text-xs">Cargando...</p>';
-    try {
-      const res = await fetch('/servers/{{ server.id }}/mods');
-      const data = await res.json();
-      renderModList(data.mods || []);
-    } catch (_) {
-      if (el) el.innerHTML = '<p class="text-red-400 text-xs">Error al cargar mods.</p>';
+    if (el) el.innerHTML = '<p class="text-slate-500 text-xs">' + esc(t('js.ui.loading')) + '</p>';
+    const res = await act('/servers/{{ server.id }}/mods', {quiet: true});
+    if (!res) {
+      if (el) el.innerHTML = '<p class="text-red-400 text-xs">' + esc(t('js.mods.load_failed')) + '</p>';
+      return;
     }
+    renderModList((await res.json()).mods || []);
   }
 
   async function addMod() {
@@ -734,32 +665,17 @@
     const msg = document.getElementById('mod-msg');
     const modId = (input?.value || '').trim();
     if (!modId) return;
-    if (msg) msg.textContent = '⏳ Descargando mod vía SteamCMD (puede tardar)...';
-    try {
-      const res = await fetch('/servers/{{ server.id }}/mods', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mod_id: modId }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        if (input) input.value = '';
-        if (msg) msg.textContent = `✓ Mod ${modId} añadido`;
-        loadMods();
-      } else {
-        if (msg) msg.textContent = `✗ ${data.error || 'Error'}`;
-      }
-    } catch (_) {
-      if (msg) msg.textContent = '✗ Error de red';
-    }
+    if (msg) msg.textContent = '⏳ ' + t('js.mods.downloading');
+    const res = await act('/servers/{{ server.id }}/mods', {method: 'POST', json: {mod_id: modId}});
+    if (!res) { if (msg) msg.textContent = ''; return; }
+    if (input) input.value = '';
+    if (msg) msg.textContent = '✓ ' + t('js.mods.added', {id: modId});
+    loadMods();
   }
 
   async function removeMod(modId) {
-    if (!confirm(`¿Eliminar el mod ${modId}?`)) return;
-    try {
-      const res = await fetch(`/servers/{{ server.id }}/mods/${modId}`, { method: 'DELETE' });
-      if (res.ok) loadMods();
-    } catch (_) {}
+    if (!confirm(t('js.mods.remove_confirm', {id: modId}))) return;
+    if (await act('/servers/{{ server.id }}/mods/' + encodeURIComponent(modId), {method: 'DELETE'})) loadMods();
   }
 </script>
 {% endblock %}

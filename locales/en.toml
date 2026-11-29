@@ -1,0 +1,420 @@
+# English: the source language of the panel (design D1 of change panel-foundation).
+# Every other file in this folder translates these keys; tests/unit/test_i18n_catalogs.py
+# fails when a translation is missing, empty or uses different {placeholders}.
+# Keep English ASCII: manage.py prints these texts on Windows PowerShell 5.1 consoles.
+
+[_meta]
+name = "English"
+
+[message]
+unknown = "This message comes from another panel version ({key}). Details: {details}"
+
+[state]
+not_installed = "Not installed"
+installing = "Installing"
+stopped = "Stopped"
+starting = "Starting"
+running = "Running"
+stopping = "Stopping"
+crashed = "Crashed"
+
+[exit]
+access_violation = "The game crashed with an access violation (0xC0000005). Repair the game files, then check its last lines below."
+dll_not_found = "The game could not start because a DLL it needs is missing (0xC0000135). Install the Microsoft Visual C++ Redistributable (x64) and, on Server Core, the App Compatibility feature, then start it again."
+dll_init_failed = "A DLL the game needs failed to initialise (0xC0000142). Restart the machine and start the game again; if it happens again, reinstall the Visual C++ Redistributable (x64)."
+bad_image = "The game or one of its DLLs is damaged or built for another architecture (0xC000007B). Repair the game files."
+stack_buffer_overrun = "The game stopped itself after detecting memory corruption (0xC0000409). Repair the game files and check its last lines below."
+stack_overflow = "The game crashed with a stack overflow (0xC00000FD). Check its last lines below and its configuration."
+console_closed = "The game was closed from its console (Ctrl+C or the window was closed) (0xC000013A)."
+game_error = "The game stopped with an error of its own (exit code -1). Check its configuration (ports, IP address, server name) and its last lines below."
+generic_error = "The game stopped with an error (exit code 1). Check its last lines below."
+unknown = "The game stopped with exit code {code} ({hex}). Check its last lines below."
+ended_while_panel_down = "The game ended while the panel was not running, so its exit code is unknown. Check its last lines below."
+launch_failed = "The game could not be launched: {detail}"
+
+[ui.crash]
+title = "Why the server stopped"
+last_lines = "Last lines it printed"
+
+[ui]
+run_log = "View the run log"
+job_log = "View the job log"
+
+loading = "Loading..."
+delete = "Delete"
+
+dismiss = "Dismiss"
+
+[ui.install]
+confirm = "Start the install, update or repair of this game with SteamCMD?"
+
+[server.start]
+not_installed = "The game is not installed yet. Install it first."
+already_running = "The server is already starting or running."
+
+[server.restart]
+not_stopped = "The server did not stop within a minute, so it was not started again."
+
+[server.install]
+not_supported = "This game has no automatic install."
+bad_kind = "Unknown kind of install."
+stop_first = "Stop the server before installing, updating or repairing it."
+
+[job.status]
+idle = "No install has run yet."
+
+[job.phase]
+starting = "Starting SteamCMD"
+checking = "Checking the installed files"
+preparing = "Preparing the update"
+downloading = "Downloading"
+verifying = "Verifying the download"
+committing = "Installing the files"
+finished = "Finishing"
+
+[job.cancel]
+requested = "Cancelling..."
+nothing = "There is no install to cancel."
+not_here = "This install is running from another program (manage.py) and cannot be cancelled from the panel."
+action = "Cancel"
+
+[job.busy]
+install = "An install is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+update = "An update is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+repair = "A repair is already in progress for this server (job {job}). Wait for it to finish or cancel it."
+
+[job.succeeded]
+installed = "The game was installed and verified."
+up_to_date = "The game was already up to date."
+
+[job.failed]
+not_downloaded = "SteamCMD finished but the game was not downloaded (no complete installation was found). Start the install again."
+executable_missing = "SteamCMD reported the game as installed, but its server program {executable} is missing. Run a repair."
+steamcmd = "SteamCMD failed: \"{reason}\". Last lines of its output:\n{last_lines}"
+no_subscription = "This game can only be downloaded with a Steam account that owns it, and the panel only uses the anonymous account for now. Check that the App ID is the dedicated server's, not the game's."
+missing_configuration = "Steam has no dedicated server for Windows with App ID {app_id} (it does not exist or is not available to anonymous accounts). Check the App ID."
+steamcmd_not_ready = "SteamCMD could not finish updating itself (last exit code {code}). Check the server's internet connection and start the install again."
+server_not_stopped = "The server is {state}; stop it before installing, updating or repairing."
+internal = "The install stopped because of an internal error: {detail}"
+
+[job]
+cancelled = "The install was cancelled."
+interrupted = "The install was interrupted because the panel stopped while it ran. Start it again."
+
+[job.failed.no_result]
+one = "The game was not downloaded: SteamCMD ended without reporting a result. Start the install again. Last lines of its output:\n{last_lines}"
+other = "The game was not downloaded: SteamCMD ended {count} times without reporting a result. Start the install again. Last lines of its output:\n{last_lines}"
+
+[job.failed.stalled]
+one = "SteamCMD stopped working for a minute (no output, no log entries, no files written), so it was stopped. Start the install again."
+other = "SteamCMD stopped working for {count} minutes (no output, no log entries, no files written), so it was stopped. Start the install again."
+
+[ui.language]
+label = "Language"
+change = "Change"
+invalid = "That language is not available."
+
+[nav]
+menu = "Menu"
+dashboard = "Dashboard"
+add_server = "Add server"
+settings = "Settings"
+system = "System"
+logout = "Log out"
+
+[login]
+title = "Log in"
+subtitle = "Administration panel access"
+username = "Username"
+password = "Password"
+submit = "Log in"
+failed = "Wrong username or password."
+
+[dashboard]
+title = "Servers"
+manage = "Manage"
+
+[dashboard.empty]
+title = "No servers yet"
+text = "Add your first game server to get started."
+
+[server_add]
+name = "Server name"
+name_example = "Windrose - Main server"
+type = "Server type"
+check_requirements = "Check requirements"
+path = "Install folder"
+path_help = "Folder where the server will be installed, or is already installed."
+path_manual = "Set the folder by hand"
+default_folder = "new-server"
+submit = "Create server"
+
+[js.server_add]
+install_in_settings = "Install it in Settings"
+available = "{name} available"
+missing = "{name} not found"
+
+[settings]
+title = "Hub settings"
+saved = "Settings saved."
+not_saved = "The settings were not saved; the previous ones are kept."
+save_failed = "Could not save the configuration to {path}: {reason}. Check free disk space and that the panel can write to that folder; the previous settings are unchanged."
+general = "General"
+session_hours = "Session length (hours)"
+session_hours_help = "How long a browser stays logged in."
+secret_key = "Secret key"
+secret_key_placeholder = "Leave empty to keep the current one"
+secret_key_help = "Key that signs the sessions. Change it before the panel is reachable from the network."
+paths = "System folders"
+servers_base = "Game servers folder"
+servers_base_help = "Base folder where the game servers are installed."
+backups = "Backups folder"
+data = "Data folder (database)"
+save = "Save settings"
+
+[settings.steamcmd]
+detected = "Found"
+not_detected = "Not found"
+path = "Path:"
+auto_detect = "Look in the usual folders"
+auto_detect_help = "Looks for SteamCMD in the standard locations when the exact path does not work."
+missing = "SteamCMD is not installed. Steam game servers need it."
+install_path = "Folder to install SteamCMD in"
+install = "Install SteamCMD"
+
+[js.settings]
+installing = "Installing SteamCMD..."
+
+[js.error]
+unexpected = "Unexpected error."
+
+network = "The panel could not be reached. Check the connection and try again."
+
+[system]
+title = "System status"
+refresh_note = "Updated every 3 s while this page is open."
+
+[server.steamcmd]
+missing = "SteamCMD is not installed. Install it to use Install / Update."
+loading = "SteamCMD: checking..."
+
+[server.action]
+start = "Start"
+stop = "Stop"
+restart = "Restart"
+install = "Install / Update"
+
+[server.tab]
+console = "Console"
+config = "Configuration"
+backups = "Backups"
+mods = "Mods"
+
+[server.log]
+load = "Load log"
+lines_label = "Lines to load"
+filter = "Filter:"
+all = "All"
+errors = "Errors"
+warnings = "Warnings"
+clear = "Clear"
+hint = "Press \"Load log\" to see the server's log."
+
+not_found = "Log not found."
+not_yet = "There is no log yet."
+read_failed = "The log could not be read: {reason}"
+
+[server.log.lines]
+one = "{count} line"
+other = "{count} lines"
+
+[server.config]
+stop_first = "Stop the server before saving configuration changes."
+enabled = "Enabled"
+worlds_loading = "Loading the saved worlds..."
+password_keep = "******** (leave empty to keep it)"
+save = "Save configuration"
+none = "This game has no settings that can be changed from the panel."
+
+saved = "Configuration saved."
+file_not_written = "The configuration was saved in the panel, but the game's configuration file could not be written: {reason}"
+
+invalid_number = "{field}: enter a number (for example 8 or 1.5). Nothing was saved."
+required = "{field} cannot be empty. Nothing was saved."
+invalid_choice = "{field}: choose one of the options in the list. Nothing was saved."
+
+[server.backup]
+create = "Create backup"
+upload = "Upload backup"
+import_label = "Folder or ZIP to import"
+import_placeholder = "Folder or ZIP in {folder} (or a full path)"
+import = "Import folder"
+pending = "Waiting to be imported: {names}"
+file = "File"
+date = "Date"
+size = "Size"
+actions = "Actions"
+download = "Download"
+restore = "Restore"
+restore_confirm = "Restore this backup? The server must be stopped. The current data will be overwritten."
+delete_confirm = "Delete this backup?"
+none = "No backups yet."
+
+[server.backup.format]
+title = "Backup file format"
+relative = "paths relative to the install folder"
+worlds = "worlds"
+config = "settings"
+help = "You can upload a ZIP made straight from the server's folder: the restore only extracts the relevant files and skips the rest. It also accepts an extra top folder (for example MyServer/...) and, for Enshrouded, loose save files (3ad85aea, 3ad85aea-1...) or a copy renamed as savegame_backup/. Before restoring, the current save is moved aside to savegame.pre-restore-<date>."
+
+[server.mods]
+help = "Mods are Steam Workshop numeric IDs. Restart the server after adding or removing mods for them to take effect."
+id_label = "Steam Workshop mod ID"
+id_placeholder = "Mod ID (for example 1369802940)"
+add = "Add mod"
+
+[js.ui]
+loading = "Loading..."
+delete = "Delete"
+
+dismiss = "Dismiss"
+
+[js.steamcmd]
+found = "SteamCMD found"
+missing = "SteamCMD not found"
+
+[js.worlds]
+new = "- New world (created automatically) -"
+none = "No saved worlds were found. A new one will be created when the server starts."
+failed = "The saved worlds could not be loaded."
+
+[js.worlds.found]
+one = "{count} saved world found. Pick it or choose \"New world\"."
+other = "{count} saved worlds found. Pick one or choose \"New world\"."
+
+[js.backup]
+uploading = "Uploading..."
+uploaded = "Uploaded."
+creating = "Creating the backup..."
+created = "Backup created."
+importing = "Importing..."
+imported = "Imported. Press Restore on the new row."
+
+[js.install]
+confirm = "Start the install, update or repair of this game with SteamCMD?"
+
+[js.server]
+delete_confirm = "Remove this server from the panel? (its files are not deleted)"
+
+[js.mods]
+none = "No mods installed."
+workshop = "Workshop ID: {id}"
+manual = "Added by hand"
+load_failed = "The mods could not be loaded."
+downloading = "Downloading the mod with SteamCMD (this can take a while)..."
+added = "Mod {id} added."
+remove_confirm = "Delete mod {id}?"
+
+[steamcmd]
+windows_only = "The automatic install is only available on Windows."
+target = "Destination folder: {path}"
+not_writable = "The selected folder cannot be written to. Choose another folder or check its permissions."
+downloading = "Downloading SteamCMD..."
+extracting = "Extracting the files..."
+exe_missing = "steamcmd.exe was not found after extracting the download. Try the install again."
+first_run = "Running SteamCMD for the first time (steamcmd.exe +quit)..."
+install_failed = "The SteamCMD install failed. Check the server's internet connection and try again."
+installed = "SteamCMD was installed."
+detected = "SteamCMD found"
+not_detected = "SteamCMD not found. Install it, or set its folder in Settings."
+path_not_saved = "SteamCMD was installed, but its folder could not be saved in the settings."
+
+[backup.import]
+folder_missing = "The folder does not exist on the server: {path}"
+folder_empty = "The folder is empty: {path}"
+
+nothing = "Enter a folder or ZIP to import."
+bad_type = "Only folders or .zip files can be imported."
+
+[backup.restore]
+several_copies = "The ZIP holds several copies of {name} ('{first}' and '{second}'). Leave only one save in the ZIP."
+
+stop_first = "Stop the server before restoring a backup."
+nothing_recognised = "The ZIP has no file this game recognises (see \"Backup file format\")."
+failed = "The restore failed: {reason}"
+
+[game]
+not_installed = "The game server is not installed in {path}. Install it first with Install / Update."
+
+[game.generic]
+no_executable = "Set the executable to run in the Configuration tab first."
+
+[game.mods]
+bad_id = "Invalid mod ID '{id}': it must be a numeric Steam Workshop ID."
+not_downloaded = "The downloaded mod was not found in {path}. Did the SteamCMD download fail?"
+no_pak = "Mod {id} was downloaded but has no .pak file in {path}."
+
+not_supported = "This game has no Workshop mods in the panel."
+id_missing = "Enter the mod's Steam Workshop ID."
+timeout = "The mod download took longer than {minutes} minutes and was stopped. Try again later."
+
+[game.config]
+unreadable = "{file} cannot be read ({reason}). Fix it by hand or restore a backup; it was not changed."
+
+[game.restore]
+saves_moved = "The previous save was moved aside to {path}"
+bind_ip_reset = "The bind IP '{ip}' does not belong to this machine, so it was changed to 0.0.0.0. Query port restored: {port}/UDP (open it on the router if needed)."
+
+[error]
+title = "Something went wrong"
+back = "Back to the dashboard"
+
+unexpected = "An unexpected error happened and the action was not completed. The panel log has the details; try again, and if it happens again, send the log to whoever maintains the panel."
+
+[server]
+not_found = "This server does not exist (it may have been deleted). Go back to the dashboard."
+driver_missing = "This server's game ({driver}) is not supported by this panel version. Update the panel or delete the server."
+
+[backup]
+not_found = "This backup does not exist (it may have been deleted). Reload the page."
+file_missing = "The backup's file is no longer on disk: {path}"
+
+[backup.upload]
+not_zip = "Only .zip files can be uploaded."
+corrupt = "The ZIP file is damaged or not a valid ZIP."
+
+[backup.create]
+failed = "The backup could not be created: {reason}"
+
+[backup.restore.done]
+one = "Restored {count} file. You can start the server."
+other = "Restored {count} files. You can start the server."
+
+[password]
+same_as_default = "The new password cannot be the default password. Choose another one."
+same_as_current = "The new password is the same as the current one. Choose another one."
+mismatch = "The two new passwords are different. Type the same password twice."
+
+current_wrong = "The current password is not correct."
+changed = "Password changed. Other browsers logged in with the old one have to log in again."
+
+[password.too_short]
+one = "The new password must have at least {count} character."
+other = "The new password must have at least {count} characters."
+
+[account.password]
+title = "Choose a new password"
+forced = "This panel still uses the default password. Choose your own password to continue."
+new = "New password"
+again = "New password again"
+rules = "At least 8 characters, and not the default password."
+save = "Save the new password"
+
+[settings.security]
+title = "Security"
+current = "Current password"
+change = "Change password"
+
+[login.locked]
+one = "Too many failed login attempts. Try again in {count} minute."
+other = "Too many failed login attempts. Try again in {count} minutes."

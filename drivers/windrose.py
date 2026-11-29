@@ -20,6 +20,7 @@ import shutil
 from pathlib import Path
 
 from drivers.base import GameDriver, ConfigField, UE5DriverMixin
+from core.messages import MissingPathError, message
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ logger = logging.getLogger(__name__)
 class WindroseDriver(UE5DriverMixin, GameDriver):
     driver_name = "windrose"
     display_name = "Windrose"
-    description = "Naval survival game — Unreal Engine 5, Windows only. No native RCON."
+    description = "Naval survival game - Unreal Engine 5, Windows only. No native RCON."
     steam_app_id = 4129620
     server_executable = "R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe"  # the real server, not the wrapper
     requires = ["steamcmd"]
@@ -55,10 +56,7 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
             )
             return [str(launcher), "-log"]
 
-        raise FileNotFoundError(
-            f"No se encontró ningún ejecutable del servidor en {root}. "
-            f"Instala el servidor primero usando Install / Update."
-        )
+        raise MissingPathError(message("game.not_installed", path=str(root)))
 
     def get_backup_paths(self, install_path: str) -> list[str]:
         root = Path(install_path) / "R5"
@@ -128,7 +126,7 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
                 "InviteCode",
                 "Invite Code",
                 "text",
-                placeholder="Leave empty to preserve/generated",
+                placeholder="Leave empty to keep the current or generated one",
             ),
             ConfigField("MaxPlayerCount", "Max Players", "number", default=8),
             ConfigField(
@@ -150,7 +148,7 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
                 "P2pProxyAddress",
                 "P2P Proxy Address",
                 "text",
-                placeholder="Leave empty to preserve/default",
+                placeholder="Leave empty to keep the current or default one",
             ),
         ]
 

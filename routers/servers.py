@@ -7,8 +7,11 @@ from functools import partial
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Form, Depends
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import Response, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from core import driver_texts
+from core import i18n
+from core.server_service import Refused
+from core.web import request_language, templates
 
 import database
 from auth_utils import get_current_user
@@ -23,8 +26,6 @@ from html import escape
 from core import game_runs, jobs, messages, server_service, steamcmd_job
 
 router = APIRouter()
-BASE_DIR = Path(__file__).parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 logger = logging.getLogger(__name__)
 
 
@@ -42,8 +43,16 @@ def _steamcmd_default_dir(config: dict) -> str:
 async def _get_instance_or_404(instance_id: int):
     inst = await database.get_instance(instance_id)
     if not inst:
-        raise Exception(f"Server instance {instance_id} not found")
+        raise Refused(messages.message("server.not_found"), status=404)
     return inst
+
+
+def _driver_of(inst: dict):
+    """The server's game driver, or a refusal when this panel version does not have it."""
+    driver = get_driver(inst["driver_name"])
+    if not driver:
+        raise Refused(messages.message("server.driver_missing", driver=inst["driver_name"]))
+    return driver
 
 
 # ── Server list / add ─────────────────────────────────────────────────────────
@@ -96,7 +105,7 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
     if driver:
         disk_cfg = driver.read_config_file(inst["install_path"])
         config = {**config_from_db, **disk_cfg}
-        schema = driver.get_config_schema()
+        schema = driver_texts.fields(request_language(request), driver)
     else:
         config = config_from_db
         schema = []
@@ -109,10 +118,9 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "driver": driver,
             "stats": stats,
             "runtime": row,
-            "crash_reason": messages.render(row.get("last_reason")) if row.get("last_reason") else "",
-            "install_fragment": await _install_fragment_for(instance_id),
-            "ui": {key.removeprefix("ui."): messages.render(messages.message(key))
-                   for key in messages.CATALOG if key.startswith("ui.")},
+            "crash_reason": messages.render(row.get("last_reason"), request_language(request))
+                            if row.get("last_reason") else "",
+            "install_fragment": await _install_fragment_for(instance_id, request_language(request)),
             "config": config,
             "config_schema": schema,
             "backups": backups,
@@ -135,10 +143,10 @@ async def _row(inst: dict, driver) -> dict:
 
 
 @router.get("/{instance_id}/controls", response_class=HTMLResponse)
-async def server_controls(instance_id: int, user=Depends(get_current_user)):
+async def server_controls(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
     row = await _row(inst, get_driver(inst["driver_name"]))
-    return HTMLResponse(_controls_fragment(row))
+    return HTMLResponse(_controls_fragment(row, request_language(request)))
 
 
 # ── Process control ───────────────────────────────────────────────────────────
@@ -152,22 +160,17 @@ def _start(request: Request, inst: dict, driver) -> dict:
 @router.post("/{instance_id}/start", response_class=HTMLResponse)
 async def start_server(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    driver = get_driver(inst["driver_name"])
-    if not driver:
-        return HTMLResponse('<span class="text-red-400">Driver not found</span>', status_code=400)
-    try:
-        row = await asyncio.to_thread(_start, request, inst, driver)
-    except game_runs.StartRefused as exc:
-        return _refused(server_service.Refused(exc.message))
-    return HTMLResponse(_controls_fragment(row))
+    driver = _driver_of(inst)
+    row = await asyncio.to_thread(_start, request, inst, driver)        # StartRefused: 409 alert
+    return HTMLResponse(_controls_fragment(row, request_language(request)))
 
 
 @router.post("/{instance_id}/stop", response_class=HTMLResponse)
-async def stop_server(instance_id: int, user=Depends(get_current_user)):
+async def stop_server(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
     await _row(inst, get_driver(inst["driver_name"]))
     row = await asyncio.to_thread(game_runs.stop, instance_id)
-    return HTMLResponse(_controls_fragment(row))
+    return HTMLResponse(_controls_fragment(row, request_language(request)))
 
 
 def _restart(request: Request, inst: dict, driver) -> dict:
@@ -184,16 +187,9 @@ def _restart(request: Request, inst: dict, driver) -> dict:
 @router.post("/{instance_id}/restart", response_class=HTMLResponse)
 async def restart_server(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    driver = get_driver(inst["driver_name"])
-    if not driver:
-        return HTMLResponse('<span class="text-red-400">Driver not found</span>', status_code=400)
-    try:
-        row = await asyncio.to_thread(_restart, request, inst, driver)
-    except server_service.Refused as exc:
-        return _refused(exc)
-    except game_runs.StartRefused as exc:
-        return _refused(server_service.Refused(exc.message))
-    return HTMLResponse(_controls_fragment(row))
+    driver = _driver_of(inst)
+    row = await asyncio.to_thread(_restart, request, inst, driver)
+    return HTMLResponse(_controls_fragment(row, request_language(request)))
 
 
 _STATE_STYLE = {
@@ -205,17 +201,17 @@ _STATE_STYLE = {
 }
 
 
-def _controls_fragment(row: dict) -> str:
+def _controls_fragment(row: dict, lang: str) -> str:
     """Status dot and label from the stored state; ``data-running`` keeps the page's script working."""
     state = row["state"]
     dot, colour = _STATE_STYLE.get(state, ("bg-slate-600", "text-slate-500"))
-    label = escape(messages.render(messages.message(f"state.{state}")))
+    label = escape(i18n.t(lang, f"state.{state}"))
     running = "1" if state in ACTIVE_STATES else "0"
     busy = "1" if state == "installing" else "0"
     reason = ""
     if state == "crashed" and row.get("last_reason"):
         reason = (f'<span class="text-red-400 text-xs ml-2" data-crash-reason="1">'
-                  f'{escape(messages.render(row["last_reason"]))}</span>')
+                  f'{escape(messages.render(row["last_reason"], lang))}</span>')
     return (f'<span class="w-2 h-2 rounded-full {dot} inline-block"></span>'
             f'<span class="{colour} text-xs font-medium ml-1" data-state="{state}">{label}</span>'
             f'<span class="hidden" data-running="{running}" data-busy="{busy}"></span>{reason}')
@@ -230,75 +226,65 @@ def steamcmd_command(steamcmd_path: Path) -> list[str]:
     return [str(steamcmd_path)]
 
 
-def _refused(exc: server_service.Refused) -> HTMLResponse:
-    text = escape(messages.render(exc.message))
-    return HTMLResponse(f'<p class="text-red-400 text-xs" data-refused="1">{text}</p>', status_code=exc.status)
-
-
 @router.post("/{instance_id}/install", response_class=HTMLResponse)
 async def install_server(request: Request, instance_id: int, kind: str | None = Form(None),
                          user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    driver = get_driver(inst["driver_name"])
-    if not driver:
-        return HTMLResponse('<p class="text-red-400 text-xs">Driver no encontrado.</p>', status_code=400)
+    driver = _driver_of(inst)
     if kind is not None and kind not in server_service.JOB_KINDS:
-        return _refused(server_service.Refused(messages.message("server.install.bad_kind"), status=400))
+        raise Refused(messages.message("server.install.bad_kind"), status=422)
     if getattr(driver, "steam_app_id", None) is None:
-        return HTMLResponse('<p class="text-yellow-400 text-xs">'
-                            f'{escape(messages.render(messages.message("server.install.not_supported")))}</p>')
+        raise Refused(messages.message("server.install.not_supported"))
+    await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
 
     status = detect_steamcmd(_cfg(request), include_version=False)
-    if not status["detected"]:
-        return HTMLResponse(f'<p class="text-red-400 text-xs">{escape(status["message"])}</p>', status_code=400)
-    steamcmd_path = Path(status["path"])
-    if not steamcmd_path.is_file():
-        return HTMLResponse('<p class="text-red-400 text-xs">SteamCMD no encontrado en la ruta configurada.</p>',
-                            status_code=400)
+    steamcmd_path = Path(status["path"]) if status["detected"] else None
+    if steamcmd_path is None or not steamcmd_path.is_file():
+        raise Refused(messages.message("steamcmd.not_detected"))
 
     data_dir = _cfg(request)["paths"]["data"]
-    try:
-        job, install_request = await asyncio.to_thread(
-            server_service.prepare_install, inst, driver, kind, steamcmd_command(steamcmd_path),
-            steamcmd_path.parent, data_dir)
-    except server_service.Refused as exc:
-        return _refused(exc)
+    job, install_request = await asyncio.to_thread(
+        server_service.prepare_install, inst, driver, kind, steamcmd_command(steamcmd_path),
+        steamcmd_path.parent, data_dir)
 
     task = asyncio.create_task(asyncio.to_thread(steamcmd_job.run_install_job, job["id"], install_request))
     _job_tasks.add(task)
     task.add_done_callback(_job_tasks.discard)
-    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job), polling=True))
+    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job, request_language(request)),
+                                                   polling=True))
 
 
 @router.get("/{instance_id}/install/status", response_class=HTMLResponse)
-async def install_status(instance_id: int, user=Depends(get_current_user)):
+async def install_status(request: Request, instance_id: int, user=Depends(get_current_user)):
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     job = active or await asyncio.to_thread(jobs.last_job, instance_id)
-    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job), polling=active is not None))
+    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job, request_language(request)),
+                                                   polling=active is not None))
 
 
 @router.post("/{instance_id}/install/cancel", response_class=HTMLResponse)
-async def cancel_install(instance_id: int, user=Depends(get_current_user)):
+async def cancel_install(request: Request, instance_id: int, user=Depends(get_current_user)):
+    lang = request_language(request)
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     if active is None:
-        text = escape(messages.render(messages.message("job.cancel.nothing")))
+        text = escape(i18n.t(lang, "job.cancel.nothing"))
         return HTMLResponse(_install_progress_fragment(instance_id, f'<p class="text-xs text-slate-400">{text}</p>',
                                                        polling=False))
     if not jobs.request_cancel(active["id"]):
-        return _refused(server_service.Refused(messages.message("job.cancel.not_here")))
-    text = escape(messages.render(messages.message("job.cancel.requested")))
+        raise Refused(messages.message("job.cancel.not_here"))
+    text = escape(i18n.t(lang, "job.cancel.requested"))
     return HTMLResponse(_install_progress_fragment(instance_id, f'<p class="text-xs text-amber-300">{text}</p>',
                                                    polling=True))
 
 
-def _job_html(instance_id: int, job: dict | None) -> str:
+def _job_html(instance_id: int, job: dict | None, lang: str) -> str:
     if job is None:
-        return f'<p class="text-xs text-slate-400">{escape(messages.render(messages.message("job.status.idle")))}</p>'
+        return f'<p class="text-xs text-slate-400">{escape(i18n.t(lang, "job.status.idle"))}</p>'
     if job["status"] in ("queued", "running"):
-        phase_key = f"job.phase.{job.get('phase') or 'starting'}"
-        phase = messages.render(messages.message(phase_key)) if phase_key in messages.CATALOG else job.get("phase")
-        progress = f" {job['progress']:.0f}%" if job.get("progress") is not None else ""
-        cancel = escape(messages.render(messages.message("job.cancel")))
+        phase = job.get("phase") or "starting"
+        phase = i18n.t(lang, f"job.phase.{phase}") if phase in steamcmd_job.PHASES else phase
+        progress = (" " + i18n.fmt_percent(lang, job["progress"] / 100)) if job.get("progress") is not None else ""
+        cancel = escape(i18n.t(lang, "job.cancel.action"))
         return (
             '<div class="text-xs text-slate-300 flex items-center gap-2" data-job-status="running">'
             '<span class="w-3 h-3 rounded-full border-2 border-sky-400 border-t-transparent animate-spin inline-block"></span>'
@@ -308,10 +294,10 @@ def _job_html(instance_id: int, job: dict | None) -> str:
             '</div>'
         )
     colour = {"succeeded": "text-emerald-400", "failed": "text-red-400"}.get(job["status"], "text-amber-300")
-    text = escape(messages.render(job.get("result"))).replace("\n", "<br>")
+    text = escape(messages.render(job.get("result"), lang)).replace("\n", "<br>")
     link = ""
     if job.get("log_path"):
-        label = escape(messages.render(messages.message("ui.job_log")))
+        label = escape(i18n.t(lang, "ui.job_log"))
         link = (f' <a class="underline text-slate-400" target="_blank" '
                 f'href="/servers/{instance_id}/jobs/{job["id"]}/log">{label}</a>')
     return f'<div class="text-xs {colour}" data-job-status="{job["status"]}">{text}{link}</div>'
@@ -329,13 +315,13 @@ def _install_progress_fragment(instance_id: int, html: str, polling: bool) -> st
         )
     return f'<div id="install-progress">{html}</div>'
 
-async def _install_fragment_for(instance_id: int) -> str:
+async def _install_fragment_for(instance_id: int, lang: str) -> str:
     """What the install area shows when the page loads: the active job (polling) or the last one."""
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     job = active or await asyncio.to_thread(jobs.last_job, instance_id)
     if job is None:
         return ""
-    return _install_progress_fragment(instance_id, _job_html(instance_id, job), polling=active is not None)
+    return _install_progress_fragment(instance_id, _job_html(instance_id, job, lang), polling=active is not None)
 
 
 def _log_inside(path: str | None, folder: Path) -> Path | None:
@@ -351,9 +337,9 @@ def _log_inside(path: str | None, folder: Path) -> Path | None:
     return None
 
 
-def _log_response(path: Path | None) -> PlainTextResponse:
+def _log_response(path: Path | None, lang: str) -> PlainTextResponse:
     if path is None:
-        return PlainTextResponse("Log not found.", status_code=404)
+        return PlainTextResponse(i18n.t(lang, "server.log.not_found"), status_code=404)
     return PlainTextResponse(path.read_text(encoding="utf-8", errors="replace"))
 
 
@@ -362,15 +348,16 @@ async def latest_run_log(request: Request, instance_id: int, user=Depends(get_cu
     inst = await _get_instance_or_404(instance_id)
     row = await _row(inst, get_driver(inst["driver_name"]))
     folder = Path(_cfg(request)["paths"]["data"]) / "runs" / str(instance_id)
-    return _log_response(_log_inside(row.get("run_log"), folder))
+    return _log_response(_log_inside(row.get("run_log"), folder), request_language(request))
 
 
 @router.get("/{instance_id}/jobs/{job_id}/log", response_class=PlainTextResponse)
 async def job_log(request: Request, instance_id: int, job_id: int, user=Depends(get_current_user)):
     job = await asyncio.to_thread(jobs.get_job, job_id)
+    lang = request_language(request)
     if not job or job["server_id"] != instance_id:
-        return _log_response(None)
-    return _log_response(_log_inside(job.get("log_path"), Path(_cfg(request)["paths"]["data"]) / "jobs"))
+        return _log_response(None, lang)
+    return _log_response(_log_inside(job.get("log_path"), Path(_cfg(request)["paths"]["data"]) / "jobs"), lang)
 
 
 # ── Worlds (driver-specific) ─────────────────────────────────────────────────
@@ -406,6 +393,8 @@ async def list_mods(instance_id: int, user=Depends(get_current_user)):
 def _download_and_install_mod(driver, install_path: str, steamcmd_path: str, mod_id: str) -> dict:
     """Run SteamCMD to download a workshop item, then copy its paks into Mods/.
     Blocking — call via run_in_executor."""
+    if not mod_id.isdigit():   # Workshop IDs are numbers: never hand anything else to SteamCMD
+        raise messages.MessageError(messages.message("game.mods.bad_id", id=mod_id))
     cmd = driver.get_workshop_download_command(steamcmd_path, mod_id)
     logger.info("Downloading workshop mod %s via SteamCMD", mod_id)
     result = subprocess.run(
@@ -427,55 +416,36 @@ def _download_and_install_mod(driver, install_path: str, steamcmd_path: str, mod
 
 @router.post("/{instance_id}/mods")
 async def add_mod(request: Request, instance_id: int, body: dict, user=Depends(get_current_user)):
-    inst = await database.get_instance(instance_id)
-    if not inst:
-        return JSONResponse({"error": "Instance not found"}, status_code=404)
-    try:
-        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
-    except server_service.Refused as exc:   # SteamCMD must not write the game folder twice at once
-        return JSONResponse({"error": messages.render(exc.message)}, status_code=exc.status)
-    driver = get_driver(inst["driver_name"])
-    if not driver or not hasattr(driver, "get_workshop_download_command"):
-        return JSONResponse({"error": "Este driver no soporta mods"}, status_code=400)
-    mod_id = (body.get("mod_id") or "").strip()
+    inst = await _get_instance_or_404(instance_id)
+    await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)   # one SteamCMD at a time
+    driver = _driver_of(inst)
+    if not hasattr(driver, "get_workshop_download_command"):
+        raise Refused(messages.message("game.mods.not_supported"))
+    mod_id = str(body.get("mod_id") or "").strip()
     if not mod_id:
-        return JSONResponse({"error": "Falta el ID del mod"}, status_code=400)
+        raise Refused(messages.message("game.mods.id_missing"), status=422)
 
     status = detect_steamcmd(_cfg(request), include_version=False)
     if not status["detected"]:
-        return JSONResponse(
-            {"error": "SteamCMD no detectado. Instálalo antes de descargar mods."},
-            status_code=400,
-        )
+        raise Refused(messages.message("steamcmd.not_detected"))
 
     loop = asyncio.get_running_loop()
     try:
+        # A MessageError (bad id, nothing downloaded) is answered by the shared handler (422).
         info = await loop.run_in_executor(
             None, _download_and_install_mod, driver, inst["install_path"], status["path"], mod_id
         )
-    except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
-    except FileNotFoundError as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
-    except subprocess.TimeoutExpired:
-        return JSONResponse(
-            {"error": "La descarga del mod superó el tiempo de espera (10 min)."},
-            status_code=504,
-        )
-    except Exception as e:
-        logger.exception("Error adding mod %s", mod_id)
-        return JSONResponse({"error": f"Error al instalar el mod: {e}"}, status_code=500)
+    except subprocess.TimeoutExpired as exc:
+        raise Refused(messages.message("game.mods.timeout", minutes=10), status=504) from exc
     return JSONResponse({"ok": True, "mod_id": mod_id, "mod": info})
 
 
 @router.delete("/{instance_id}/mods/{mod_id}")
 async def remove_mod(instance_id: int, mod_id: str, user=Depends(get_current_user)):
-    inst = await database.get_instance(instance_id)
-    if not inst:
-        return JSONResponse({"error": "Instance not found"}, status_code=404)
-    driver = get_driver(inst["driver_name"])
-    if not driver or not hasattr(driver, "remove_mod"):
-        return JSONResponse({"error": "Driver does not support mods"}, status_code=400)
+    inst = await _get_instance_or_404(instance_id)
+    driver = _driver_of(inst)
+    if not hasattr(driver, "remove_mod"):
+        raise Refused(messages.message("game.mods.not_supported"))
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, driver.remove_mod, inst["install_path"], mod_id)
     return JSONResponse({"ok": True, "mod_id": mod_id})
@@ -493,15 +463,15 @@ def _log_level_class(line: str) -> str:
 
 
 @router.get("/{instance_id}/logs", response_class=HTMLResponse)
-async def server_logs(instance_id: int, lines: int = 500, user=Depends(get_current_user)):
-    from html import escape
-    inst = await database.get_instance(instance_id)
-    driver = get_driver(inst["driver_name"]) if inst else None
-    log_path = driver.get_log_path(inst["install_path"]) if driver and inst else None
+async def server_logs(request: Request, instance_id: int, lines: int = 500, user=Depends(get_current_user)):
+    inst = await _get_instance_or_404(instance_id)
+    driver = get_driver(inst["driver_name"])
+    log_path = driver.get_log_path(inst["install_path"]) if driver else None
 
     if not log_path or not Path(log_path).exists():
         return HTMLResponse(
-            '<div class="text-slate-500 text-xs italic py-4">Log no disponible todavía.</div>'
+            f'<div class="text-slate-500 text-xs italic py-4">'
+            f'{escape(i18n.t(request_language(request), "server.log.not_yet"))}</div>'
         )
 
     try:
@@ -512,11 +482,58 @@ async def server_logs(instance_id: int, lines: int = 500, user=Depends(get_curre
             for line in tail
         )
         return HTMLResponse(f'<div class="log-lines font-mono text-xs">{rows}</div>')
-    except Exception as e:
-        return HTMLResponse(f'<div class="text-red-400 text-xs">Error leyendo log: {e}</div>')
+    except OSError as exc:
+        raise Refused(messages.message("server.log.read_failed", reason=str(exc)), status=500) from exc
 
 
 # ── Config ────────────────────────────────────────────────────────────────────
+
+def _number(raw: str) -> int | float:
+    """A number typed in a form: integers stay integers, decimals accept a point or a comma."""
+    text = raw.strip().replace(",", ".")
+    value = float(text)
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError(raw)
+    return int(value) if value.is_integer() and "." not in text else value
+
+
+def _config_from_form(form, schema, previous: dict, driver, lang: str) -> tuple[dict, list]:
+    """The new configuration and the problems found (spec panel-ui "Invalid configuration value")."""
+    new_config: dict = {}
+    errors: list = []
+
+    def label(field) -> str:
+        return driver_texts.text(lang, f"{driver_texts.field_key(driver, field.key)}.label", field.label)
+
+    for field in schema:
+        raw = form.get(field.key)
+        if field.type == "password":
+            new_config[field.key] = raw or previous.get(field.key, "")
+        elif field.type == "checkbox":
+            new_config[field.key] = field.key in form
+        elif field.type == "number":
+            if raw is None or not str(raw).strip():
+                new_config[field.key] = field.default
+            else:
+                try:
+                    new_config[field.key] = _number(str(raw))
+                except ValueError:
+                    errors.append(messages.message("server.config.invalid_number", field=label(field)))
+        elif field.type == "select":
+            choices = [value for value, _ in field.options]
+            if raw is None or raw == "":
+                new_config[field.key] = field.default if field.default is not None else (choices[0] if choices else "")
+            elif raw in choices:
+                new_config[field.key] = raw
+            else:
+                errors.append(messages.message("server.config.invalid_choice", field=label(field)))
+        else:
+            value = raw if raw is not None else (field.default or "")
+            if field.required and not str(value).strip():
+                errors.append(messages.message("server.config.required", field=label(field)))
+            new_config[field.key] = value
+    return new_config, errors
+
 
 @router.post("/{instance_id}/config", response_class=HTMLResponse)
 async def save_config(request: Request, instance_id: int, user=Depends(get_current_user)):
@@ -536,33 +553,21 @@ async def save_config(request: Request, instance_id: int, user=Depends(get_curre
         if disk_cfg:
             previous = disk_cfg
 
-    new_config: dict = {}
-    for field in schema:
-        if field.type == "password":
-            new_config[field.key] = form.get(field.key, "") or previous.get(field.key, "")
-        elif field.type == "checkbox":
-            new_config[field.key] = field.key in form
-        elif field.type == "number":
-            raw = form.get(field.key, "")
-            try:
-                new_config[field.key] = int(raw) if raw else field.default
-            except ValueError:
-                new_config[field.key] = field.default
-        else:
-            new_config[field.key] = form.get(field.key, field.default or "")
-
-    await database.update_instance_config(instance_id, json.dumps(new_config))
+    new_config, errors = _config_from_form(form, schema, previous, driver, request_language(request))
+    if errors:   # nothing is saved: the operator fixes the field and saves again
+        raise Refused(errors[0], status=422, details=errors[1:])
 
     if driver:
         try:
             driver.write_config_file(inst["install_path"], new_config)
-        except Exception as e:
-            return HTMLResponse(
-                f'<span class="text-yellow-400 text-xs">Saved to DB, but could not write config file: {e}</span>'
-            )
+        except messages.MessageError as exc:        # e.g. the game's file is unreadable: fix it first
+            raise Refused(exc.message) from exc
+        except OSError as exc:
+            raise Refused(messages.message("server.config.file_not_written", reason=str(exc)), status=500) from exc
+    await database.update_instance_config(instance_id, json.dumps(new_config))
 
     return HTMLResponse(
-        '<span class="text-emerald-400 text-xs">Configuration saved successfully.</span>'
+        f'<span class="text-emerald-400 text-xs">{escape(i18n.t(request_language(request), "server.config.saved"))}</span>'
     )
 
 
@@ -574,37 +579,32 @@ async def create_server_backup(
 ):
     inst = await _get_instance_or_404(instance_id)
     driver = get_driver(inst["driver_name"])
-    try:
-        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
-    except server_service.Refused as exc:   # the files are changing under SteamCMD
-        return _refused(exc)
+    await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)   # SteamCMD writes the files
 
     paths = driver.get_backup_paths(inst["install_path"]) if driver else [inst["install_path"]]
     backup_dir = _cfg(request)["paths"]["backups"]
 
     try:
         meta = await create_backup(inst["name"], paths, backup_dir, inst["install_path"])
-    except Exception as e:
-        from html import escape
-        return HTMLResponse(f'<span class="text-red-400 text-xs">Backup failed: {escape(str(e))}</span>')
+    except OSError as exc:
+        raise Refused(messages.message("backup.create.failed", reason=str(exc)), status=500) from exc
 
     backup_id = await database.create_backup_record(
         instance_id, meta["filename"], meta["path"], meta["size_bytes"]
     )
-    return HTMLResponse(backup_row_html(instance_id, backup_id, meta["filename"], meta["size_bytes"]))
+    return HTMLResponse(backup_row_html(request, instance_id, backup_id, meta["filename"], meta["size_bytes"]))
 
 
 # ── Delete server ─────────────────────────────────────────────────────────────
 
 @router.delete("/{instance_id}", response_class=HTMLResponse)
-async def delete_server(instance_id: int, user=Depends(get_current_user)):
+async def delete_server(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
-    try:
-        await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
-    except server_service.Refused as exc:
-        return _refused(exc)
+    await asyncio.to_thread(server_service.ensure_no_active_job, instance_id)
     await _row(inst, get_driver(inst["driver_name"]))
     await asyncio.to_thread(game_runs.stop, instance_id)
     await database.delete_instance(instance_id)
+    if request.headers.get("hx-request") == "true":    # the page goes to the dashboard by itself
+        return Response(status_code=204, headers={"HX-Redirect": "/"})
     return RedirectResponse(url="/", status_code=303)
 

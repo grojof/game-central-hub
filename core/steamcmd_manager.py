@@ -6,6 +6,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from core.messages import message
+
 DEFAULT_GUIDE_URL = "https://developer.valvesoftware.com/wiki/SteamCMD"
 STEAMCMD_ZIP_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 DEFAULT_INSTALL_DIR = "C:/steamcmd"
@@ -54,23 +56,25 @@ def _find_steamcmd_exe(install_dir: Path) -> Path | None:
 
 
 def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
-    logs: list[str] = []
+    """Download and initialise SteamCMD. ``message`` and the panel's own ``logs`` entries are
+    catalog messages (key + params); SteamCMD's output lines are kept as plain text."""
+    logs: list = []
 
     if os.name != "nt":
         return {
             "ok": False,
-            "message": "Instalacion automatica solo disponible en Windows.",
+            "message": message("steamcmd.windows_only"),
             "logs": logs,
         }
 
     target_dir = Path(install_dir or DEFAULT_INSTALL_DIR)
-    logs.append(f"Ruta destino: {target_dir}")
+    logs.append(message("steamcmd.target", path=str(target_dir)))
 
     writable, err = _ensure_writable_dir(target_dir)
     if not writable:
         return {
             "ok": False,
-            "message": "No se puede escribir en la ruta seleccionada.",
+            "message": message("steamcmd.not_writable"),
             "error": err,
             "logs": logs,
         }
@@ -78,10 +82,10 @@ def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
     try:
         with tempfile.TemporaryDirectory() as tmp_dir:
             zip_path = Path(tmp_dir) / "steamcmd.zip"
-            logs.append("Descargando SteamCMD...")
+            logs.append(message("steamcmd.downloading"))
             urllib.request.urlretrieve(STEAMCMD_ZIP_URL, zip_path)
 
-            logs.append("Extrayendo archivos...")
+            logs.append(message("steamcmd.extracting"))
             with zipfile.ZipFile(zip_path, "r") as zf:
                 zf.extractall(target_dir)
 
@@ -89,11 +93,11 @@ def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
         if not exe_path:
             return {
                 "ok": False,
-                "message": "No se encontro steamcmd.exe despues de extraer.",
+                "message": message("steamcmd.exe_missing"),
                 "logs": logs,
             }
 
-        logs.append("Ejecutando inicializacion (steamcmd.exe +quit)...")
+        logs.append(message("steamcmd.first_run"))
         result = subprocess.run(
             [str(exe_path), "+quit"],
             capture_output=True,
@@ -105,7 +109,7 @@ def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
     except (OSError, subprocess.TimeoutExpired, zipfile.BadZipFile) as exc:
         return {
             "ok": False,
-            "message": "Fallo la instalacion de SteamCMD.",
+            "message": message("steamcmd.install_failed"),
             "error": str(exc),
             "logs": logs,
         }
@@ -123,7 +127,7 @@ def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
     config.setdefault("paths", {})["steamcmd"] = str(target_dir)
     return {
         "ok": exe_ok,
-        "message": "SteamCMD instalado correctamente." if exe_ok else "No se encontró steamcmd.exe tras la instalación.",
+        "message": message("steamcmd.installed") if exe_ok else message("steamcmd.exe_missing"),
         "path": str(exe_path),
         "logs": logs,
     }
@@ -192,16 +196,16 @@ def detect_steamcmd(config: dict, include_version: bool = True) -> dict:
 
     if detected_path:
         version = _get_version(detected_path) if include_version else None
-        message = "SteamCMD detectado"
+        status = message("steamcmd.detected")
     else:
         version = None
-        message = "SteamCMD no encontrado. Instala y configura la ruta."
+        status = message("steamcmd.not_detected")
 
     return {
         "detected": bool(detected_path),
         "path": str(detected_path) if detected_path else None,
         "version": version,
-        "message": message,
+        "message": status,
         "guide_url": guide_url,
         "auto_detect": config.get("paths", {}).get("steamcmd_auto_detect", True),
         "checked_paths": [str(p) for p in checked_paths],

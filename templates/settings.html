@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Configuración — Game Central Hub{% endblock %}
+{% block title %}{{ t('nav.settings') }} — Game Central Hub{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl">
 
-  <h1 class="text-lg sm:text-xl font-semibold text-white mb-6">Configuración del Hub</h1>
+  <h1 class="text-lg sm:text-xl font-semibold text-white mb-6">{{ t('settings.title') }}</h1>
 
   {% if saved %}
   <div class="mb-5 flex items-center gap-2 bg-emerald-900/40 border border-emerald-700 rounded-lg px-4 py-3 text-emerald-400 text-sm">
-    <span>✓</span><span>Configuración guardada correctamente.</span>
+    <span aria-hidden="true">✓</span><span>{{ t('settings.saved') }}</span>
   </div>
   {% endif %}
 
   {% if error %}
   <div role="alert" class="mb-5 flex items-start gap-2 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm">
     <span aria-hidden="true">✕</span>
-    <span>No se ha guardado la configuración; se mantiene la anterior. {{ error }}</span>
+    <span>{{ t('settings.not_saved') }} {{ error }}</span>
   </div>
   {% endif %}
 
@@ -25,25 +25,25 @@
     <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
       <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
         <span class="w-1.5 h-4 bg-indigo-500 rounded-full inline-block"></span>
-        General
+        {{ t('settings.general') }}
       </h2>
       <div class="space-y-4">
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Horas de sesión activa</label>
-          <input name="session_expire_hours" type="number" min="1" max="720"
+          <label for="session-hours" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.session_hours') }}</label>
+          <input id="session-hours" name="session_expire_hours" type="number" min="1" max="720"
                  value="{{ cfg.app.session_expire_hours }}"
                  class="w-40 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
                         focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">Tiempo antes de que expire la sesión del navegador.</p>
+          <p class="text-xs text-slate-500 mt-1">{{ t('settings.session_hours_help') }}</p>
         </div>
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Secret key</label>
-          <input name="secret_key" type="password" placeholder="Dejar vacío para no cambiar"
+          <label for="secret-key" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.secret_key') }}</label>
+          <input id="secret-key" name="secret_key" type="password" placeholder="{{ t('settings.secret_key_placeholder') }}"
                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
                         placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">Clave para firmar sesiones. Cámbiala antes de exponer el panel a la red.</p>
+          <p class="text-xs text-slate-500 mt-1">{{ t('settings.secret_key_help') }}</p>
         </div>
 
       </div>
@@ -53,28 +53,28 @@
     <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
       <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
         <span class="w-1.5 h-4 bg-sky-500 rounded-full inline-block"></span>
-        Rutas del sistema
+        {{ t('settings.paths') }}
       </h2>
       <div class="space-y-4">
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Directorio de servidores</label>
-          <input name="servers_base" type="text" value="{{ cfg.paths.servers_base }}"
+          <label for="servers-base" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.servers_base') }}</label>
+          <input id="servers-base" name="servers_base" type="text" value="{{ cfg.paths.servers_base }}"
                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
                         focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">Ruta base donde se instalan los servidores de juego.</p>
+          <p class="text-xs text-slate-500 mt-1">{{ t('settings.servers_base_help') }}</p>
         </div>
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Directorio de backups</label>
-          <input name="backups" type="text" value="{{ cfg.paths.backups }}"
+          <label for="backups-dir" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.backups') }}</label>
+          <input id="backups-dir" name="backups" type="text" value="{{ cfg.paths.backups }}"
                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
                         focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
         </div>
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1.5">Directorio de datos (base de datos)</label>
-          <input name="data" type="text" value="{{ cfg.paths.data }}"
+          <label for="data-dir" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.data') }}</label>
+          <input id="data-dir" name="data" type="text" value="{{ cfg.paths.data }}"
                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
                         focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
         </div>
@@ -91,12 +91,12 @@
           {% if steamcmd.detected %}
             <span class="flex items-center gap-1.5 text-emerald-400">
               <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
-              Detectado
+              {{ t('settings.steamcmd.detected') }}
             </span>
           {% else %}
             <span class="flex items-center gap-1.5 text-red-400">
               <span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span>
-              No detectado
+              {{ t('settings.steamcmd.not_detected') }}
             </span>
           {% endif %}
         </span>
@@ -106,7 +106,7 @@
 
         {% if steamcmd.detected %}
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 bg-slate-900/50 rounded-lg px-3 py-2">
-          <span class="text-slate-500">Ruta:</span>
+          <span class="text-slate-500">{{ t('settings.steamcmd.path') }}</span>
           <code class="text-emerald-400 break-all">{{ cfg.paths.steamcmd }}</code>
         </div>
         {% endif %}
@@ -116,15 +116,16 @@
             <input name="steamcmd_auto_detect" type="checkbox"
                    {% if cfg.paths.get('steamcmd_auto_detect', true) %}checked{% endif %}
                    class="w-4 h-4 rounded accent-indigo-500">
-            <span class="text-sm text-slate-300">Auto-detectar en rutas comunes</span>
+            <span class="text-sm text-slate-300">{{ t('settings.steamcmd.auto_detect') }}</span>
           </label>
-          <p class="text-xs text-slate-500 mt-1 ml-6">Busca SteamCMD en ubicaciones estándar si la ruta exacta no funciona.</p>
+          <p class="text-xs text-slate-500 mt-1 ml-6">{{ t('settings.steamcmd.auto_detect_help') }}</p>
         </div>
 
         {% if not steamcmd.detected %}
         <div class="border-t border-slate-700 pt-4">
-          <p class="text-xs text-amber-400 mb-3">SteamCMD no está instalado. Es necesario para servidores de Steam.</p>
+          <p class="text-xs text-amber-400 mb-3">{{ t('settings.steamcmd.missing') }}</p>
           <div class="flex flex-wrap gap-2 items-center">
+            <label for="steamcmd-install-path" class="sr-only">{{ t('settings.steamcmd.install_path') }}</label>
             <input id="steamcmd-install-path" name="install_path" type="text"
                    value="{{ cfg.paths.get('steamcmd', 'C:/steamcmd') }}"
                    placeholder="C:/steamcmd"
@@ -134,9 +135,9 @@
                     hx-post="/api/steamcmd/install"
                     hx-include="#steamcmd-install-path"
                     hx-swap="none"
-                  hx-disabled-elt="this"
+                  hx-disable="this"
                     class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors">
-              Instalar SteamCMD
+              {{ t('settings.steamcmd.install') }}
             </button>
           </div>
           <div id="steamcmd-install-msg" class="text-xs mt-2 text-slate-500"></div>
@@ -151,11 +152,49 @@
     <div class="flex justify-stretch sm:justify-end">
       <button type="submit"
               class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors">
-        Guardar configuración
+        {{ t('settings.save') }}
       </button>
     </div>
 
   </form>
+
+  <!-- ── Security: change the admin password ─────────────────────── -->
+  <section id="security" class="mt-6 bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
+    <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
+      <span class="w-1.5 h-4 bg-rose-500 rounded-full inline-block"></span>
+      {{ t('settings.security.title') }}
+    </h2>
+    <form hx-post="/account/password" hx-target="#password-msg" hx-swap="innerHTML"
+          hx-on:htmx:after:request="if (event.detail.ctx.response && event.detail.ctx.response.status === 200) this.reset()"
+          class="space-y-4">
+      <div>
+        <label for="current-password" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.security.current') }}</label>
+        <input id="current-password" name="current" type="password" autocomplete="current-password" required
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+      <div>
+        <label for="settings-new-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.new') }}</label>
+        <input id="settings-new-password" name="new" type="password" autocomplete="new-password" required minlength="8"
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+        <p class="text-xs text-slate-500 mt-1">{{ t('account.password.rules') }}</p>
+      </div>
+      <div>
+        <label for="settings-again-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.again') }}</label>
+        <input id="settings-again-password" name="again" type="password" autocomplete="new-password" required
+               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
+                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button type="submit"
+                class="bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
+          {{ t('settings.security.change') }}
+        </button>
+        <span id="password-msg" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
 </div>
 
 <script>
@@ -163,15 +202,15 @@
   const installMsg = document.getElementById('steamcmd-install-msg');
   const installLogs = document.getElementById('steamcmd-install-logs');
 
-  installBtn?.addEventListener('htmx:beforeRequest', () => {
+  installBtn?.addEventListener('htmx:before:request', () => {
     installBtn.disabled = true;
-    if (installMsg) { installMsg.textContent = 'Instalando SteamCMD...'; installMsg.className = 'text-xs mt-2 text-slate-400'; }
+    if (installMsg) { installMsg.textContent = t('js.settings.installing'); installMsg.className = 'text-xs mt-2 text-slate-400'; }
     if (installLogs) { installLogs.classList.add('hidden'); installLogs.textContent = ''; }
   });
 
-  installBtn?.addEventListener('htmx:afterRequest', (evt) => {
+  installBtn?.addEventListener('htmx:after:request', (evt) => {
     try {
-      const data = JSON.parse(evt.detail.xhr.responseText || '{}');
+      const data = JSON.parse(evt.detail.ctx.text || '{}');
       if (installMsg) {
         installMsg.textContent = data.message || '';
         installMsg.className = data.ok ? 'text-xs mt-2 text-emerald-400' : 'text-xs mt-2 text-red-400';
@@ -183,7 +222,7 @@
       // Reload page after a moment so the status indicator refreshes
       if (data.ok) setTimeout(() => location.reload(), 1500);
     } catch (e) {
-      if (installMsg) { installMsg.textContent = 'Error inesperado.'; installMsg.className = 'text-xs mt-2 text-red-400'; }
+      if (installMsg) { installMsg.textContent = t('js.error.unexpected'); installMsg.className = 'text-xs mt-2 text-red-400'; }
     }
     if (installBtn) installBtn.disabled = false;
   });

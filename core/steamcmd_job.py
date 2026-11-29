@@ -48,6 +48,10 @@ def parse_result(text: str, app_id: int) -> Result:
 _CONTENT = re.compile(r"^\[[^\]]+\]\s+AppID (\d+) (.*)$")
 
 
+# Every phase a job reports, in order (each has a ``job.phase.<name>`` text).
+PHASES = ("starting", "checking", "preparing", "downloading", "verifying", "committing", "finished")
+
+
 def content_log_phase(line: str, app_id: int) -> str | None:
     """The phase a content-log line reports for ``app_id``, or None if it reports none."""
     match = _CONTENT.match(line.strip())
@@ -348,7 +352,7 @@ def run_install_job(job_id: int, request: InstallRequest) -> dict:
         status, result = "cancelled", messages.message("job.cancelled")
     except _Stalled:
         status, result = "failed", messages.message("job.failed.stalled",
-                                                    minutes=max(1, round(request.stall_seconds / 60)))
+                                                    count=max(1, round(request.stall_seconds / 60)))
     except Exception as exc:  # never leave a job running or the server locked in "installing"
         logger.exception("Install job %s failed unexpectedly", job_id)
         status, result = "failed", messages.message("job.failed.internal", detail=repr(exc))
@@ -390,7 +394,7 @@ def _attempt(job_id: int, request: InstallRequest, installed_before: bool, log,
             return outcome
         if outcome is not None:
             last_text = outcome[1]
-    return "failed", messages.message("job.failed.no_result", attempts=attempts, last_lines=_last_lines(last_text))
+    return "failed", messages.message("job.failed.no_result", count=attempts, last_lines=_last_lines(last_text))
 
 
 def _one_attempt(job_id: int, request: InstallRequest, installed_before: bool, log,

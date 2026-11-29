@@ -61,9 +61,10 @@ before exiting with an error.
 If it asks you to restart Windows (Server Core features), restart before starting Unreal Engine
 games.
 
-Afterwards: log in with `admin / admin`. The user already exists, so `default_admin_password` no longer
-applies: change the password with the command in [configuration.md](configuration.md), set a
-new `secret_key` in **Configuración** (settings) and restart the service.
+Afterwards: log in with `admin / admin`. The panel asks for a new password before anything else
+(at least 8 characters, not `admin`). `deploy.bat` can set it for you during the install (it runs
+`manage.py secure`, which also sets a new `secret_key`); otherwise set a new `secret_key` in
+**Settings** and restart the service.
 
 ## Update
 
@@ -77,7 +78,13 @@ database stays as it was and the service stops with a message in
 `logs\gamehub_service.err.log` saying so; the previous version of the panel still works with it.
 If you roll back to an older panel after an upgrade and it says the database is from a newer
 version, either update the panel again or put the `.bak` copy back as `hub.db` (with the service
-stopped). From your PC it is more convenient
+stopped).
+
+After updating to the version with English and Spanish (`panel-foundation`): every browser logs in
+once more (the session format changed); the copy kept is `data\hub.db.0002.bak`. The panel opens in
+Spanish when the browser prefers Spanish, in English otherwise, and the language selector in the
+sidebar keeps your choice. If the admin still uses `admin`, the next login asks for a new password.
+After 5 failed logins for a username from one computer, that computer waits 15 minutes. From your PC it is more convenient
 with `deploy.bat`, which also saves a copy of the previous version so you can roll back
 ([deploy.md](deploy.md)).
 

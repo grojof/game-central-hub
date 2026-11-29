@@ -143,22 +143,68 @@ schema versioned with Alembic and upgraded by the panel or `manage.py` at start,
 file to `hub.db.<revision>.bak`. Tables: `users`, `server_instances`, `backups`, `server_runtime`,
 `jobs`. The database is `<paths.data>/hub.db` (`C:\gamehub\data\hub.db` in production).
 
-## Operator messages (`core/messages.py`)
+## Languages (`core/i18n.py`, `locales/`)
 
-Every new operator-facing text is an English template in one catalog with a stable key; code stores
-the key and its parameters (crash reasons, job results), so the translation system of the UI
-redesign can render them in any language.
+Every text the web panel shows comes from a catalog: `locales/en.toml` is the source, `es.toml` the
+Spanish translation, one TOML file per language (keys grouped in tables, `{name}` placeholders,
+plural entries with CLDR categories). Tests fail when a translation is missing, empty or changes a
+placeholder, when code uses an unknown key, or when a page shows text that is not in the catalogs
+(a pseudo language renders every page). How to translate: [translating.md](translating.md).
 
-## Authentication
+- **Which language:** the user's saved choice (`users.language`), then the `lang` cookie (before
+  login), then the browser's `Accept-Language` (Babel's negotiation), then English. `POST
+  /language` saves the selector's choice; every page declares `<html lang>` (`core/web.py`).
+- **Where texts are produced:** templates call `t('key')` (one shared Jinja environment with the
+  `fmt_datetime`, `fmt_size`, `fmt_number` and `fmt_percent` filters, all Babel); route fragments
+  call `i18n.t(lang, ...)`; page scripts call `t('js.key')` (`static/js/panel.js` reads the `js.*`
+  texts the page embeds and picks plurals with `Intl.PluralRules`).
+- **Stored messages** (`core/messages.py`): crash reasons, job results and refusals are stored as
+  key + parameters and rendered for each reader; a key a later version removed is shown as a
+  generic text with its details. `manage.py` prints the English rendering.
+- **Game drivers** keep their English texts in the driver file; translations use derived keys
+  (`driver.<driver>.field.<key>.label`, ...) (`core/driver_texts.py`).
 
-`session` cookie signed with `itsdangerous.URLSafeTimedSerializer`. The `AuthMiddleware` in `main.py`
-validates it on every request; public routes: `/login`, `/logout`, `/static/*`. The `/ws/*`
-WebSockets validate the same cookie before accepting the connection (`routers/logs.py`).
+## Refusals and errors (`routers/errors.py`)
+
+A route refuses or fails an action by raising `Refused(message, status)` (404 not found, 409
+conflicting state, 422 invalid input, 429 too many attempts, 500 failure); `MessageError` from a
+driver or the backup code becomes 422 and any other exception 500 (logged with its traceback, never
+shown). One handler answers:
+
+- **Background requests** (`HX-Request: true`, sent by htmx and by the page scripts' `act()`): the
+  alert fragment `partials/alert.html` with `HX-Retarget: #alerts` and `HX-Reswap: afterbegin`, so
+  htmx puts it in the page's fixed `#alerts` region and never over the part of the page that asked.
+  The region is outside every polled fragment, so refreshes keep the message; a new action clears it.
+- **Full pages:** `error.html` with the message and a link to the dashboard.
+
+`act()` in `static/js/panel.js` is how page scripts call the panel: it follows `HX-Redirect`, shows
+the alert on refusals and a "could not reach the panel" alert on network errors, and re-enables the
+buttons it disabled (the server's state then decides which are allowed).
+
+## Authentication (`auth_utils.py`, `routers/auth.py`)
+
+- **Session:** an HTTP-only `session` cookie signed with `itsdangerous`, holding the user id and the
+  account's `session_version`. `AuthMiddleware` (`main.py`) checks both on every request; public
+  routes: `/login`, `/logout`, `/language`, `/static/*` (the `/ws/*` WebSockets check the cookie
+  themselves). Changing the password (panel or `manage.py secure`) increments the version, which
+  ends every other session.
+- **Without a session:** a full page gets a 302 to `/login?next=<page>`; a background request gets
+  401 with `HX-Redirect`, so the whole page goes to the login instead of a badge showing the login
+  form. `safe_next()` keeps every return address inside the panel.
+- **Default password:** the admin created from `default_admin_password`, or anyone who logs in with
+  it, is marked `must_change_password`; until a new password is set every page and action leads to
+  `/account/password`. Settings → Security changes the password with the current one. Rules
+  everywhere: 8 characters, not the default, not the current one, typed twice.
+- **Failed logins** (`LoginLimiter`, in memory): 5 failures for a username from one address in 15
+  minutes lock that pair for 15 minutes; more than 20 from one address lock the address; each lock
+  is logged with address and username. Unknown usernames cost the same bcrypt check as wrong
+  passwords.
 
 ## Templates and frontend
 
 - **Jinja2** for server-side rendering, **Tailwind CSS** compiled to `static/css/tailwind.css`.
-- **HTMX** polls the stored state (`/servers/{id}/controls`) and the job (`/install/status`); the
+- **htmx 4** (`static/js/htmx.min.js`, pinned with its SHA-256 in `static/js/vendor.json` and checked
+  by a test) polls the stored state (`/servers/{id}/controls`) and the job (`/install/status`); the
   install area and the last crash are rendered on page load, so a reload never loses them.
 
 ## Flow of a typical action: Start

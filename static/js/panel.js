@@ -1,0 +1,122 @@
+// Shared page helpers (change panel-foundation, design D2 and D6).
+//
+// t(key, params): the text of a "js.*" catalog key in the page's language, read from the
+// <script type="application/json" id="i18n"> block the server renders into every page. Plural
+// texts pick their form with the browser's CLDR rules (Intl.PluralRules), the same rules the
+// server uses through Babel.
+//
+// act(url, options): every request a page script makes. It sends HX-Request like htmx does, so
+// the panel answers refusals the same way (an alert for the #alerts region), follows HX-Redirect
+// (expired session, a deleted server), shows an alert when the panel cannot be reached, clears
+// earlier alerts when the operator starts a new action, and re-enables what it disabled.
+// It resolves to the Response when the action succeeded, or null otherwise.
+(function () {
+  const block = document.getElementById('i18n');
+  let texts = {};
+  try { texts = block ? JSON.parse(block.textContent) : {}; } catch (e) { texts = {}; }
+  const lang = document.documentElement.lang || 'en';
+  const plural = new Intl.PluralRules(lang);
+
+  window.t = function (key, params) {
+    const values = params || {};
+    let entry = texts[key];
+    if (entry === undefined) { return key; }
+    if (typeof entry === 'object') {
+      entry = entry[plural.select(Number(values.count))] || entry.other;
+    }
+    return entry.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+  };
+
+  // Numbers in the page's language (decimal comma in Spanish), like Babel does on the server.
+  window.fmtNumber = function (value, digits) {
+    return new Intl.NumberFormat(lang, {minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0})
+      .format(value);
+  };
+  window.fmtPercent = function (fraction, digits) {
+    return new Intl.NumberFormat(lang, {style: 'percent', minimumFractionDigits: digits || 0,
+                                        maximumFractionDigits: digits || 0}).format(fraction);
+  };
+
+  // Text for innerHTML: never let names or messages become markup.
+  window.esc = function (value) {
+    const span = document.createElement('span');
+    span.textContent = value === undefined || value === null ? '' : String(value);
+    return span.innerHTML;
+  };
+
+  function alertsRegion() { return document.getElementById('alerts'); }
+
+  window.clearAlerts = function () {
+    const region = alertsRegion();
+    if (region) region.replaceChildren();
+  };
+
+  // An alert built in the page (network failure): same look as the server's alert fragment.
+  window.showAlert = function (text) {
+    const region = alertsRegion();
+    if (!region) { return; }
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.dataset.alert = 'error';
+    box.className = 'flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg ' +
+                    'bg-red-950 border-red-700 text-red-200';
+    const message = document.createElement('p');
+    message.className = 'flex-1 min-w-0 whitespace-pre-line break-words';
+    message.textContent = text;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'shrink-0 opacity-70 hover:opacity-100';
+    close.setAttribute('aria-label', t('js.ui.dismiss'));
+    close.textContent = '✕';
+    close.addEventListener('click', () => box.remove());
+    box.append(message, close);
+    region.prepend(box);
+  };
+
+  window.act = async function (url, options) {
+    const opts = options || {};
+    const lock = (opts.lock || []).filter(Boolean);
+    const quiet = !!opts.quiet;                  // background reads: no alert when they fail
+    if (!quiet) { clearAlerts(); }
+    lock.forEach(el => { el.disabled = true; });
+    const headers = {'HX-Request': 'true', 'HX-Current-URL': location.href};
+    let body = opts.body;
+    if (opts.json !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(opts.json);
+    }
+    let res = null;
+    try {
+      res = await fetch(url, {method: opts.method || 'GET', headers: headers, body: body});
+    } catch (e) {
+      if (!quiet) { showAlert(t('js.error.network')); }
+    }
+    try {
+      if (!res) { return null; }
+      const redirect = res.headers.get('HX-Redirect');
+      if (redirect) { location.href = redirect; return null; }
+      if (res.headers.get('HX-Refresh') === 'true') { location.reload(); return null; }
+      if (res.ok) { return res; }
+      if (!quiet) {
+        const html = await res.text();
+        const region = alertsRegion();
+        if (res.headers.get('HX-Retarget') === '#alerts' && region) {
+          region.insertAdjacentHTML('afterbegin', html);
+        } else {
+          showAlert(t('js.error.unexpected'));
+        }
+      }
+      return null;
+    } finally {
+      lock.forEach(el => { el.disabled = false; });
+      document.dispatchEvent(new CustomEvent('panel:action-done', {detail: {url: url, ok: !!(res && res.ok)}}));
+    }
+  };
+
+  // A new action started through htmx (not a periodic GET refresh) clears the earlier alerts.
+  document.addEventListener('htmx:before:request', (evt) => {
+    const ctx = evt.detail && evt.detail.ctx;
+    const method = ctx && ctx.request ? String(ctx.request.method || 'GET').toUpperCase() : 'GET';
+    if (method !== 'GET') { clearAlerts(); }
+  });
+})();

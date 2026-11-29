@@ -5,6 +5,7 @@ import logging
 from pathlib import Path, PurePosixPath
 from datetime import datetime
 from typing import Callable, Optional
+from core.messages import MessageError, MissingPathError, message
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,7 @@ async def import_folder(server_name: str, folder: str, backup_dir: str) -> dict:
     """
     src = Path(folder)
     if not src.is_dir():
-        raise FileNotFoundError(f"La carpeta no existe en el servidor: {folder}")
+        raise MissingPathError(message("backup.import.folder_missing", path=str(folder)))
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"{safe_name(server_name)}_import_{safe_name(src.name)}_{timestamp}.zip"
@@ -104,7 +105,7 @@ async def import_folder(server_name: str, folder: str, backup_dir: str) -> dict:
                 zf.write(file, file.relative_to(src))
                 count += 1
         if count == 0:
-            raise ValueError(f"La carpeta está vacía: {folder}")
+            raise MessageError(message("backup.import.folder_empty", path=str(folder)))
 
     def _zip_folder() -> int:
         return _atomic_zip(backup_path, _fill)
@@ -178,10 +179,8 @@ def plan_restore(
     seen: dict[Path, str] = {}
     for member_name, dest in plan:
         if dest in seen:
-            raise ValueError(
-                f"El ZIP contiene varias copias de {dest.name} "
-                f"('{seen[dest]}' y '{member_name}'). Deja solo una partida en el ZIP."
-            )
+            raise MessageError(message("backup.restore.several_copies", name=dest.name,
+                                       first=seen[dest], second=member_name))
         seen[dest] = member_name
     return plan
 

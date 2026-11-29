@@ -30,7 +30,7 @@ __all__ = ["DatabaseError", "DatabaseUpgradeError", "DatabaseVersionError", "Int
            "SCHEMA_HEAD", "init_db", "migrate", "get_engine"]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-SCHEMA_HEAD = "0002"          # newest revision in migrations/versions (checked by a test)
+SCHEMA_HEAD = "0003"          # newest revision in migrations/versions (checked by a test)
 PRE_VERSIONING_REVISION = "0001"
 
 _db_path: str = ""
@@ -214,6 +214,24 @@ def update_user_password_sync(user_id: int, hashed_password: str) -> None:
     _write(update(users).where(users.c.id == user_id).values(hashed_password=hashed_password))
 
 
+def change_user_password_sync(user_id: int, hashed_password: str) -> int:
+    """Set a new password: clears the mandatory-change flag and returns the new session version,
+    which ends every session issued before (design D10, D11)."""
+    with get_engine().begin() as conn:
+        conn.execute(update(users).where(users.c.id == user_id).values(
+            hashed_password=hashed_password, must_change_password=0,
+            session_version=users.c.session_version + 1))
+        return conn.execute(select(users.c.session_version).where(users.c.id == user_id)).scalar_one()
+
+
+def set_user_language_sync(user_id: int, language: str | None) -> None:
+    _write(update(users).where(users.c.id == user_id).values(language=language))
+
+
+def set_must_change_password_sync(user_id: int, required: bool) -> None:
+    _write(update(users).where(users.c.id == user_id).values(must_change_password=1 if required else 0))
+
+
 # --- Server instances -------------------------------------------------------------------------
 
 def list_instances_sync() -> list[dict]:
@@ -296,6 +314,9 @@ get_user_by_username = _coroutine(get_user_by_username_sync)
 get_user_by_id = _coroutine(get_user_by_id_sync)
 create_user = _coroutine(create_user_sync)
 update_user_password = _coroutine(update_user_password_sync)
+change_user_password = _coroutine(change_user_password_sync)
+set_user_language = _coroutine(set_user_language_sync)
+set_must_change_password = _coroutine(set_must_change_password_sync)
 list_instances = _coroutine(list_instances_sync)
 get_instance = _coroutine(get_instance_sync)
 create_instance = _coroutine(create_instance_sync)

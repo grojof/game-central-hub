@@ -130,7 +130,9 @@ def test_restore_is_refused_while_the_game_runs(logged_in_client, generic, tmp_p
     bid = database.create_backup_record_sync(generic, "g.zip", str(archive), archive.stat().st_size)
     logged_in_client.post(f"/servers/{generic}/start")
     response = logged_in_client.post(f"/servers/{generic}/restore/{bid}")
-    assert "Detén el servidor" in response.text or response.status_code == 409
+    from core import i18n
+
+    assert response.status_code == 409 and i18n.t("en", "backup.restore.stop_first") in response.text
     logged_in_client.post(f"/servers/{generic}/stop")
 
 

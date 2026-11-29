@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -85,5 +87,45 @@ def test_the_job_log_is_served_for_its_own_server_only(logged_in_client, server,
 
 
 def test_the_install_confirmation_no_longer_promises_an_automatic_stop(logged_in_client, server):
+    from core import i18n
+
+    for lang in ("en", "es"):
+        logged_in_client.cookies.set("lang", lang)
+        page = logged_in_client.get(f"/servers/{server}").text
+        block = re.search(r'<script type="application/json" id="i18n">(.*?)</script>', page, re.S).group(1)
+        confirm = i18n.t(lang, "js.install.confirm")
+        assert json.loads(block)["js.install.confirm"] == confirm   # what the page script asks with
+        assert "autom" not in confirm.lower()       # it no longer says the server stops by itself
+
+
+def test_one_stored_result_is_shown_in_each_reader_language(logged_in_client, server):
+    # Spec panel-i18n "One result, two languages": the job result is stored as key + params.
+    job = jobs.create_job(server, "install")
+    jobs.finish_job(job["id"], "failed", messages.message("job.failed.missing_configuration", app_id=2278520))
+    english = messages.render(jobs.get_job(job["id"])["result"], "en")
+    spanish = messages.render(jobs.get_job(job["id"])["result"], "es")
+    assert english != spanish and "2278520" in english and "2278520" in spanish
+    logged_in_client.cookies.set("lang", "en")
+    assert english in logged_in_client.get(f"/servers/{server}/install/status").text
+    logged_in_client.cookies.set("lang", "es")
+    assert spanish in logged_in_client.get(f"/servers/{server}/install/status").text
+    assert spanish in logged_in_client.get(f"/servers/{server}").text
+
+
+def test_a_crash_reason_in_spanish_keeps_the_game_lines_as_printed(logged_in_client, server):
+    # Spec panel-i18n "Game output is shown as produced"
+    _crash(logged_in_client, server)
+    logged_in_client.cookies.set("lang", "es")
     page = logged_in_client.get(f"/servers/{server}").text
-    assert "se detendrá automáticamente" not in page
+    assert messages.render(messages.message("exit.game_error"), "es") in page
+    assert "Internal Error: user groups passwords must be unique" in page
+
+
+def test_the_configuration_tab_and_the_add_page_show_driver_texts_in_spanish(logged_in_client, server):
+    # Spec panel-i18n "Configuration tab in Spanish"
+    logged_in_client.cookies.set("lang", "es")
+    page = logged_in_client.get(f"/servers/{server}").text
+    assert "Contraseña del grupo Admin" in page and "Personalizada (usa gameSettings del JSON)" in page
+    assert "Admin group password" not in page
+    add = logged_in_client.get("/servers/add").text
+    assert "Genérico / personalizado" in add and "RPG de supervivencia y construcción" in add

@@ -109,13 +109,20 @@ Example output: `a3f8c2e1d4b7a09f3c2e8d1b4f7a0c3e8d2b5f9a1c4e7b0d3f6a9c2e5b8d1f4
 
 ## Change the admin password
 
-Currently: editing `config.yaml` → `default_admin_password` **only works before the first startup** (when the DB doesn't exist yet).
+`default_admin_password` is only used to create the admin user on the first start; logging in with
+it leads to a page that asks for a new password first. Afterwards change it in the panel:
+**Settings → Security** (current password, then the new one twice). Changing it logs out every
+other browser.
 
-To change it afterwards, on the server (`C:\gamehub\app`), with the `paths.data` path:
+From the server, without the panel (for example a forgotten password), `deploy.bat` → secure the
+panel, or directly:
 
 ```powershell
 cd C:\gamehub\app
-.\.venv\Scripts\python.exe -c "import asyncio, database, auth_utils; asyncio.run(database.init_db(r'C:\gamehub\data\hub.db')); u = asyncio.run(database.get_user_by_username('admin')); asyncio.run(database.update_user_password(u['id'], auth_utils.hash_password('NEW_PASSWORD'))); print('OK')"
+$env:GAMEHUB_NEW_PASSWORD_B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("NEW_PASSWORD"))
+.\.venv\Scripts\python.exe manage.py secure
+Remove-Item Env:GAMEHUB_NEW_PASSWORD_B64
+Restart-Service gamehub_service
 ```
 
-You don't need to restart the service.
+`manage.py secure` also writes a new `secret_key`, so restart the service afterwards.

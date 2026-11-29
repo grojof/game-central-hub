@@ -100,8 +100,14 @@ Assert-True (-not (Test-Path -LiteralPath (Join-Path $app "openspec"))) "the upd
 
 Write-Check "3/3 a running game survives a restart of the service and is re-attached"
 $mock = Join-Path $repoRoot "tools\mock_server.py"   # tools\ is not installed: use the checkout's copy
+# First login with the default password: the panel asks for a new one before anything else.
 $login = @{ username = "admin"; password = "admin" }
-Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -Method Post -Body $login -SessionVariable web | Out-Null
+$first = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -Method Post -Body $login -SessionVariable web
+Assert-True ($first.Content -like '*action="/account/password"*') "the first login with admin/admin asks for a new password"
+$newPassword = "e2e-" + [guid]::NewGuid().ToString("N")
+Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/account/password" -Method Post -WebSession $web `
+    -Body @{ new = $newPassword; again = $newPassword } | Out-Null
+$login = @{ username = "admin"; password = $newPassword }
 $gameDir = Join-Path $Root "gameservers\e2e-mock"
 New-Item -ItemType Directory -Force -Path $gameDir | Out-Null
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers" -Method Post -WebSession $web `

@@ -1,17 +1,15 @@
 import copy
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from core import messages
+from core.web import request_language, templates
 
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
 from core.steamcmd_manager import detect_steamcmd
 
 router = APIRouter()
-BASE_DIR = Path(__file__).parent.parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 def _cfg(request: Request) -> dict:
@@ -62,7 +60,8 @@ async def settings_save(request: Request, user=Depends(get_current_user)):
     try:
         save_config(cfg, request.app.state.config_path)
     except ConfigError as exc:
-        return _render(request, current, user, error=str(exc))
+        return _render(request, current, user,
+                       error=messages.render(exc.message, request_language(request)) if exc.message else str(exc))
 
     current.clear()
     current.update(cfg)

@@ -1,0 +1,18 @@
+<tr id="backup-{{ b.id }}" class="border-t border-slate-700">
+  <td class="py-2 pr-4 text-white break-all text-sm" translate="no">{{ b.filename }}</td>
+  <td class="py-2 pr-4 text-slate-400 text-sm whitespace-nowrap">{{ b.created_at|fmt_datetime }}</td>
+  <td class="py-2 pr-4 text-slate-400 text-sm whitespace-nowrap">{{ b.size_bytes|fmt_size }}</td>
+  <td class="py-2 whitespace-nowrap flex items-center gap-3">
+    <a href="/backups/{{ b.id }}/download" class="text-sky-400 hover:text-sky-300 text-xs">⬇ {{ t('server.backup.download') }}</a>
+    <button hx-post="/servers/{{ server_id }}/restore/{{ b.id }}"
+            hx-confirm="{{ t('server.backup.restore_confirm') }}"
+            hx-target="#restore-msg"
+            hx-swap="innerHTML"
+            class="text-amber-400 hover:text-amber-300 text-xs">↩ {{ t('server.backup.restore') }}</button>
+    <button hx-delete="/backups/{{ b.id }}"
+            hx-target="#backup-{{ b.id }}"
+            hx-swap="outerHTML"
+            hx-confirm="{{ t('server.backup.delete_confirm') }}"
+            class="text-red-400 hover:text-red-300 text-xs">✕ {{ t('ui.delete') }}</button>
+  </td>
+</tr>

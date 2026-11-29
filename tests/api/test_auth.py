@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
+from tests.helpers import ADMIN_PASSWORD
 
 
 def test_a_request_without_a_session_is_redirected_to_login(app_client):
@@ -26,7 +27,7 @@ def test_a_wrong_password_is_rejected_with_401_and_no_session(app_client):
 def test_a_correct_login_sets_a_session_cookie_that_lasts_session_expire_hours(app_client, config_data):
     response = app_client.post(
         "/login",
-        data={"username": "admin", "password": config_data["app"]["default_admin_password"]},
+        data={"username": "admin", "password": ADMIN_PASSWORD},
         follow_redirects=False,
     )
     assert response.status_code == 303

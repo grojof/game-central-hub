@@ -1,6 +1,6 @@
 import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from auth_utils import verify_session_token
+from auth_utils import session_user
 from core.process_manager import process_manager
 
 router = APIRouter()
@@ -9,8 +9,7 @@ router = APIRouter()
 @router.websocket("/ws/logs/{instance_id}")
 async def ws_logs(websocket: WebSocket, instance_id: int):
     # Validate session cookie before accepting
-    token = websocket.cookies.get("session")
-    if not token or not verify_session_token(token):
+    if not await session_user(websocket.cookies.get("session")):
         await websocket.close(code=1008)
         return
 

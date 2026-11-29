@@ -17,6 +17,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.helpers import ADMIN_PASSWORD, secure_admin
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REPO_CONFIG = REPO_ROOT / "config.yaml"
 
@@ -140,7 +142,7 @@ def guard_real_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 RUNTIME_ITEMS = ("main.py", "run.py", "manage.py", "database.py", "auth_utils.py",
-                 "core", "routers", "drivers", "templates", "static", "migrations")
+                 "core", "routers", "drivers", "templates", "static", "migrations", "locales")
 
 
 @pytest.fixture(scope="session")
@@ -168,6 +170,7 @@ def app_client(config_file: Path, guard_real_paths: None):
     import main
 
     with TestClient(main.app) as client:
+        secure_admin()      # a real password, so the panel does not ask for the mandatory change
         yield client
 
 
@@ -177,11 +180,19 @@ def logged_in_client(app_client, config_data: dict):
     response = app_client.post(
         "/login",
         data={"username": config_data["app"]["default_admin_username"],
-              "password": config_data["app"]["default_admin_password"]},
+              "password": ADMIN_PASSWORD},
         follow_redirects=False,
     )
     assert response.status_code == 303, response.text
     return app_client
+
+
+@pytest.fixture(autouse=True)
+def fresh_login_limiter(monkeypatch):
+    """Failed logins counted by one test never lock another (the limiter lives in memory)."""
+    import auth_utils
+
+    monkeypatch.setattr(auth_utils, "login_limiter", auth_utils.LoginLimiter())
 
 
 @pytest.fixture(autouse=True)

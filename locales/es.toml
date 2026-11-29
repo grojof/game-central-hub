@@ -1,0 +1,609 @@
+# Español: traducción del catálogo inglés (locales/en.toml), que es el original.
+# Mismas claves y mismos {parámetros}; tests/unit/test_i18n_catalogs.py falla si falta o sobra
+# algo. Cómo traducir: docs/translating.md.
+
+[_meta]
+name = "Español"
+
+[message]
+unknown = "Este mensaje viene de otra versión del panel ({key}). Detalles: {details}"
+
+[state]
+not_installed = "No instalado"
+installing = "Instalando"
+stopped = "Detenido"
+starting = "Arrancando"
+running = "En marcha"
+stopping = "Deteniéndose"
+crashed = "Caído"
+
+[exit]
+access_violation = "El juego se cerró por una violación de acceso (0xC0000005). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+dll_not_found = "El juego no pudo arrancar porque falta una DLL que necesita (0xC0000135). Instala Microsoft Visual C++ Redistributable (x64) y, en Server Core, la característica App Compatibility; después arráncalo de nuevo."
+dll_init_failed = "Una DLL que necesita el juego no se pudo inicializar (0xC0000142). Reinicia la máquina y arranca el juego de nuevo; si vuelve a pasar, reinstala Visual C++ Redistributable (x64)."
+bad_image = "El juego o una de sus DLL está dañado o compilado para otra arquitectura (0xC000007B). Repara los archivos del juego."
+stack_buffer_overrun = "El juego se detuvo solo al detectar memoria corrupta (0xC0000409). Repara los archivos del juego y revisa sus últimas líneas, más abajo."
+stack_overflow = "El juego se cerró por un desbordamiento de pila (0xC00000FD). Revisa sus últimas líneas, más abajo, y su configuración."
+console_closed = "El juego se cerró desde su consola (Ctrl+C o se cerró la ventana) (0xC000013A)."
+game_error = "El juego se detuvo con un error propio (código de salida -1). Revisa su configuración (puertos, dirección IP, nombre del servidor) y sus últimas líneas, más abajo."
+generic_error = "El juego se detuvo con un error (código de salida 1). Revisa sus últimas líneas, más abajo."
+unknown = "El juego se detuvo con el código de salida {code} ({hex}). Revisa sus últimas líneas, más abajo."
+ended_while_panel_down = "El juego terminó mientras el panel no estaba en marcha, así que no se sabe su código de salida. Revisa sus últimas líneas, más abajo."
+launch_failed = "No se pudo lanzar el juego: {detail}"
+
+[ui.crash]
+title = "Por qué se detuvo el servidor"
+last_lines = "Últimas líneas que escribió"
+
+[ui]
+run_log = "Ver el log de la ejecución"
+job_log = "Ver el log del trabajo"
+
+loading = "Cargando..."
+delete = "Eliminar"
+
+dismiss = "Cerrar"
+
+[ui.install]
+confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
+
+[server.start]
+not_installed = "El juego aún no está instalado. Instálalo primero."
+already_running = "El servidor ya está arrancando o en marcha."
+
+[server.restart]
+not_stopped = "El servidor no se detuvo en un minuto, así que no se volvió a arrancar."
+
+[server.install]
+not_supported = "Este juego no tiene instalación automática."
+bad_kind = "Tipo de instalación desconocido."
+stop_first = "Detén el servidor antes de instalarlo, actualizarlo o repararlo."
+
+[job.status]
+idle = "Todavía no se ha hecho ninguna instalación."
+
+[job.phase]
+starting = "Arrancando SteamCMD"
+checking = "Comprobando los archivos instalados"
+preparing = "Preparando la actualización"
+downloading = "Descargando"
+verifying = "Verificando la descarga"
+committing = "Instalando los archivos"
+finished = "Terminando"
+
+[job.cancel]
+requested = "Cancelando..."
+nothing = "No hay ninguna instalación que cancelar."
+not_here = "Esta instalación se está ejecutando desde otro programa (manage.py) y no se puede cancelar desde el panel."
+action = "Cancelar"
+
+[job.busy]
+install = "Ya hay una instalación en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+update = "Ya hay una actualización en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+repair = "Ya hay una reparación en curso en este servidor (trabajo {job}). Espera a que termine o cancélala."
+
+[job.succeeded]
+installed = "El juego se instaló y se verificó."
+up_to_date = "El juego ya estaba actualizado."
+
+[job.failed]
+not_downloaded = "SteamCMD terminó, pero el juego no se descargó (no se encontró una instalación completa). Vuelve a lanzar la instalación."
+executable_missing = "SteamCMD dio el juego por instalado, pero falta su programa de servidor {executable}. Haz una reparación."
+steamcmd = "SteamCMD falló: «{reason}». Últimas líneas de su salida:\n{last_lines}"
+no_subscription = "Este juego solo se puede descargar con una cuenta de Steam que lo tenga, y por ahora el panel solo usa la cuenta anónima. Comprueba que el App ID es el del servidor dedicado y no el del juego."
+missing_configuration = "Steam no tiene un servidor dedicado para Windows con el App ID {app_id} (no existe o no está disponible para cuentas anónimas). Comprueba el App ID."
+steamcmd_not_ready = "SteamCMD no pudo terminar de actualizarse (último código de salida {code}). Comprueba la conexión a internet del servidor y vuelve a lanzar la instalación."
+server_not_stopped = "El servidor está «{state}»; detenlo antes de instalarlo, actualizarlo o repararlo."
+internal = "La instalación se detuvo por un error interno: {detail}"
+
+[job]
+cancelled = "Se canceló la instalación."
+interrupted = "La instalación se interrumpió porque el panel se detuvo mientras se ejecutaba. Vuelve a lanzarla."
+
+[job.failed.no_result]
+one = "El juego no se descargó: SteamCMD terminó sin informar de un resultado. Vuelve a lanzar la instalación. Últimas líneas de su salida:\n{last_lines}"
+other = "El juego no se descargó: SteamCMD terminó {count} veces sin informar de un resultado. Vuelve a lanzar la instalación. Últimas líneas de su salida:\n{last_lines}"
+
+[job.failed.stalled]
+one = "SteamCMD dejó de trabajar durante un minuto (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."
+other = "SteamCMD dejó de trabajar durante {count} minutos (sin salida, sin entradas en su log y sin escribir archivos), así que se detuvo. Vuelve a lanzar la instalación."
+
+[ui.language]
+label = "Idioma"
+change = "Cambiar"
+invalid = "Ese idioma no está disponible."
+
+[nav]
+menu = "Menú"
+dashboard = "Panel"
+add_server = "Añadir servidor"
+settings = "Configuración"
+system = "Sistema"
+logout = "Cerrar sesión"
+
+[login]
+title = "Iniciar sesión"
+subtitle = "Acceso al panel de administración"
+username = "Usuario"
+password = "Contraseña"
+submit = "Entrar"
+failed = "Usuario o contraseña incorrectos."
+
+[dashboard]
+title = "Servidores"
+manage = "Gestionar"
+
+[dashboard.empty]
+title = "Sin servidores todavía"
+text = "Añade tu primer servidor de juego para empezar."
+
+[server_add]
+name = "Nombre del servidor"
+name_example = "Windrose - Servidor principal"
+type = "Tipo de servidor"
+check_requirements = "Revisar requisitos"
+path = "Carpeta de instalación"
+path_help = "Carpeta donde se instalará el servidor, o donde ya está instalado."
+path_manual = "Elegir la carpeta a mano"
+default_folder = "nuevo-servidor"
+submit = "Crear servidor"
+
+[js.server_add]
+install_in_settings = "Instálalo en Configuración"
+available = "{name} disponible"
+missing = "{name} no encontrado"
+
+[settings]
+title = "Configuración del Hub"
+saved = "Configuración guardada."
+not_saved = "No se ha guardado la configuración; se mantiene la anterior."
+save_failed = "No se pudo guardar la configuración en {path}: {reason}. Comprueba que hay espacio libre en el disco y que el panel puede escribir en esa carpeta; la configuración anterior no ha cambiado."
+general = "General"
+session_hours = "Duración de la sesión (horas)"
+session_hours_help = "Cuánto tiempo sigue iniciada la sesión en un navegador."
+secret_key = "Clave secreta"
+secret_key_placeholder = "Dejar vacío para conservar la actual"
+secret_key_help = "Clave que firma las sesiones. Cámbiala antes de que el panel sea accesible desde la red."
+paths = "Carpetas del sistema"
+servers_base = "Carpeta de los servidores de juego"
+servers_base_help = "Carpeta base donde se instalan los servidores de juego."
+backups = "Carpeta de copias de seguridad"
+data = "Carpeta de datos (base de datos)"
+save = "Guardar configuración"
+
+[settings.steamcmd]
+detected = "Encontrado"
+not_detected = "No encontrado"
+path = "Ruta:"
+auto_detect = "Buscar en las carpetas habituales"
+auto_detect_help = "Busca SteamCMD en las ubicaciones estándar si la ruta exacta no funciona."
+missing = "SteamCMD no está instalado. Lo necesitan los servidores de juegos de Steam."
+install_path = "Carpeta donde instalar SteamCMD"
+install = "Instalar SteamCMD"
+
+[js.settings]
+installing = "Instalando SteamCMD..."
+
+[js.error]
+unexpected = "Error inesperado."
+
+network = "No se pudo contactar con el panel. Comprueba la conexión y vuelve a intentarlo."
+
+[system]
+title = "Estado del sistema"
+refresh_note = "Se actualiza cada 3 s mientras esta página está abierta."
+
+[server.steamcmd]
+missing = "SteamCMD no está instalado. Instálalo para poder usar Instalar / Actualizar."
+loading = "SteamCMD: comprobando..."
+
+[server.action]
+start = "Arrancar"
+stop = "Detener"
+restart = "Reiniciar"
+install = "Instalar / Actualizar"
+
+[server.tab]
+console = "Consola"
+config = "Configuración"
+backups = "Copias de seguridad"
+mods = "Mods"
+
+[server.log]
+load = "Cargar log"
+lines_label = "Líneas que cargar"
+filter = "Filtro:"
+all = "Todo"
+errors = "Errores"
+warnings = "Avisos"
+clear = "Limpiar"
+hint = "Pulsa «Cargar log» para ver el log del servidor."
+
+not_found = "No se encontró el log."
+not_yet = "Todavía no hay log."
+read_failed = "No se pudo leer el log: {reason}"
+
+[server.log.lines]
+one = "{count} línea"
+other = "{count} líneas"
+
+[server.config]
+stop_first = "Detén el servidor antes de guardar cambios de configuración."
+enabled = "Activado"
+worlds_loading = "Cargando las partidas guardadas..."
+password_keep = "******** (déjalo vacío para conservarla)"
+save = "Guardar configuración"
+none = "Este juego no tiene ajustes que se puedan cambiar desde el panel."
+
+saved = "Configuración guardada."
+file_not_written = "La configuración se guardó en el panel, pero no se pudo escribir el archivo de configuración del juego: {reason}"
+
+invalid_number = "{field}: escribe un número (por ejemplo 8 o 1,5). No se ha guardado nada."
+required = "{field} no puede estar vacío. No se ha guardado nada."
+invalid_choice = "{field}: elige una de las opciones de la lista. No se ha guardado nada."
+
+[server.backup]
+create = "Crear copia"
+upload = "Subir copia"
+import_label = "Carpeta o ZIP que importar"
+import_placeholder = "Carpeta o ZIP en {folder} (o una ruta completa)"
+import = "Importar carpeta"
+pending = "Pendientes de importar: {names}"
+file = "Archivo"
+date = "Fecha"
+size = "Tamaño"
+actions = "Acciones"
+download = "Descargar"
+restore = "Restaurar"
+restore_confirm = "¿Restaurar esta copia? El servidor debe estar detenido. Se sobrescribirán los datos actuales."
+delete_confirm = "¿Eliminar esta copia?"
+none = "Todavía no hay copias de seguridad."
+
+[server.backup.format]
+title = "Formato del archivo de copia"
+relative = "rutas relativas a la carpeta de instalación"
+worlds = "mundos"
+config = "ajustes"
+help = "Puedes subir un ZIP hecho directamente desde la carpeta del servidor: la restauración solo extrae los archivos que importan y omite el resto. También acepta una carpeta raíz extra (por ejemplo MiServidor/...) y, en Enshrouded, los archivos de partida sueltos (3ad85aea, 3ad85aea-1...) o una copia renombrada como savegame_backup/. Antes de restaurar, la partida actual se aparta en savegame.pre-restore-<fecha>."
+
+[server.mods]
+help = "Los mods son IDs numéricos de Steam Workshop. Reinicia el servidor después de añadir o quitar mods para que surtan efecto."
+id_label = "ID del mod en Steam Workshop"
+id_placeholder = "ID del mod (por ejemplo 1369802940)"
+add = "Añadir mod"
+
+[js.ui]
+loading = "Cargando..."
+delete = "Eliminar"
+
+dismiss = "Cerrar"
+
+[js.steamcmd]
+found = "SteamCMD encontrado"
+missing = "SteamCMD no encontrado"
+
+[js.worlds]
+new = "- Partida nueva (se crea automáticamente) -"
+none = "No se encontraron partidas guardadas. Se creará una nueva al arrancar el servidor."
+failed = "No se pudieron cargar las partidas guardadas."
+
+[js.worlds.found]
+one = "{count} partida guardada encontrada. Elígela o elige «Partida nueva»."
+other = "{count} partidas guardadas encontradas. Elige una o «Partida nueva»."
+
+[js.backup]
+uploading = "Subiendo..."
+uploaded = "Subida."
+creating = "Creando la copia..."
+created = "Copia creada."
+importing = "Importando..."
+imported = "Importada. Pulsa Restaurar en la fila nueva."
+
+[js.install]
+confirm = "¿Empezar la instalación, actualización o reparación de este juego con SteamCMD?"
+
+[js.server]
+delete_confirm = "¿Quitar este servidor del panel? (sus archivos no se borran)"
+
+[js.mods]
+none = "No hay mods instalados."
+workshop = "ID de Workshop: {id}"
+manual = "Añadido a mano"
+load_failed = "No se pudieron cargar los mods."
+downloading = "Descargando el mod con SteamCMD (puede tardar un rato)..."
+added = "Mod {id} añadido."
+remove_confirm = "¿Eliminar el mod {id}?"
+
+[steamcmd]
+windows_only = "La instalación automática solo está disponible en Windows."
+target = "Carpeta de destino: {path}"
+not_writable = "No se puede escribir en la carpeta elegida. Elige otra carpeta o revisa sus permisos."
+downloading = "Descargando SteamCMD..."
+extracting = "Extrayendo los archivos..."
+exe_missing = "No se encontró steamcmd.exe después de extraer la descarga. Vuelve a intentar la instalación."
+first_run = "Ejecutando SteamCMD por primera vez (steamcmd.exe +quit)..."
+install_failed = "La instalación de SteamCMD falló. Comprueba la conexión a internet del servidor y vuelve a intentarlo."
+installed = "SteamCMD se instaló."
+detected = "SteamCMD encontrado"
+not_detected = "SteamCMD no encontrado. Instálalo o indica su carpeta en Configuración."
+path_not_saved = "SteamCMD se instaló, pero no se pudo guardar su carpeta en la configuración."
+
+[backup.import]
+folder_missing = "La carpeta no existe en el servidor: {path}"
+folder_empty = "La carpeta está vacía: {path}"
+
+nothing = "Indica una carpeta o un ZIP que importar."
+bad_type = "Solo se pueden importar carpetas o archivos .zip."
+
+[backup.restore]
+several_copies = "El ZIP contiene varias copias de {name} ('{first}' y '{second}'). Deja solo una partida en el ZIP."
+
+stop_first = "Detén el servidor antes de restaurar una copia."
+nothing_recognised = "El ZIP no tiene ningún archivo que este juego reconozca (mira «Formato del archivo de copia»)."
+failed = "La restauración falló: {reason}"
+
+[driver.conan_exiles_enhanced]
+name = "Conan Exiles Enhanced"
+description = "Conan Exiles - remasterización en Unreal Engine 5 (mayo de 2026). Solo Steam. Sin RCON nativo."
+
+[driver.conan_exiles_enhanced.field.servername]
+label = "Nombre del servidor"
+help = "Se muestra en la lista de servidores de Steam."
+placeholder = "Mi servidor de Conan Exiles"
+
+[driver.conan_exiles_enhanced.field.maxplayers]
+label = "Jugadores máximos"
+
+[driver.conan_exiles_enhanced.field.serverpassword]
+label = "Contraseña del servidor"
+placeholder = "Vacío = servidor público"
+
+[driver.conan_exiles_enhanced.field.port]
+label = "Puerto del juego"
+help = "Puerto UDP del juego. Abre este puerto en el firewall."
+
+[driver.conan_exiles_enhanced.field.queryport]
+label = "Puerto de consulta de Steam"
+help = "Puerto de consulta de Steam (ServerQueryPort en Engine.ini)."
+
+[driver.conan_exiles_enhanced.field.adminpassword]
+label = "Contraseña de administrador"
+placeholder = "Contraseña para usar /admin en el juego"
+
+[driver.conan_exiles_enhanced.field.pvpenabled]
+label = "PvP activado"
+
+[driver.conan_exiles_enhanced.field.maxnudity]
+label = "Desnudez máxima"
+
+[driver.conan_exiles_enhanced.field.maxnudity.option]
+0 = "Ninguna"
+1 = "Parcial"
+2 = "Completa"
+
+[driver.conan_exiles_enhanced.field.serverregion]
+label = "Región del servidor"
+
+[driver.conan_exiles_enhanced.field.serverregion.option]
+0 = "Europa"
+1 = "Norteamérica"
+2 = "Asia"
+3 = "Oceanía"
+4 = "Sudamérica"
+5 = "Japón"
+
+[driver.conan_exiles_enhanced.field.communityid]
+label = "Tipo de comunidad"
+
+[driver.conan_exiles_enhanced.field.communityid.option]
+0 = "Ninguna"
+1 = "Purista"
+2 = "Relajada"
+3 = "Hardcore"
+4 = "Rol"
+5 = "Experimental"
+
+[driver.conan_exiles_enhanced.field.servermessageoftheday]
+label = "Mensaje del día"
+placeholder = "¡Bienvenido al servidor!"
+
+[driver.conan_exiles_enhanced.field.isbattleyeenabled]
+label = "Antitrampas BattlEye"
+
+[driver.conan_exiles_enhanced.field.logoutcharactersremainintheworld]
+label = "Los personajes siguen en el mundo al desconectarse"
+
+[driver.conan_exiles_enhanced.field.playerxpratemultiplier]
+label = "Ritmo de experiencia"
+help = "Multiplicador de experiencia (Game.ini). 1 = normal."
+
+[driver.conan_exiles_enhanced.field.harvestamountmultiplier]
+label = "Ritmo de recolección"
+help = "Multiplicador de recolección (Game.ini). 1 = normal."
+
+[driver.conan_exiles_enhanced.field.itemspoilratescale]
+label = "Deterioro de objetos"
+help = "Velocidad a la que se estropean los objetos (Game.ini). 1 = normal."
+
+[driver.conan_exiles_enhanced.field.daycyclespeedscale]
+label = "Velocidad del ciclo de día"
+help = "Velocidad del ciclo de día y noche (Game.ini). 1 = normal."
+
+[driver.enshrouded]
+name = "Enshrouded"
+description = "RPG de supervivencia y construcción (Keen Games). Solo Windows. Sin RCON ni parada ordenada."
+
+[driver.enshrouded.field.servername]
+label = "Nombre del servidor"
+placeholder = "Mi servidor de Enshrouded"
+
+[driver.enshrouded.field.slotcount]
+label = "Jugadores máximos"
+help = "De 1 a 16 jugadores."
+
+[driver.enshrouded.field.queryport]
+label = "Puerto de consulta (UDP)"
+help = "Único puerto del juego. El driver abre la regla UDP en el firewall de Windows al arrancar."
+
+[driver.enshrouded.field.ip]
+label = "IP de escucha"
+placeholder = "0.0.0.0"
+
+[driver.enshrouded.field.gamesettingspreset]
+label = "Dificultad predefinida"
+help = "Con «Personalizada» se usan los valores de gameSettings editados a mano en el JSON."
+
+[driver.enshrouded.field.gamesettingspreset.option]
+default = "Predeterminada"
+relaxed = "Relajada"
+hard = "Difícil"
+survival = "Supervivencia"
+custom = "Personalizada (usa gameSettings del JSON)"
+
+[driver.enshrouded.field.enablevoicechat]
+label = "Chat de voz"
+
+[driver.enshrouded.field.voicechatmode]
+label = "Modo del chat de voz"
+
+[driver.enshrouded.field.voicechatmode.option]
+proximity = "Proximidad"
+global = "Global"
+
+[driver.enshrouded.field.enabletextchat]
+label = "Chat de texto"
+
+[driver.enshrouded.field.adminpassword]
+label = "Contraseña del grupo Admin"
+help = "Expulsar y vetar, inventarios, editar el mundo y las bases."
+placeholder = "Vacío = conservar la actual"
+
+[driver.enshrouded.field.friendpassword]
+label = "Contraseña del grupo Friend"
+help = "Puede construir y abrir inventarios."
+placeholder = "Vacío = conservar la actual"
+
+[driver.enshrouded.field.guestpassword]
+label = "Contraseña del grupo Guest"
+help = "Solo jugar; sin permisos de edición."
+placeholder = "Vacío = conservar la actual"
+
+[driver.generic]
+name = "Genérico / personalizado"
+description = "Cualquier ejecutable. Configura a mano el comando de arranque y sus argumentos."
+
+[driver.generic.field.executable]
+label = "Ruta del ejecutable"
+help = "Ruta completa del ejecutable del servidor."
+placeholder = "C:/gameservers/mygame/server.exe"
+
+[driver.generic.field.arguments]
+label = "Argumentos de arranque"
+help = "Argumentos separados por espacios que se añaden al ejecutable."
+placeholder = "--port 7777 --maxplayers 20"
+
+[driver.windrose]
+name = "Windrose"
+description = "Juego de supervivencia naval - Unreal Engine 5, solo Windows. Sin RCON nativo."
+
+[driver.windrose.field.servername]
+label = "Nombre del servidor"
+placeholder = "Mi servidor de Windrose"
+
+[driver.windrose.field.invitecode]
+label = "Código de invitación"
+placeholder = "Déjalo vacío para conservar el actual o el generado"
+
+[driver.windrose.field.maxplayercount]
+label = "Jugadores máximos"
+
+[driver.windrose.field.ispasswordprotected]
+label = "Protegido con contraseña"
+
+[driver.windrose.field.password]
+label = "Contraseña del servidor"
+placeholder = "Déjala vacía para no usar contraseña"
+
+[driver.windrose.field.worldislandid]
+label = "ID de la isla del mundo"
+placeholder = "Debe coincidir con el IslandId de WorldDescription.json"
+
+[driver.windrose.field.p2pproxyaddress]
+label = "Dirección del proxy P2P"
+placeholder = "Déjala vacía para conservar la actual o la predeterminada"
+
+[game]
+not_installed = "El servidor del juego no está instalado en {path}. Instálalo primero con Instalar / Actualizar."
+
+[game.generic]
+no_executable = "Indica primero el ejecutable que se debe arrancar en la pestaña Configuración."
+
+[game.mods]
+bad_id = "ID de mod no válido «{id}»: debe ser un ID numérico de Steam Workshop."
+not_downloaded = "No se encontró el mod descargado en {path}. ¿Falló la descarga de SteamCMD?"
+no_pak = "El mod {id} se descargó, pero no tiene ningún archivo .pak en {path}."
+
+not_supported = "Este juego no tiene mods de Workshop en el panel."
+id_missing = "Indica el ID del mod en Steam Workshop."
+timeout = "La descarga del mod tardó más de {minutes} minutos y se detuvo. Vuelve a intentarlo más tarde."
+
+[game.config]
+unreadable = "No se puede leer {file} ({reason}). Corrígelo a mano o restaura una copia; no se ha modificado."
+
+[game.restore]
+saves_moved = "La partida anterior se apartó en {path}"
+bind_ip_reset = "La IP de escucha «{ip}» no pertenece a esta máquina, así que se cambió a 0.0.0.0. Puerto de consulta restaurado: {port}/UDP (ábrelo en el router si hace falta)."
+
+[error]
+title = "Algo ha ido mal"
+back = "Volver al panel"
+
+unexpected = "Ha ocurrido un error inesperado y la acción no se ha completado. El log del panel tiene los detalles; vuelve a intentarlo y, si se repite, envía el log a quien mantiene el panel."
+
+[server]
+not_found = "Este servidor no existe (puede que se haya eliminado). Vuelve al panel."
+driver_missing = "Esta versión del panel no admite el juego de este servidor ({driver}). Actualiza el panel o elimina el servidor."
+
+[backup]
+not_found = "Esta copia no existe (puede que se haya eliminado). Recarga la página."
+file_missing = "El archivo de la copia ya no está en el disco: {path}"
+
+[backup.upload]
+not_zip = "Solo se pueden subir archivos .zip."
+corrupt = "El archivo ZIP está dañado o no es un ZIP válido."
+
+[backup.create]
+failed = "No se pudo crear la copia: {reason}"
+
+[backup.restore.done]
+one = "Restaurado {count} archivo. Ya puedes arrancar el servidor."
+other = "Restaurados {count} archivos. Ya puedes arrancar el servidor."
+
+[password]
+same_as_default = "La contraseña nueva no puede ser la contraseña por defecto. Elige otra."
+same_as_current = "La contraseña nueva es igual que la actual. Elige otra."
+mismatch = "Las dos contraseñas nuevas no coinciden. Escribe la misma contraseña dos veces."
+
+current_wrong = "La contraseña actual no es correcta."
+changed = "Contraseña cambiada. Los demás navegadores que usaban la anterior tendrán que volver a iniciar sesión."
+
+[password.too_short]
+one = "La contraseña nueva debe tener al menos {count} carácter."
+other = "La contraseña nueva debe tener al menos {count} caracteres."
+
+[account.password]
+title = "Elige una contraseña nueva"
+forced = "Este panel sigue usando la contraseña por defecto. Elige tu propia contraseña para continuar."
+new = "Contraseña nueva"
+again = "Repite la contraseña nueva"
+rules = "Al menos 8 caracteres, y que no sea la contraseña por defecto."
+save = "Guardar la contraseña nueva"
+
+[settings.security]
+title = "Seguridad"
+current = "Contraseña actual"
+change = "Cambiar la contraseña"
+
+[login.locked]
+one = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minuto."
+other = "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minutos."

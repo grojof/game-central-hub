@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from tests.conftest import REPO_CONFIG, _hash
+from tests.helpers import ADMIN_PASSWORD, secure_admin
 
 
 def _read(path):
@@ -51,7 +52,8 @@ def test_saving_settings_keeps_keys_the_panel_does_not_know(config_data, config_
     config_data["custom_section"] = {"owner_note": "keep me"}
     config_file.write_text(yaml.safe_dump(config_data, sort_keys=False), encoding="utf-8")
     with TestClient(main.app) as client:
-        client.post("/login", data={"username": "admin", "password": config_data["app"]["default_admin_password"]},
+        secure_admin()
+        client.post("/login", data={"username": "admin", "password": ADMIN_PASSWORD},
                     follow_redirects=False)
         client.post("/settings", data={"session_expire_hours": "3"})
     assert _read(config_file)["custom_section"] == {"owner_note": "keep me"}
@@ -70,7 +72,10 @@ def test_failed_settings_save_reports_the_error_and_changes_nothing(logged_in_cl
     response = logged_in_client.post("/settings", data={"session_expire_hours": "7"})
     assert config_file.read_bytes() == before
     assert "No space left on device" in response.text
-    assert "guardada correctamente" not in response.text  # no false success message
+    from core import i18n
+
+    assert i18n.t("en", "settings.saved") not in response.text  # no false success message
+    assert i18n.t("en", "settings.not_saved") in response.text
     assert logged_in_client.app.state.config["app"]["session_expire_hours"] == 1  # memory unchanged
 
 

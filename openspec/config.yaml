@@ -33,7 +33,8 @@ context: |
   - Single admin user, forced password change on first login; panel is LAN/VPN only, with login
     rate limiting.
   - UE5 on Server Core: verify dsound.dll on a clean VM; never redistribute OS DLLs.
-  - Migrate to htmx 2.x. UI translated with English as default and Spanish (capability panel-i18n).
+  - htmx 4.x (owner's decision in change panel-foundation; replaces the earlier htmx 2.x plan). UI
+  translated with English as the source and Spanish (capability panel-i18n).
   - No baseline specs of current behaviour: each change writes the target requirements.
   - Stay on Python 3.14; ship the embeddable Python distribution to remove the system Python install.
   - Never commit or release third-party binaries (VC++/DirectX installers, SteamCMD, OS DLLs, tool

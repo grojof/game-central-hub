@@ -40,11 +40,16 @@ py -3.14 -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe -m pytest                # whole suite
 .\.venv\Scripts\python.exe -m pytest -m integration # only tests that start real processes
+.\.venv\Scripts\python.exe -m pytest -m browser     # only the browser tests (real panel + Edge)
+.\.venv\Scripts\python.exe -m pytest -m "not browser" # everything except the browser tests
 .\.venv\Scripts\python.exe -m pytest --cov          # with coverage and the minimum (ratchet)
 ```
 
 - Marker `integration`: tests that start real child processes (slower). The product and CI are
   Windows only, so there is no platform marker: every test runs on Windows.
+- Marker `browser` (`tests/browser`): starts the real panel in its own process and drives it with
+  the Microsoft Edge installed on Windows 11 (headless, through Playwright); no browser is
+  downloaded. `GAMEHUB_BROWSER_CHANNEL=chrome` uses an installed Chrome instead.
 - Warnings are errors (`filterwarnings = error` in `pyproject.toml`): fix the cause, don't ignore it.
 - The tests never read or write the repository's `config.yaml` or real folders such as
   `C:\gamehub`: each test gets a temporary configuration through `GAMEHUB_CONFIG` and the suite

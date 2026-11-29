@@ -87,14 +87,16 @@ def test_import_folder_zips_the_folder_contents_relative_to_it(tmp_path):
 
 def test_import_of_an_empty_folder_fails_and_leaves_nothing(tmp_path):
     (tmp_path / "empty").mkdir()
-    with pytest.raises(ValueError, match="vac"):
+    with pytest.raises(ValueError) as excinfo:
         asyncio.run(bm.import_folder("Srv", str(tmp_path / "empty"), str(tmp_path / "bk")))
+    assert excinfo.value.message["key"] == "backup.import.folder_empty"
     assert list((tmp_path / "bk").iterdir()) == []
 
 
 def test_import_of_a_missing_folder_fails(tmp_path):
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(FileNotFoundError) as excinfo:
         asyncio.run(bm.import_folder("Srv", str(tmp_path / "nope"), str(tmp_path / "bk")))
+    assert excinfo.value.message == {"key": "backup.import.folder_missing", "params": {"path": str(tmp_path / "nope")}}
 
 
 # --- plan_restore / apply_restore ---------------------------------------------------------
@@ -139,8 +141,9 @@ def test_the_driver_fallback_places_loose_files(tmp_path, install):
 
 def test_two_entries_for_the_same_destination_are_refused(tmp_path, install):
     z = _zip(tmp_path / "b.zip", {"savegame/w1": b"new", "copy_a/savegame/w1": b"old"})
-    with pytest.raises(ValueError, match="varias copias"):
+    with pytest.raises(ValueError) as excinfo:
         bm.plan_restore(z, install, _allowed(install))
+    assert excinfo.value.message["key"] == "backup.restore.several_copies"
 
 
 def test_zip_slip_entries_are_never_planned(tmp_path, install):

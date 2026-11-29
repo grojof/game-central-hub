@@ -125,8 +125,11 @@ def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _crash_at_launch(server_id: int, log: LogWriter, detail: str) -> dict[str, Any]:
-    reason = messages.message("exit.launch_failed", detail=detail)
+def _crash_at_launch(server_id: int, log: LogWriter, error: Exception) -> dict[str, Any]:
+    # A driver error that is a catalog message (e.g. "not installed") is the reason itself, so it is
+    # shown in the reader's language; anything else is the launch failure with its detail.
+    reason = (error.message if isinstance(error, messages.MessageError)
+              else messages.message("exit.launch_failed", detail=str(error)))
     log.write(f"Could not launch: {messages.render(reason)}")
     log.close()
     return runtime.transition(server_id, State.CRASHED, last_reason=reason, last_exit_code=None,
@@ -155,7 +158,7 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
             driver.pre_start(install_path)
             command = driver.get_start_command(install_path, config)
         except Exception as exc:
-            return _crash_at_launch(server_id, log, str(exc))
+            return _crash_at_launch(server_id, log, exc)
         log.write("Starting: " + " ".join(str(part) for part in command))
         game_log = driver.get_log_path(install_path) if hasattr(driver, "get_log_path") else None
         tails = [("console", _Tail(console, from_start=True))]
@@ -164,7 +167,7 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
         try:
             info = game_process.launch(command, cwd=install_path, console_log=console)
         except game_process.LaunchError as exc:
-            return _crash_at_launch(server_id, log, str(exc))
+            return _crash_at_launch(server_id, log, exc)
 
         identity = Identity(info.pid, info.create_time or 0.0, info.exe)
         handle = ProcessHandle(info.handle, info.pid) if info.handle else process_watch.open_verified(identity)

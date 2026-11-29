@@ -115,6 +115,23 @@ def test_secure_changes_the_admin_password(run_manage, monkeypatch, config_data)
     assert verify_password("Contraseña-ñ-123", user["hashed_password"])
 
 
+def test_secure_ends_the_sessions_and_counts_as_replacing_the_default(run_manage, monkeypatch):
+    # Specs panel-auth "Password already set with manage.py" and D10: old sessions end.
+    import asyncio
+
+    import database
+
+    monkeypatch.setenv("GAMEHUB_NEW_PASSWORD_B64", base64.b64encode(b"first-password-1").decode())
+    assert run_manage("secure")[0] == 0
+    before = asyncio.run(database.get_user_by_username("admin"))
+    database.set_must_change_password_sync(before["id"], True)
+    monkeypatch.setenv("GAMEHUB_NEW_PASSWORD_B64", base64.b64encode(b"second-password-2").decode())
+    assert run_manage("secure")[0] == 0
+    after = asyncio.run(database.get_user_by_username("admin"))
+    assert after["session_version"] == before["session_version"] + 1
+    assert after["must_change_password"] == 0
+
+
 def test_output_is_ascii_only(run_manage, monkeypatch):
     # The deploy tool reads this output through PowerShell remoting pipes.
     code, out = run_manage("create-server", "--driver", "no-such-game", "--name", "Ñandú")
