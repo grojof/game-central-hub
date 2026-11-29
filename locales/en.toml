@@ -270,6 +270,14 @@ advice = "Windows Server with Desktop Experience includes it. The panel never co
 missing = "SteamCMD is not installed. Install it to use Install / Update."
 loading = "SteamCMD: checking..."
 
+[server.game_update]
+pending = "A game update is available (build {installed} to {latest})."
+up_to_date = "The game is up to date."
+checked = "Checked on {at}."
+never = "Not checked yet: the panel checks the game once a day."
+check_now = "Check now"
+busy = "The game can be checked when no install, update or repair is running. Try again when it ends."
+
 [server.action]
 start = "Start"
 stop = "Stop"
@@ -336,6 +344,8 @@ delete_confirm = "Delete this backup?"
 none = "No backups yet."
 
 [server.maintenance]
+auto_update_game = "Install game updates in the maintenance"
+auto_update_game_help = "When Steam has a newer build, it is installed after the backup and before the game starts again. Players with an updated game can then join."
 title = "Maintenance"
 intro = "What the panel does for this server on its own, with nobody at the keyboard."
 auto_restart = "Start the game again if it crashes"
@@ -416,6 +426,7 @@ added = "Mod {id} added."
 remove_confirm = "Delete mod {id}?"
 
 [steamcmd]
+no_space = "The drive of {path} has {free_bytes} free; installing or updating a game needs at least {needed_bytes}. Make room on it first."
 windows_only = "The automatic install is only available on Windows."
 target = "Destination folder: {path}"
 not_writable = "The selected folder cannot be written to. Choose another folder or check its permissions."
@@ -444,6 +455,7 @@ nothing_recognised = "The ZIP has no file this game recognises (see \"Backup fil
 failed = "The restore failed: {reason}"
 
 [game]
+check_failed = "The game update check failed: {reason}"
 not_installed = "The game server is not installed in {path}. Install it first with Install / Update."
 
 [game.generic]
@@ -673,6 +685,8 @@ other = "Automatic restart gave up: the game crashed {count} times within 10 min
 
 
 [maintenance]
+done_updated = "Done on {at}: the game was backed up to {file} and updated from build {old} to {new}."
+update_failed = "On {at} the game was backed up to {file}, but its update failed: {reason}"
 done = "Done on {at}: backed up to {file}."
 done_restarted = "Done on {at}: the game was stopped, backed up to {file} and started again."
 skipped_job = "Skipped on {at}: an install, update or repair (job {job}) was in progress, so the game was not stopped or backed up. It runs again at the next maintenance time."
@@ -708,3 +722,12 @@ version = "The package says it is version {found}, not {expected}, so it was not
 [js.update]
 restarting = "The panel is restarting. This page waits for it."
 slow = "The panel has not come back after 10 minutes. Check the gamehub_service service and the update log in the logs folder of the installation."
+
+[disk]
+low = "The drive {drive} ({uses}) has only {free_bytes} free."
+low_help = "Game updates and backups need room: free some space on it, for example by deleting old backups or logs."
+
+[disk.use]
+games = "games"
+backups = "backups"
+data = "panel data"

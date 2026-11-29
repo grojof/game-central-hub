@@ -8,6 +8,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ## [Unreleased]
 
+### Added
+
+- **The panel knows when a game has an update on Steam.**
+  - Once a day it checks each installed Steam game, and **Check now** checks at once.
+  - The server page and its dashboard card say "A game update is available", with both builds.
+  - The nightly maintenance installs it after the backup and before starting the game. It is on for
+    every server and can be turned off on the **Maintenance** card. If the update fails, the game
+    is started again on its old build, and the card says why.
+
+  ([#26](https://github.com/grojof/game-central-hub/pull/26))
+- **Low disk space is announced** on the dashboard and in **System**: a drive holding the games, the
+  backups or the panel's data with less than 10 GB or 10 % free is named, with its free space.
+  Installing or updating a game is refused before SteamCMD starts when its drive has less than
+  2 GB free. ([#26](https://github.com/grojof/game-central-hub/pull/26))
+
+### Fixed
+
+- `deploy.bat` no longer says that running games stop when the panel is updated: they keep running.
+  ([#26](https://github.com/grojof/game-central-hub/pull/26))
+
 ## [1.0.0] - 2026-11-29
 
 The first published version. Panels installed with it update themselves from **System → Updates**

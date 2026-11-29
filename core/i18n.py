@@ -173,8 +173,8 @@ def _form(lang: str, entry: Entry, params: dict) -> str:
 
 def _shown(lang: str, params: dict) -> dict:
     """Parameters as shown: a parameter named ``state`` holds a server state and is translated, a
-    ``reason`` that is a stored message is rendered, and an ``at`` timestamp is formatted, all in
-    ``lang``."""
+    ``reason`` that is a stored message is rendered, an ``at`` timestamp is formatted, and a number
+    named ``*_bytes`` is shown as a size, all in ``lang``."""
     shown = dict(params)
     state = params.get("state")
     if isinstance(state, str):
@@ -187,6 +187,9 @@ def _shown(lang: str, params: dict) -> dict:
         shown["reason"] = render(lang, reason)
     if isinstance(params.get("at"), str):
         shown["at"] = fmt_datetime(lang, params["at"])
+    for name, value in params.items():          # sizes, e.g. free_bytes: "1.5 GB" / "1,5 GB"
+        if name.endswith("_bytes") and isinstance(value, int) and not isinstance(value, bool):
+            shown[name] = fmt_size(lang, value)
     return shown
 
 

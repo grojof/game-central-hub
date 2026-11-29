@@ -86,6 +86,30 @@ be turned off there:
 
 The automatic backups and how many are kept: [backups.md](backups.md#automatic-backups).
 
+## Game updates
+
+When a game is updated on Steam, players' clients update by themselves, and most games then refuse
+them on a server that still runs the old build. The panel watches for that:
+
+- **The check.** Once a day it asks Steam (with SteamCMD, anonymously, as an install does) for the
+  build of each installed Steam game, one server at a time. It never checks while an install,
+  update or repair runs. **Check now** on the server page checks at once.
+- **The notice.** When Steam has a newer build, the server page and its card on the dashboard say
+  "A game update is available", with both build numbers. A check that fails is shown on the
+  server page with its reason; it does not count as an update.
+- **Installed in the maintenance.** If **Install game updates in the maintenance** is on (the
+  default, on the **Maintenance** card), the nightly maintenance checks again, backs the game up,
+  installs the update, and starts the game. The maintenance takes longer while the update
+  downloads. If the update fails, the game is started again on the build it had, and the card says
+  why. **Install / Update** still works at any time.
+
+## Disk space
+
+The dashboard and **System** warn when a drive holding the games, the backups or the panel's data
+has less than 10 GB or 10 % free. Installing or updating a game needs at least 2 GB free on the
+games drive, or it is refused before SteamCMD starts, saying how much is free. Backups hold only
+save files and settings, so they take little room.
+
 States, figures and install progress update by themselves while the page is open, also when the
 change comes from another browser or from `manage.py`. If the live connection is not possible, for
 example behind a proxy that buffers it, the page says updates are delayed and refreshes every few

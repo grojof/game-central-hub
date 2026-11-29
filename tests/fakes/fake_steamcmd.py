@@ -21,6 +21,8 @@ A run may contain:
   ``<install dir>/steamapps/downloading/<app id>/data.bin``.
 - ``step_seconds``: delay between steps (default 0.05).
 - ``manifest``: name of a recorded manifest copied to ``<install dir>/steamapps/appmanifest_<id>.acf``.
+- ``manifest_build``: the build written into that copied manifest instead of the recorded one (a
+  new build on Steam, for game update tests).
 - ``manifest_at_start``: the same, before the steps (SteamCMD writes the manifest when the update
   starts, with the total size in ``BytesToStage``).
 - ``files``: list of paths, relative to the install dir, created empty (e.g. the server executable).
@@ -35,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -103,6 +106,10 @@ def main(args: list[str]) -> int:
         target = install_dir / "steamapps" / f"appmanifest_{app_id}.acf"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURES / run["manifest"], target)
+        if run.get("manifest_build"):
+            text = target.read_text(encoding="utf-8")
+            target.write_text(re.sub(r'("buildid"\s+)"\d+"', lambda m: f'{m.group(1)}"{run["manifest_build"]}"', text, count=1),
+                              encoding="utf-8")
     for relative in run.get("files", []):
         path = install_dir / relative
         path.parent.mkdir(parents=True, exist_ok=True)

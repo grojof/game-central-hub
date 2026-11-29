@@ -1,0 +1,15 @@
+{#- Drives the panel uses that are running out of space (spec disk-space "Low disk space is
+    announced"); `low_disks` comes from core.disk.low. -#}
+{%- if low_disks %}
+{%- from "partials/icons.html" import icon -%}
+<section class="gh-card mb-5" role="status" aria-label="{{ t('disk.low_help') }}">
+  <ul class="space-y-1">
+    {%- for d in low_disks %}
+    <li class="text-sm text-warn flex items-start gap-2" data-disk-low="{{ d.drive }}">
+      <span class="mt-0.5">{{ icon('hard-drive', 'w-4 h-4') }}</span>
+      <span>{{ t('disk.low', drive=d.drive, uses=d.uses|map('disk_use')|join(', '), free_bytes=d.free) }}</span></li>
+    {%- endfor %}
+  </ul>
+  <p class="text-xs text-muted mt-2">{{ t('disk.low_help') }}</p>
+</section>
+{%- endif %}

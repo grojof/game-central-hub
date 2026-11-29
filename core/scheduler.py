@@ -86,9 +86,10 @@ TICK_S = 30
 
 async def run(get_config: Callable[[], dict], driver_for: Callable[[dict], Any],
               clock: Callable[[], datetime] = datetime.now, tick_s: float = TICK_S) -> None:
-    """Every ``tick_s``, run the maintenances that are due and, once a day, the update check
-    (change panel-updates D3), in a thread, until cancelled. A failure of one never stops the other."""
-    from core import maintenance, updates      # they use this module's pure functions
+    """Every ``tick_s``, run the maintenances that are due, the panel's daily update check (change
+    panel-updates D3) and one due game update check (change game-updates-and-disk D2), in a thread,
+    until cancelled. A failure of one never stops the others."""
+    from core import game_updates, maintenance, updates      # they use this module's pure functions
 
     while True:
         now = clock()
@@ -100,4 +101,8 @@ async def run(get_config: Callable[[], dict], driver_for: Callable[[dict], Any],
             await asyncio.to_thread(updates.check_if_due, now, get_config())
         except Exception:
             logger.exception("The daily update check failed")
+        try:
+            await asyncio.to_thread(game_updates.check_one_due, now, get_config(), driver_for)
+        except Exception:
+            logger.exception("The daily game update check failed")
         await asyncio.sleep(tick_s)

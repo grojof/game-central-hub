@@ -92,5 +92,39 @@
       "+quit"
     ],
     "exit_code": 0
+  },
+  "app-info-2278520": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+login",
+      "anonymous",
+      "+app_info_update",
+      "1",
+      "+app_info_print",
+      "2278520",
+      "+quit"
+    ],
+    "exit_code": 0,
+    "recorded": "2026-11-29, official SteamCMD (client version 1794537082), Windows 11; local paths replaced by C:\\steamcmd"
+  },
+  "app-info-unknown": {
+    "argv": [
+      "+@ShutdownOnFailedCommand",
+      "1",
+      "+@NoPromptForPassword",
+      "1",
+      "+login",
+      "anonymous",
+      "+app_info_update",
+      "1",
+      "+app_info_print",
+      "999999990",
+      "+quit"
+    ],
+    "exit_code": 0,
+    "recorded": "2026-11-29, same session; an app id that does not exist answers an empty block and exit code 0"
   }
 }

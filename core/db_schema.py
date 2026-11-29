@@ -38,6 +38,11 @@ server_instances = Table(
     Column("keep_auto_backups", Integer, nullable=False, server_default=text("7")),
     Column("last_maintenance_at", Text),                        # the slot of the last run (ISO)
     Column("last_maintenance_result", Text),                    # stored message
+    # Game updates (spec game-updates): the maintenance installs them; the last check's result.
+    Column("auto_update_game", Integer, nullable=False, server_default=text("1")),
+    Column("game_build_latest", Integer),                       # public build on Steam
+    Column("game_checked_at", Text),
+    Column("game_check_error", Text),                           # stored message
 )
 
 backups = Table(

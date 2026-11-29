@@ -22,6 +22,14 @@
         {{ t('server.maintenance.enabled') }}
       </label>
       <p id="maintenance-enabled-help" class="gh-help ml-6">{{ t('server.maintenance.enabled_help') }}</p>
+      {%- if maintenance.steam %}
+      <label class="flex items-center gap-2 cursor-pointer text-sm text-text ml-6 mt-3">
+        <input id="auto-update-game" name="auto_update_game" type="checkbox" value="1" {{ 'checked ' if maintenance.auto_update_game }}class="gh-check"
+               aria-describedby="auto-update-game-help">
+        {{ t('server.maintenance.auto_update_game') }}
+      </label>
+      <p id="auto-update-game-help" class="gh-help ml-12">{{ t('server.maintenance.auto_update_game_help') }}</p>
+      {%- endif %}
       <div class="flex flex-wrap items-end gap-3 ml-6 mt-3">
         <div>
           <label for="maintenance-time" class="gh-label">{{ t('server.maintenance.time') }}</label>

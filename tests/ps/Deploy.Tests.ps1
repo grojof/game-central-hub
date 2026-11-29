@@ -291,3 +291,18 @@ Describe 'Invoke-Rollback and the copies the panel makes before updating itself'
         Should -Invoke Start-Service -Times 1 -Exactly
     }
 }
+
+Describe 'Get-RunningGamesNote' {
+    # change game-updates-and-disk D7: games run outside the panel and keep running while it restarts.
+    It 'says the running games keep running and does not ask to stop them' {
+        $note = @(Get-RunningGamesNote -Processes @('enshrouded_server', 'ConanSandboxServer-Win64-Shipping'))
+        ($note -join ' ') | Should -Match 'enshrouded_server, ConanSandboxServer-Win64-Shipping'
+        ($note -join ' ') | Should -Match 'keep running'
+        ($note -join ' ') | Should -Not -Match 'Stop them'
+        ($note -join ' ') | Should -Not -Match 'They stop'
+    }
+
+    It 'says nothing when no game runs' {
+        @(Get-RunningGamesNote -Processes @()).Count | Should -Be 0
+    }
+}

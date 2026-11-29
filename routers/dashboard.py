@@ -9,7 +9,7 @@ from core.web import request_language, templates
 import database
 from auth_utils import get_current_user
 from core.config import ConfigError, save_config
-from core import connection, messages, process_stats, server_service
+from core import connection, disk, game_updates, messages, process_stats, server_service
 from drivers.base import Connection
 from core.server_service import Refused
 from core.driver_loader import get_driver
@@ -39,12 +39,15 @@ async def dashboard(request: Request, user=Depends(get_current_user)):
     servers = []
     for inst in instances:
         live = await asyncio.to_thread(_live, inst)
+        game = await asyncio.to_thread(game_updates.view, inst, get_driver(inst["driver_name"]))
         servers.append({**inst, "live": live, "running": live["state"] in ("starting", "running", "stopping"),
-                        "connect": await asyncio.to_thread(_connect, inst, local[:1], app_cfg.get("public_address"))})
+                        "connect": await asyncio.to_thread(_connect, inst, local[:1], app_cfg.get("public_address")),
+                        "game_update": game if game and game["pending"] else None})
     return templates.TemplateResponse(
         request,
         "dashboard.html",
-        context={"servers": servers, "user": user, "running_count": sum(1 for s in servers if s["running"])},
+        context={"servers": servers, "user": user, "running_count": sum(1 for s in servers if s["running"]),
+                 "low_disks": await asyncio.to_thread(disk.low, request.app.state.config)},
     )
 
 

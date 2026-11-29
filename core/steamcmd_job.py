@@ -135,6 +135,7 @@ class ManifestState:
     update_result: int | None
     bytes_to_stage: int | None
     bytes_downloaded: int | None
+    build_id: int | None = None          # the Steam build installed (change game-updates-and-disk D1)
 
     @property
     def fully_installed(self) -> bool:
@@ -158,7 +159,7 @@ def read_manifest(path: str | Path) -> ManifestState | None:
     if flags is None:
         return None
     return ManifestState(flags, _int(app.get("UpdateResult")), _int(app.get("BytesToStage")),
-                         _int(app.get("BytesDownloaded")))
+                         _int(app.get("BytesDownloaded")), _int(app.get("buildid")))
 
 
 def manifest_path(install_dir: str | Path, app_id: int) -> Path:

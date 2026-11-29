@@ -574,6 +574,14 @@ function New-SaveCopyPackage {
 
 # ------------------------------------------------------------ actions --
 
+function Get-RunningGamesNote([string[]]$Processes = @()) {
+    # Games run outside the panel's service and keep running while it restarts; the panel finds
+    # them again when it starts (change game-updates-and-disk D7).
+    if (-not $Processes -or -not $Processes.Count) { return @() }
+    return @("Game servers are running ($($Processes -join ', ')).",
+             "They keep running while the panel restarts; the panel finds them again when it starts.")
+}
+
 function Invoke-InstallOrUpdate($Conn) {
     $state = Show-State $Conn
     $isUpdate = $state.Installed
@@ -581,10 +589,7 @@ function Invoke-InstallOrUpdate($Conn) {
     if ($isUpdate) {
         Write-Host "Existing installation found -> UPDATE." -ForegroundColor White
         Write-Host "Kept: config.yaml, data\ (database and users), gameservers\ (games, saves, backups), steamcmd\ and the prerequisites cache." -ForegroundColor White
-        if ($state.GameProcesses.Count) {
-            Write-Warn "Game servers are running ($($state.GameProcesses -join ', '))."
-            Write-Warn "They stop when the panel restarts. Stop them from the panel (and make a backup) before going on."
-        }
+        foreach ($line in (Get-RunningGamesNote -Processes $state.GameProcesses)) { Write-Host $line -ForegroundColor White }
     } else {
         Write-Host "No installation in $InstallRoot -> INSTALL from scratch." -ForegroundColor White
         Write-Host "Installs the panel and what it needs (its own Python, Visual C++, DirectX, WinSW). It can take 10-20 minutes." -ForegroundColor White
