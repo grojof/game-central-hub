@@ -167,7 +167,6 @@ title = "Configuración del Hub"
 saved = "Configuración guardada."
 not_saved = "No se ha guardado la configuración; se mantiene la anterior."
 save_failed = "No se pudo guardar la configuración en {path}: {reason}. Comprueba que hay espacio libre en el disco y que el panel puede escribir en esa carpeta; la configuración anterior no ha cambiado."
-general = "General"
 session_hours = "Duración de la sesión (horas)"
 session_hours_help = "Cuánto tiempo sigue iniciada la sesión en un navegador."
 secret_key = "Clave secreta"
@@ -179,6 +178,8 @@ servers_base_help = "Carpeta base donde se instalan los servidores de juego."
 backups = "Carpeta de copias de seguridad"
 data = "Carpeta de datos (base de datos)"
 save = "Guardar configuración"
+
+session = "Sesión"
 
 [settings.steamcmd]
 detected = "Encontrado"
@@ -697,3 +698,28 @@ action = "Hecho, están abiertos"
 title = "Arrancar"
 text = "Arranca el servidor y pasa la dirección a tus jugadores."
 action = "Arrancar el servidor"
+
+[settings.network]
+title = "Red"
+intro = "La dirección que usan los jugadores de fuera de tu red para llegar a tus servidores. Las páginas de los servidores la muestran con el puerto de cada juego."
+public_address = "Dirección pública"
+placeholder = "203.0.113.7 o mygames.duckdns.org"
+help = "Tu IP pública, o un nombre que apunte a ella (un nombre DDNS sigue funcionando cuando tu operador cambia la IP). Detectar pregunta una vez a Cloudflare (1.1.1.1); el panel no lo contacta en ningún otro momento."
+save = "Guardar"
+detect = "Detectar"
+saved = "Dirección pública guardada."
+invalid = "Dirección pública: escribe una dirección IP o un nombre como mygames.duckdns.org (letras, números, guiones y puntos)."
+detect_failed = "No se ha podido detectar la dirección pública ({reason}). Escríbela a mano: busca «cuál es mi IP» desde un ordenador de esta red."
+
+[settings.data_confirm]
+help = "Carpeta de la base de datos y los registros del panel. La base de datos no se mueve: muévela tú con el panel parado, o el panel arrancará con una vacía."
+label = "Entiendo que la base de datos no se mueve a la carpeta nueva."
+required = "Para cambiar la carpeta de datos, marca la casilla que dice que entiendes que la base de datos no se mueve."
+saved = "La carpeta de datos nueva se aplica después de reiniciar el panel."
+
+[settings.system]
+title = "Sistema"
+games_drive = "Disco de los juegos"
+data_drive = "Disco de los datos"
+free_of = "{free} libres de {total}"
+more = "CPU y memoria de esta máquina"

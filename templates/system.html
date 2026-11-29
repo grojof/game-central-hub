@@ -1,41 +1,40 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ t('nav.system') }} — Game Central Hub{% endblock %}
 
 {% block content %}
-<div class="flex items-center gap-3 mb-6">
-  <h1 class="text-lg sm:text-xl font-semibold text-white">{{ t('system.title') }}</h1>
-  <span id="sys-status-dot" class="w-2 h-2 rounded-full bg-slate-600 mt-0.5"></span>
-</div>
+<header class="flex items-center gap-3 mb-5">
+  <h1 class="text-2xl sm:text-3xl font-semibold text-text">{{ t('system.title') }}</h1>
+  <span id="sys-status-dot" class="w-2 h-2 rounded-full bg-faint mt-1" aria-hidden="true"></span>
+</header>
 
 <!-- Metric cards -->
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
-    <div class="flex items-center justify-between mb-1">
-      <span class="text-xs text-slate-400 font-medium uppercase tracking-wide">CPU</span>
-      <span id="cpu-value" class="text-2xl font-bold text-white">—</span>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+  <section class="gh-card" aria-labelledby="cpu-title">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="cpu-title" class="gh-stat-label flex items-center gap-1.5">{{ icon('cpu', 'w-3.5 h-3.5') }}CPU</h2>
+      <span id="cpu-value" class="gh-stat-value text-2xl">—</span>
     </div>
-    <div class="w-full bg-slate-700 rounded-full h-1.5 mt-2">
-      <div id="cpu-bar" class="bg-sky-500 h-1.5 rounded-full transition-all duration-500" style="width:0%"></div>
-    </div>
-    <canvas id="cpu-chart" height="60" class="w-full mt-3 opacity-80"></canvas>
-  </div>
+    <span class="gh-meter mt-3" aria-hidden="true"><span id="cpu-bar" style="width:0%"></span></span>
+    <canvas id="cpu-chart" height="72" class="w-full mt-4" aria-hidden="true"></canvas>
+  </section>
 
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
-    <div class="flex items-center justify-between mb-1">
-      <span class="text-xs text-slate-400 font-medium uppercase tracking-wide">RAM</span>
-      <span id="ram-value" class="text-lg sm:text-2xl font-bold text-white text-right">—</span>
+  <section class="gh-card" aria-labelledby="ram-title">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="ram-title" class="gh-stat-label flex items-center gap-1.5">{{ icon('memory-stick', 'w-3.5 h-3.5') }}RAM</h2>
+      <span id="ram-value" class="gh-stat-value text-lg sm:text-2xl text-right">—</span>
     </div>
-    <div class="w-full bg-slate-700 rounded-full h-1.5 mt-2">
-      <div id="ram-bar" class="bg-violet-500 h-1.5 rounded-full transition-all duration-500" style="width:0%"></div>
-    </div>
-    <canvas id="ram-chart" height="60" class="w-full mt-3 opacity-80"></canvas>
-  </div>
+    <span class="gh-meter mt-3" aria-hidden="true"><span id="ram-bar" style="width:0%"></span></span>
+    <canvas id="ram-chart" height="72" class="w-full mt-4" aria-hidden="true"></canvas>
+  </section>
 </div>
 
-<p class="text-xs text-slate-600">{{ t('system.refresh_note') }}</p>
+<p class="text-xs text-faint">{{ t('system.refresh_note') }}</p>
 
 <script>
   const HISTORY = 40;
+  // Chart colours are the design tokens (hex values in static/css/input.css).
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const cpuData = Array(HISTORY).fill(0);
   const ramData = Array(HISTORY).fill(0);
 
@@ -49,7 +48,7 @@
     ctx.clearRect(0, 0, W, H);
 
     // Grid line at 50%
-    ctx.strokeStyle = 'rgba(100,116,139,0.2)';
+    ctx.strokeStyle = token('--color-line');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, H / 2);
@@ -97,12 +96,12 @@
       document.getElementById('ram-value').textContent = fmtMb(d.ram_used_mb) + ' / ' + fmtMb(d.ram_total_mb);
       document.getElementById('cpu-bar').style.width = d.cpu_percent + '%';
       document.getElementById('ram-bar').style.width = d.ram_percent + '%';
-      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 mt-0.5';
+      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-ok mt-1';
 
-      drawChart('cpu-chart', cpuData, '#38bdf8');
-      drawChart('ram-chart', ramData, '#a78bfa');
+      drawChart('cpu-chart', cpuData, token('--color-accent-2'));
+      drawChart('ram-chart', ramData, token('--color-accent'));
     } catch (_) {
-      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-red-500 mt-0.5';
+      document.getElementById('sys-status-dot').className = 'w-2 h-2 rounded-full bg-bad mt-1';
     }
   }
 
@@ -113,8 +112,8 @@
 
   // Redraw charts on resize
   window.addEventListener('resize', () => {
-    drawChart('cpu-chart', cpuData, '#38bdf8');
-    drawChart('ram-chart', ramData, '#a78bfa');
+    drawChart('cpu-chart', cpuData, token('--color-accent-2'));
+    drawChart('ram-chart', ramData, token('--color-accent'));
   });
 </script>
 {% endblock %}

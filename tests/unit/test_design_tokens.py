@@ -67,3 +67,9 @@ def test_animations_stop_when_reduced_motion_is_asked():
 
 def test_glass_turns_opaque_when_reduced_transparency_is_asked():
     assert re.search(r"@media\s*\(prefers-reduced-transparency:\s*reduce\)", CSS)
+
+
+def test_a_meter_is_a_block_wherever_it_is_placed():
+    # .gh-meter is written on a <span>; without its own display it collapses outside a flex column.
+    rule = re.search(r"\.gh-meter \{([^}]*)\}", CSS).group(1)
+    assert "display: block" in rule

@@ -23,10 +23,10 @@
 
 ## 4. Settings, add server and system
 
-- [ ] 4.1 Write failing tests for the public address setting (IP, IPv6, DDNS name saved; invalid value 422 naming the field; empty clears it) (scenarios "DDNS name", "Invalid value") and implement it in `routers/settings.py` and `core/config.py` handling; verify they pass.
-- [ ] 4.2 Write failing tests for detection with a fake opener (success, timeout, non-IP answer, private IP) and a guard fixture that fails any outgoing connection in every other test (scenarios "Detect", "No internet", "No call without the button"); implement `POST /settings/public-address/detect` (D7); verify they pass.
-- [ ] 4.3 Write failing tests for the settings sections, restart chips, disk usage figures and the data folder confirmation (scenarios "Restart hint", "Disk space", "Data folder changed without confirmation", "Data folder changed with confirmation") and rebuild `settings.html` (D9); verify they pass.
-- [ ] 4.4 Rebuild `server_add.html`, `system.html` and `error.html` with the components; verify their tests pass and the expected-failure list of 1.3 is empty (removed).
+- [x] 4.1 Write failing tests for the public address setting (IP, IPv6, DDNS name saved; invalid value 422 naming the field; empty clears it) (scenarios "DDNS name", "Invalid value") and implement it in `routers/settings.py` and `core/config.py` handling; verify they pass.
+- [x] 4.2 Write failing tests for detection with a fake opener (success, timeout, non-IP answer, private IP) and a guard fixture that fails any outgoing connection in every other test (scenarios "Detect", "No internet", "No call without the button"); implement `POST /settings/public-address/detect` (D7); verify they pass.
+- [x] 4.3 Write failing tests for the settings sections, restart chips, disk usage figures and the data folder confirmation (scenarios "Restart hint", "Disk space", "Data folder changed without confirmation", "Data folder changed with confirmation") and rebuild `settings.html` (D9); verify they pass.
+- [x] 4.4 Rebuild `server_add.html`, `system.html` and `error.html` with the components; verify their tests pass and the expected-failure list of 1.3 is empty (removed).
 
 ## 5. Accessibility and small screens
 

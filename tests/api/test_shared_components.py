@@ -13,11 +13,6 @@ from core.runtime import State
 
 TEXT_INPUTS = {"text", "password", "number", "search", "email", "url", "tel", None}
 
-# Pages not rebuilt with the components yet (groups 2-4 of panel-design-system); task 4.4 empties
-# it. A listed page that already passes fails, so the list never hides a converted page.
-NOT_CONVERTED: set[str] = {"server_add", "settings"}
-
-
 class _Controls(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -42,9 +37,6 @@ def _check(name: str, html: str) -> None:
     parser = _Controls()
     parser.feed(html)
     assert parser.external == [], f"{name}: assets from outside the panel: {parser.external}"
-    if name in NOT_CONVERTED:
-        assert parser.unstyled, f"{name} passes now: remove it from NOT_CONVERTED"
-        pytest.xfail(f"{name} not rebuilt yet: {parser.unstyled[:3]}")
     assert parser.unstyled == [], f"{name}: controls without a shared component class: {parser.unstyled}"
 
 

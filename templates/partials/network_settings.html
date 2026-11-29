@@ -1,0 +1,24 @@
+{#- Settings › Network: the public address players outside the network use (spec server-connection
+    "Public address setting", "Public address detected only on request"). Swapped in place by its
+    two forms; `public_address` is the saved value, `network_saved` says it was just saved. -#}
+{%- from "partials/icons.html" import icon -%}
+<section id="network" class="gh-card" aria-labelledby="network-title">
+  <h2 id="network-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
+    <span class="text-accent-2">{{ icon('globe') }}</span>{{ t('settings.network.title') }}</h2>
+  <p class="text-sm text-muted mb-5">{{ t('settings.network.intro') }}</p>
+  <form hx-post="/settings/public-address" hx-target="#network" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+    <div class="flex-1 min-w-[15rem]">
+      <label for="public-address" class="gh-label">{{ t('settings.network.public_address') }}</label>
+      <input id="public-address" name="public_address" type="text" value="{{ public_address or '' }}" translate="no"
+             autocomplete="off" spellcheck="false" placeholder="{{ t('settings.network.placeholder') }}"
+             aria-describedby="public-address-help" class="gh-field">
+    </div>
+    <button type="submit" class="gh-btn gh-btn-primary">{{ icon('check') }}<span>{{ t('settings.network.save') }}</span></button>
+    <button type="button" class="gh-btn" hx-post="/settings/public-address/detect" hx-target="#network" hx-swap="outerHTML"
+            hx-disable="this">{{ icon('wifi') }}<span>{{ t('settings.network.detect') }}</span></button>
+  </form>
+  <p id="public-address-help" class="gh-help">{{ t('settings.network.help') }}</p>
+  {%- if network_saved %}
+  <p class="mt-3 text-sm text-ok flex items-center gap-2" role="status">{{ icon('circle-check', 'w-4 h-4') }}{{ t('settings.network.saved') }}</p>
+  {%- endif %}
+</section>

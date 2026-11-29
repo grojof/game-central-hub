@@ -168,7 +168,6 @@ title = "Hub settings"
 saved = "Settings saved."
 not_saved = "The settings were not saved; the previous ones are kept."
 save_failed = "Could not save the configuration to {path}: {reason}. Check free disk space and that the panel can write to that folder; the previous settings are unchanged."
-general = "General"
 session_hours = "Session length (hours)"
 session_hours_help = "How long a browser stays logged in."
 secret_key = "Secret key"
@@ -180,6 +179,8 @@ servers_base_help = "Base folder where the game servers are installed."
 backups = "Backups folder"
 data = "Data folder (database)"
 save = "Save settings"
+
+session = "Session"
 
 [settings.steamcmd]
 detected = "Found"
@@ -508,3 +509,28 @@ action = "Done, they are open"
 title = "Start"
 text = "Start the server and share the address with your players."
 action = "Start the server"
+
+[settings.network]
+title = "Network"
+intro = "The address players outside your network use to reach your servers. The server pages show it with each game's port."
+public_address = "Public address"
+placeholder = "203.0.113.7 or mygames.duckdns.org"
+help = "Your public IP address, or a name that points to it (a DDNS name keeps working when your provider changes the IP). Detect asks Cloudflare (1.1.1.1) once; the panel contacts it at no other time."
+save = "Save"
+detect = "Detect"
+saved = "Public address saved."
+invalid = "Public address: enter an IP address or a host name such as mygames.duckdns.org (letters, digits, hyphens and dots)."
+detect_failed = "The public address could not be detected ({reason}). Enter it by hand: search \"what is my IP\" from a computer in this network."
+
+[settings.data_confirm]
+help = "Folder of the panel's database and logs. The database is not moved: move it yourself while the panel is stopped, or the panel starts with an empty one."
+label = "I understand the database is not moved to the new folder."
+required = "To change the data folder, tick the box that says you understand the database is not moved."
+saved = "The new data folder applies after a restart of the panel."
+
+[settings.system]
+title = "System"
+games_drive = "Games drive"
+data_drive = "Data drive"
+free_of = "{free} free of {total}"
+more = "CPU and memory of this machine"

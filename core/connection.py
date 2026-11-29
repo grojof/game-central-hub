@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
+import ssl
+import urllib.request
 
 import psutil
 
@@ -83,3 +86,75 @@ def view(connection, local: list[str], public: str | None) -> dict:
         "public_set": bool(public),
         "join_port": join.number if join else None,
     }
+
+
+# ── Public address (spec server-connection "Public address setting", "... detected only on request")
+
+_LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def public_address(value: str) -> str | None:
+    """The public address to store: an IP address (IPv6 compressed) or a host name such as a DDNS
+    name (RFC 1123: labels of letters, digits and inner hyphens, at most 63 characters each and 253
+    in all, not all-digit at the end), lower-cased. Empty means none. Raises ValueError otherwise."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        pass
+    name = value.lower().removesuffix(".")          # a fully qualified name may end with a dot
+    labels = name.split(".")
+    if (len(name) > 253 or len(labels) < 2 or not all(_LABEL.match(label) for label in labels)
+            or labels[-1].isdigit()):
+        raise ValueError(value)
+    return name
+
+
+TRACE_URL = "https://1.1.1.1/cdn-cgi/trace"
+DETECT_TIMEOUT = 5.0
+_TRACE_LIMIT = 4096
+
+
+def fetch_trace(timeout: float) -> str:
+    """The one outgoing request of the panel, made only when the operator presses Detect: HTTPS
+    with the certificate verified, a short timeout and a bounded read."""
+    context = ssl.create_default_context()
+    with urllib.request.urlopen(TRACE_URL, timeout=timeout, context=context) as response:  # noqa: S310 (fixed https URL)
+        return response.read(_TRACE_LIMIT).decode("ascii", errors="replace")
+
+
+# Addresses that cannot be the router's address on the internet: private networks, the providers'
+# shared space (CGNAT, RFC 6598) and IPv6 unique local addresses.
+_INSIDE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                                             "fc00::/7")]
+
+
+def _reachable_from_internet(ip) -> bool:
+    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+        return False
+    return not any(ip.version == net.version and ip in net for net in _INSIDE)
+
+
+class DetectError(Exception):
+    """The public address could not be found out; ``str()`` says why."""
+
+
+def detect_public_address() -> str:
+    """Ask the detection service once for this network's public IP address."""
+    try:
+        text = fetch_trace(DETECT_TIMEOUT)
+    except (OSError, ValueError) as exc:          # URLError, timeouts and TLS errors are OSErrors
+        raise DetectError(str(getattr(exc, "reason", None) or exc)) from exc
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "ip":
+            try:
+                ip = ipaddress.ip_address(value.strip())
+            except ValueError:
+                break
+            if not _reachable_from_internet(ip):
+                raise DetectError(f"the service answered a non-public address ({ip})")
+            return str(ip)
+    raise DetectError("the service's answer has no IP address")

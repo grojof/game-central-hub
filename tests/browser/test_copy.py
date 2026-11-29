@@ -64,9 +64,12 @@ def test_copy_on_a_secure_origin_puts_exactly_address_and_port(edge, panel):
 
 
 def test_copy_over_plain_http_uses_the_fallback_and_copies_exactly_the_value(edge, panel):
-    # Scenario: Copy the local address over plain HTTP on the LAN (no clipboard API); the public
-    # address joins this test in task 4.1, together with its setting.
+    # Scenarios: Copy the local address and Copy the public address, over plain HTTP on the LAN
+    # (no clipboard API)
     sid = _ensh_server(panel)
+    saved = panel.http.post("/settings/public-address", data={"public_address": "2001:db8::7"},
+                            headers={"HX-Request": "true"})
+    assert saved.status_code == 200, saved.text
     context = edge.new_context(base_url=panel.url, locale="es-ES")
     context.add_init_script(INSECURE)
     page = context.new_page()
@@ -74,6 +77,7 @@ def test_copy_over_plain_http_uses_the_fallback_and_copies_exactly_the_value(edg
         _login(page, panel)
         page.goto(f"/servers/{sid}")
         buttons = page.locator("#connect [data-copy]")
+        assert "[2001:db8::7]:17061" in [buttons.nth(i).get_attribute("data-copy") for i in range(buttons.count())]
         for i in range(buttons.count()):
             button = buttons.nth(i)
             value = button.get_attribute("data-copy")
