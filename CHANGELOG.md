@@ -41,6 +41,21 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Added
 
+- **Update the panel from the panel.** When a new version is published, every page shows a notice
+  and **System → Updates** shows what is new and an **Update** button:
+  - the panel checks that the download is exactly the version published on GitHub (SHA256);
+  - it saves a copy of the current version (which `deploy.bat` option 9 lists too) and installs
+    the new one with the usual installer, restarting for about a minute while the games keep
+    running;
+  - if the installation fails, the previous version is put back by itself, and the page says why
+    and where the log is.
+
+  The panel asks GitHub once a day whether there is a new version (nothing about the server is
+  sent); turn it off in the same card. `deploy.bat` stays the way to update a server without
+  internet. ([#23](https://github.com/grojof/game-central-hub/pull/23))
+- **Versions are published from a tag.** Pushing `vX.Y.Z` on `main` publishes a GitHub release
+  with the panel's package and that version's CHANGELOG section as its notes (docs/releasing.md).
+  The System page shows the installed version. ([#23](https://github.com/grojof/game-central-hub/pull/23))
 - **Servers run unattended.** Each server's **Configuration** tab has a **Maintenance** card, with
   both of these on for every server, new and existing:
   - **a crashed game is started again** after 10 seconds, and the page says when and why it

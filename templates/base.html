@@ -82,6 +82,13 @@
 
     <main class="flex-1 overflow-auto min-w-0">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-8">
+        {%- set newer_version = update_notice(request) %}
+        {%- if newer_version %}
+        {#- A newer version of the panel is published (spec panel-updates "A newer version is announced"). #}
+        <p class="mb-5 text-sm text-info flex items-center gap-2" role="status" data-update-notice="1">
+          {{- icon('download', 'w-4 h-4') }}<a href="/system#updates" class="underline decoration-dotted underline-offset-4 hover:text-text">
+          {{- t('system.updates.notice', version=newer_version) }}</a></p>
+        {%- endif %}
         {% block content %}{% endblock %}
       </div>
     </main>

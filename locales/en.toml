@@ -207,6 +207,28 @@ failed = "Windows Firewall could not be opened for this game. Open {ports} (inbo
 title = "System status"
 refresh_note = "Updated every 3 s while this page is open."
 
+[system.updates]
+updating = "Updating the panel to {version}. It restarts in a moment; this page comes back by itself when it is ready."
+title = "Updates"
+intro = "New versions of the panel are published on GitHub. Updating keeps your settings, users, servers and saves; the panel restarts for about a minute and the games keep running."
+installed = "Installed version"
+dev_build = "Development build"
+dev_build_stamp = "Development build ({stamp})"
+last_check = "Last check"
+never_checked = "Not checked yet."
+up_to_date = "This is the latest version."
+available = "Version {version} is available."
+notes = "What is new"
+release_page = "See it on GitHub"
+check_now = "Check now"
+update = "Update to {version}"
+confirm = "Update the panel to {version}? It restarts for about a minute; the games keep running."
+daily = "Check for updates every day"
+daily_help = "Asks GitHub once a day for the latest version of the panel. Nothing about this server is sent."
+save = "Save"
+saved = "Saved."
+notice = "Version {version} of the panel is available. See System."
+
 [system.prereq]
 title = "Prerequisites for games"
 intro = "What games need from Windows. Checked each time this page opens, so a fix made by hand shows up here without reinstalling."
@@ -656,3 +678,33 @@ done_restarted = "Done on {at}: the game was stopped, backed up to {file} and st
 skipped_job = "Skipped on {at}: an install, update or repair (job {job}) was in progress, so the game was not stopped or backed up. It runs again at the next maintenance time."
 not_stopped = "Skipped on {at}: the game did not stop, so it was not backed up. Check its log."
 backup_failed = "On {at} the backup failed; a game that was running was started again. {reason}"
+
+
+[update]
+succeeded = "On {at} the panel was updated from {old} to {version}."
+failed = "On {at} the update to {version} failed and the previous version was put back: {reason}. Its log: {log}"
+running = "The update to {version} is in progress."
+interrupted = "The update to {version} did not finish. Check its log: {log}"
+check_failed = "GitHub could not be asked for the latest version: {reason}. The panel tries again tomorrow, or press Check now."
+no_package = "The latest version cannot be installed from the panel ({reason}). Update with deploy.bat."
+
+[update.refused]
+job = "The panel cannot update while an install, update or repair runs (job {job}). Wait for it to finish and try again."
+running = "An update is already in progress."
+no_release = "There is no newer version to install."
+not_service = "This panel does not run as its Windows service, so it cannot update itself. Update it with deploy.bat."
+disk = "There is not enough free disk space in {path} for the update. Free some space and try again."
+launch = "The updater could not be started ({reason}). Nothing was changed; update with deploy.bat."
+
+[update.verify]
+download = "The new version could not be downloaded: {reason}. Nothing was changed."
+source = "The new version was not served by GitHub ({host}), so it was not used. Nothing was changed."
+size = "The downloaded package is larger than the published one, so it was deleted. Nothing was changed."
+digest = "The downloaded package does not match the one published on GitHub, so it was deleted. Nothing was changed."
+unsafe_entry = "The package holds a file that would be written outside its folder ({entry}), so it was not used. Nothing was changed."
+incomplete = "The package is not a complete version of the panel ({missing} is missing), so it was not used. Nothing was changed."
+version = "The package says it is version {found}, not {expected}, so it was not used. Nothing was changed."
+
+[js.update]
+restarting = "The panel is restarting. This page waits for it."
+slow = "The panel has not come back after 10 minutes. Check the gamehub_service service and the update log in the logs folder of the installation."

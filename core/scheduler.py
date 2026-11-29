@@ -86,12 +86,18 @@ TICK_S = 30
 
 async def run(get_config: Callable[[], dict], driver_for: Callable[[dict], Any],
               clock: Callable[[], datetime] = datetime.now, tick_s: float = TICK_S) -> None:
-    """Every ``tick_s``, run the maintenances that are due, in a thread, until cancelled."""
-    from core import maintenance      # it uses this module's pure functions
+    """Every ``tick_s``, run the maintenances that are due and, once a day, the update check
+    (change panel-updates D3), in a thread, until cancelled. A failure of one never stops the other."""
+    from core import maintenance, updates      # they use this module's pure functions
 
     while True:
+        now = clock()
         try:
-            await asyncio.to_thread(maintenance.run_due, clock(), get_config(), driver_for)
+            await asyncio.to_thread(maintenance.run_due, now, get_config(), driver_for)
         except Exception:
             logger.exception("The scheduled maintenance check failed")
+        try:
+            await asyncio.to_thread(updates.check_if_due, now, get_config())
+        except Exception:
+            logger.exception("The daily update check failed")
         await asyncio.sleep(tick_s)

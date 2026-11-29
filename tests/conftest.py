@@ -316,3 +316,43 @@ def console_signal_only_to_test_games(monkeypatch):
         return real(args, **kwargs)
 
     monkeypatch.setattr(console_signal, "RUNNER", guarded)
+
+
+# ── GitHub barrier (core/updates.py, change panel-updates D3) ─────────────────────────────────
+# The panel reaches GitHub only through updates.OPEN. No test may reach the real one; tests that
+# need answers use the fake_github fixture (tests/fakes/fake_github.py, a recorded real answer).
+
+@pytest.fixture(autouse=True)
+def no_github(monkeypatch):
+    from core import updates
+
+    def refuse(url, headers, timeout):
+        raise AssertionError(f"Test reached the real GitHub: {url}")
+
+    monkeypatch.setattr(updates, "OPEN", refuse)
+
+
+@pytest.fixture
+def fake_github(monkeypatch, no_github):
+    from core import updates
+    from tests.fakes.fake_github import FakeGitHub
+
+    fake = FakeGitHub()
+    monkeypatch.setattr(updates, "OPEN", fake)
+    return fake
+
+
+# ── Panel update barrier (core/updates.py, change panel-updates D5) ───────────────────────────
+# An update copies the panel's folder and starts an updater that stops the service. No test may
+# start the real updater, and the folder an update would copy is a test folder, never the
+# repository; tests that need them set their own.
+
+@pytest.fixture(autouse=True)
+def no_real_update(monkeypatch, tmp_path):
+    from core import updates
+
+    def refuse(command, cwd, console_log):
+        raise AssertionError(f"Test started the real updater: {command}")
+
+    monkeypatch.setattr(updates, "LAUNCH", refuse)
+    monkeypatch.setattr(updates, "APP_DIR", tmp_path / "no-app-in-tests" / "app")

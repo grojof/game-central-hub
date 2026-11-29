@@ -15,9 +15,10 @@
 venv
 
 # Caches and build output (cache: the prerequisites cache; prerequisites: the files a deploy
-# package brings, which the installer moves into the server's cache)
+# package brings, which the installer moves into the server's cache; dist: setup/build-release.ps1)
 cache
 prerequisites
+dist
 __pycache__
 *.pyc
 .pytest_cache

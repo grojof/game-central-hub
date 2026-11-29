@@ -16,7 +16,26 @@ otherwise.
 
 ## Supported versions
 
-The project is pre-release: only the latest commit on `main` is supported.
+Only the latest published version (the newest release, see [docs/releasing.md](docs/releasing.md))
+and the latest commit on `main` are supported.
+
+## Updates from the panel
+
+The panel can update itself from this repository's GitHub releases. What protects that path:
+- **The source is fixed.** The panel asks only the fixed releases URL of this repository and
+  accepts only the asset `game-central-hub-X.Y.Z.zip` of a published `vX.Y.Z` release, downloaded
+  over HTTPS from GitHub.
+- **The package is verified.** It must match the SHA256 GitHub records for that asset, must not be
+  larger than published, and none of its entries may be written outside the folder it is unpacked
+  to.
+- **A person decides.** Nothing is installed without someone pressing Update and confirming. A
+  failed installation puts the previous version back.
+
+What the digest does not prove is who published the release: anyone who controls the owner's
+GitHub account, or a tag on `main`, can publish a version that every panel would install as
+`LocalSystem` once someone presses Update. The owner keeps two-factor authentication on that
+account and protects the version tags ([docs/releasing.md](docs/releasing.md#keep-the-source-trustworthy)).
+Reports about any way to make a panel install something else are especially welcome.
 
 ## Deployment assumptions
 

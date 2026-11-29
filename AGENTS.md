@@ -6,7 +6,7 @@ Project skills live in `.claude/skills/`, where Claude Code discovers them autom
 
 | Skill | Use it for | File |
 |-------|-----------|------|
-| `hub-core` | Panel core: FastAPI routes and middleware, auth, game processes (clean stop, automatic restart), live streams, the game firewall rules, the nightly maintenance, SteamCMD, backups, database, `run.py`, `manage.py` | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
+| `hub-core` | Panel core: FastAPI routes and middleware, auth, game processes (clean stop, automatic restart), live streams, the game firewall rules, the nightly maintenance, updating the panel, SteamCMD, backups, database, `run.py`, `manage.py` | [SKILL.md](.claude/skills/hub-core/SKILL.md) |
 | `game-hub-driver` | Creating or changing a game server driver | [SKILL.md](.claude/skills/game-hub-driver/SKILL.md) |
 
 ## Language

@@ -169,9 +169,10 @@ purpose), an invite code, or that the panel does not know (`Connection(known=Fal
 - `with_port()`: `address:port`, or `[address]:port` for IPv6. This is exactly what the Copy buttons
   copy.
 - `public_address()`: validates the public address setting (an IP or a host name).
-- `detect_public_address()`: the panel's only request to the internet besides SteamCMD (which
-  it downloads and runs only when the operator installs SteamCMD or a game), made only from the
-  Detect button in the settings: one HTTPS GET to `https://1.1.1.1/cdn-cgi/trace` (certificate
+- `detect_public_address()`: one of the panel's two requests to the internet besides SteamCMD
+  (which it downloads and runs only when the operator installs SteamCMD or a game; the other is
+  the update check, see [Updating the panel](#updating-the-panel-coreupdatespy-setupupdate-panelps1)),
+  made only from the Detect button in the settings: one HTTPS GET to `https://1.1.1.1/cdn-cgi/trace` (certificate
   verified, 5 s timeout, at most 4 KB read). The answer is accepted only if it is an address the
   internet can reach. The test suite fails any connection that leaves the machine.
 
@@ -256,6 +257,41 @@ makes a backup for the Create backup button and for the maintenance, which marks
 `is_auto` and prunes only those (`server_service.prune_auto_backups`). The restore plans the destination
 of each file (only inside `get_backup_paths()`), rejects duplicates and ZIPs with no recognizable
 content, and runs the driver's `pre_restore` / `post_restore` hooks. Usage: [backups.md](backups.md).
+
+## Updating the panel (`core/updates.py`, `setup/update-panel.ps1`)
+
+A version is published from a tag `vX.Y.Z` (`.github/workflows/release.yml`). `setup/build-release.ps1`
+builds `game-central-hub-X.Y.Z.zip` with the deploy package rules (`setup/package.ps1`) and a
+`VERSION` file, and GitHub records its SHA256 as the asset's `digest` ([releasing.md](releasing.md)).
+The panel's version is that file (`core/version.py`), or "development build" when there is none.
+
+- **The check.** Once a day on the scheduler's tick (`updates.check_if_due`, unless `app.check_updates`
+  is false) and on Check now, `updates.check` sends one GET to the fixed
+  `https://api.github.com/repos/grojof/game-central-hub/releases/latest`:
+  - with a generic User-Agent, verified TLS, a 10 s timeout and a 1 MB read;
+  - only a `vX.Y.Z` release with the asset `game-central-hub-X.Y.Z.zip` and a `sha256:` digest
+    counts.
+
+  The result goes to `data/update-check.json`. A newer version gives a notice on every page (the
+  `update_notice` template global) and the Updates card in System.
+- **Update.** `updates.start_update` refuses, changing nothing, while a job runs, while another
+  update runs, when the panel is not the `gamehub_service` service's process, or without three
+  times the package size free. Then it:
+  1. downloads the asset (HTTPS from `github.com` or `*.githubusercontent.com` only, cut off at the
+     published size) and checks its SHA256;
+  2. checks the entries (none outside the folder; `VERSION` is the release; the installer and the
+     updater are present) and unpacks it into `deploy/updates/staging-X.Y.Z`;
+  3. backs up `app` and `data` into `deploy/backups/app-<stamp>.zip` in `deploy.ps1`'s layout (the
+     database through SQLite's backup API), keeping 5;
+  4. writes `data/update-result.json` as `running`;
+  5. starts `setup/update-panel.ps1` of the new version through `core/game_process.launch`, outside
+     the service's job like a game, with its console in `logs/update-<stamp>.log`.
+- **The updater** runs the new version's `setup-server.ps1`. If that fails, it stops the service,
+  restores the backup's `app/` entries, starts the service in a `finally`, and records `succeeded`
+  or `failed` with the reason. The waiting page polls `GET /system/update/status` until there is
+  an outcome; a `running` result whose updater process is gone is shown as interrupted.
+- **In tests,** `updates.OPEN`, `updates.LAUNCH` and `updates.APP_DIR` are replaced by autouse
+  barriers (`tests/fakes/fake_github.py` serves a recorded real GitHub answer).
 
 ## Database (`database.py`, `core/db_schema.py`, `migrations/`)
 

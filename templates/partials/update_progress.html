@@ -1,0 +1,10 @@
+{#- Shown in place of the Updates card once an update starts (spec panel-updates "The operator sees
+    the update through"); the page script waits for the panel to come back (design D7). -#}
+{%- from "partials/icons.html" import icon -%}
+<section id="updates" class="gh-card mt-5" aria-labelledby="updates-title" data-update-progress="1"
+         data-update-to="{{ result.to }}" aria-busy="true">
+  <h2 id="updates-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
+    <span class="text-accent">{{ icon('loader-circle', 'w-5 h-5 animate-spin') }}</span>{{ t('system.updates.title') }}</h2>
+  <p class="text-sm text-text" role="status">{{ t('system.updates.updating', version=result.to) }}</p>
+  <p class="mt-2 text-xs text-muted" aria-live="polite" data-update-note></p>
+</section>

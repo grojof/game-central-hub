@@ -4,7 +4,7 @@
 
 [project]
 name = "game-central-hub"
-version = "0.1.0"
+version = "1.0.0"
 description = "Web panel to install, run and back up Steam dedicated game servers on Windows Server"
 readme = "README.md"
 license = "MIT"

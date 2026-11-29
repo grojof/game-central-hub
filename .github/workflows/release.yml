@@ -1,0 +1,56 @@
+# Publish a version (change panel-updates D2, docs/releasing.md). Pushing a tag vX.Y.Z on a commit
+# of main builds game-central-hub-X.Y.Z.zip with setup\build-release.ps1 (the deploy package rules,
+# with VERSION) and publishes it as a GitHub Release with that version's CHANGELOG section as notes.
+# The panels' Update button installs that package after checking its SHA256 against the digest
+# GitHub records for it. Actions are pinned by commit SHA (the comment names the release).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    # The only job of the repository that can write: it creates the release.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0     # main's history, for the ancestor check
+
+      - name: Check the tag (vX.Y.Z, on main)
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "The tag must be vX.Y.Z (for example v1.2.0), not '$env:TAG'." }
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "$env:TAG is not on main: publish only commits that main took through a pull request." }
+          "VERSION=$($env:TAG.Substring(1))" >> $env:GITHUB_ENV
+
+      - name: Build the package and the notes
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File setup\build-release.ps1 -Version $env:VERSION -OutputDir dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create $env:TAG "dist\game-central-hub-$env:VERSION.zip" --title "Game Central Hub $env:VERSION" --notes-file dist\notes.md --verify-tag
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

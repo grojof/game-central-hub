@@ -110,6 +110,18 @@ def _driver_description(context, driver_name: str) -> str:
     return driver_texts.description(request_language(context["request"]), driver) if driver else ""
 
 
+def _update_notice(request: Request) -> str | None:
+    """The newer version to announce on this page (change panel-updates D4), for a logged-in
+    reader only; None when there is none or it cannot be known."""
+    from core import updates
+    config = getattr(request.app.state, "config", None)
+    if not getattr(request.state, "user", None) or not config:
+        return None
+    release = updates.available(config)
+    return release["version"] if release else None
+
+
+templates.env.globals["update_notice"] = _update_notice
 templates.env.globals["driver_name"] = _driver_name
 templates.env.globals["driver_description"] = _driver_description
 templates.env.globals["js_texts"] = _js_texts

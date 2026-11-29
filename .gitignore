@@ -37,3 +37,6 @@ dist/
 .idea/
 Thumbs.db
 desktop.ini
+
+# The version file only a release package has (setup/build-release.ps1 writes it there)
+/VERSION
