@@ -56,7 +56,7 @@ Optional hooks:
 |------|---------|------------|
 | `read_config_file(path)` / `write_config_file(path, config)` | `{}` / no-op | Map the game's config file to the form fields |
 | `get_log_path(path)` | `None` | File the console tails |
-| `get_ports(path)` | `[]` | Ports players need, e.g. `["UDP 15637"]` (shown by the deploy tool) |
+| `get_connection(path, config)` | `Connection()` (unknown) | How players connect: `Connection(ports=(Port("UDP", n, "game"), ...), known=True)` with numbers read from the game's file (`valid_port(value, default)`), or `Connection(invite_code=code or None, known=True)`. Feeds the *How to connect* block, the step guide and `get_ports()`. Never guess: an unknown game keeps the default |
 | `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs, firewall rules |
 | `restore_fallback_path(path, member)` | `None` | Place ZIP entries that don't match `get_backup_paths()` (e.g. loose save files) |
 | `pre_restore(path, destinations)` | `None` | Move the current save aside, only if `destinations` touch it; return `message(key, ...)` |
@@ -95,9 +95,11 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 ## Reference drivers
 
 - `drivers/enshrouded.py`: JSON config that keeps unknown keys, firewall rule in `pre_start`,
-  all restore hooks, `get_ports`.
+  all restore hooks, `get_connection` (query port).
 - `drivers/windrose.py`: Unreal Engine 5 (`UE5DriverMixin`), log file, Steamworks DLL copy, worlds.
-- `drivers/conan_exiles_enhanced.py`: three INI files, Steam Workshop mods.
+- `drivers/conan_exiles_enhanced.py`: three INI files, Steam Workshop mods, `get_connection` with
+  game and query ports.
+- `drivers/windrose.py` `get_connection`: invite code instead of ports.
 - `drivers/generic.py`: any executable.
 - Template: [assets/driver_template.py](assets/driver_template.py). User docs: `docs/adding-drivers.md`.
 

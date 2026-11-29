@@ -30,12 +30,12 @@
 
 ## 5. Accessibility and small screens
 
-- [ ] 5.1 Write browser tests: keyboard focus visible on every control of the server page in Tab order (scenario "Keyboard focus"), no running animation with emulated reduced motion (scenario "Reduced motion"), and no horizontal scroll at 375 × 812 on every page with the menu reachable (scenario "Phone width"); fix what they find; verify they pass.
+- [x] 5.1 Write browser tests: keyboard focus visible on every control of the server page in Tab order (scenario "Keyboard focus"), no running animation with emulated reduced motion (scenario "Reduced motion"), and no horizontal scroll at 375 × 812 on every page with the menu reachable (scenario "Phone width"); fix what they find; verify they pass.
 
 ## 6. Documentation and release notes
 
-- [ ] 6.1 Update `docs/architecture.md` (design tokens, components and macros, process figures, connection details), `docs/configuration.md` (`app.public_address`, Detect), `docs/games.md` (how players connect to each game) and `docs/adding-drivers.md` (`get_connection`, using the components); run `docs-check`; verify it passes.
-- [ ] 6.2 Update the `hub-core` skill (use the components and tokens, never hand-styled controls; no external assets; the outgoing-request guard) and the `game-hub-driver` skill (`get_connection`); add the user-visible effects to `CHANGELOG.md`; verify `docs-check` and `openspec validate --all --strict`.
+- [x] 6.1 Update `docs/architecture.md` (design tokens, components and macros, process figures, connection details), `docs/configuration.md` (`app.public_address`, Detect), `docs/games.md` (how players connect to each game) and `docs/adding-drivers.md` (`get_connection`, using the components); run `docs-check`; verify it passes.
+- [x] 6.2 Update the `hub-core` skill (use the components and tokens, never hand-styled controls; no external assets; the outgoing-request guard) and the `game-hub-driver` skill (`get_connection`); add the user-visible effects to `CHANGELOG.md`; verify `docs-check` and `openspec validate --all --strict`.
 
 ## 7. Final checks
 

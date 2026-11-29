@@ -23,6 +23,28 @@ autosave). Make a backup before stopping if you have just made important changes
 The panel's Windows firewall rule only opens the web port. You have to open the game ports
 (except for Enshrouded, whose driver does it) and forward them on the router.
 
+## How players connect
+
+Each server page has a **How to connect** block with:
+- the local addresses, for players in your network;
+- the public address, for players outside it (set it in Settings > Network, see
+  [configuration.md](configuration.md#public-address-and-detect));
+- the ports to forward.
+
+Each address comes joined with the game's port and has a **Copy** button that copies exactly
+`address:port`. The dashboard cards show the main one.
+
+| Game | Players join with | Ports to forward |
+|------|-------------------|------------------|
+| Enshrouded | `address:queryPort` in the server browser or *Join by IP* | `queryPort` UDP |
+| Conan Exiles Enhanced | `address:Port` with *Direct connect* | `Port` UDP (game) and `QueryPort` UDP |
+| Windrose | The invite code, shown after the first start | None (peer to peer) |
+| Generic | Whatever the game uses | The panel does not know them |
+
+A new server also shows a step guide: install, configure, open the ports, start. The panel cannot
+see your router, so the ports step is ticked when you press **Done, they are open**. The guide
+disappears once the server has started.
+
 ## Server states
 
 | State | Meaning | What you can do |

@@ -31,7 +31,8 @@ message that names the file and, for YAML errors, the line. The service log
 
 ## Editing it
 
-- **Panel's Configuración (settings) page** (`/settings`): `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. `secret_key` and `paths.data` require restarting the service.
+- **Panel's Settings page** (`/settings`): `public_address`, `secret_key`, `session_expire_hours`, `paths.servers_base`, `paths.backups`, `paths.data`, `paths.steamcmd` and `steamcmd_auto_detect`. Saving rewrites the YAML (comments are lost) and keeps any key the panel does not know. The page marks the settings that apply after a restart of the service: the folders and the session settings.
+- Changing `paths.data` requires ticking a confirmation. The database is **not** moved: stop the service, move `hub.db` yourself, then start it again. Otherwise the panel starts with an empty database.
 - **By hand** with an editor and `Restart-Service gamehub_service`.
 
 Saves are atomic: the panel writes a temporary file next to `config.yaml` and swaps it in, so the
@@ -58,11 +59,16 @@ app:
   session_expire_hours: 24
   # Login session length in hours (token signature and cookie expiry).
 
+  public_address: "mygames.duckdns.org"
+  # Optional. The address players outside your network use: an IP or a host name (DDNS).
+  # The server pages show it joined with each game's port, ready to copy. Set it in
+  # Settings > Network, by hand or with Detect (see below). Without it the pages say how to set it.
+
   default_admin_username: "admin"
   default_admin_password: "admin"
   # Credentials of the admin user created on first startup.
   # Once the user exists in the DB, changing these lines does NOT change the password.
-  # (There is no password change form in the UI yet; see below)
+  # The panel asks for a new password on the first login; see below.
 
 paths:
   steamcmd: "C:/gamehub/steamcmd"
@@ -91,6 +97,22 @@ steamcmd:
     - "C:/Program Files (x86)/SteamCMD"
   # Common paths for auto-detection.
 ```
+
+## Public address and Detect
+
+**Settings > Network** stores the address players outside your network use. It can be an IPv4 or
+IPv6 address, or a host name such as a DDNS name (letters, digits, hyphens and dots). A DDNS name
+keeps working when your provider changes your IP. An invalid value is refused and nothing is
+saved. An empty value clears it.
+
+**Detect** asks `https://1.1.1.1/cdn-cgi/trace` (Cloudflare) once for your public IP and saves it.
+This is the only time the panel contacts the internet: it does not check at start or on a
+schedule. If the request fails, or the answer is not an address reachable from the internet, the
+page says so and keeps the saved value. Enter the address by hand in that case.
+
+Players outside your network also need the game's ports forwarded on your router to this machine.
+If they still cannot join, your provider may share one public IP among several customers (CGNAT).
+The panel cannot detect that: ask your provider for a public IP.
 
 ## SteamCMD
 
