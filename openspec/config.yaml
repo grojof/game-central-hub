@@ -79,7 +79,8 @@ operations:
         being changed; once before each commit that changes code, the whole pytest suite (plus the
         Pester suite when PowerShell changed, and pip-audit when the locks changed); for changes
         that touch only docs, specs or merges without code, docs-check and openspec validate only.
-        CI runs everything on every push and is the final gate."
+        CI runs on every pull request and is the final gate; its test jobs are skipped when a
+        pull request changes only specs or docs."
   archive:
     guidance:
       - Archive only when openspec validate --strict, the full test suite, CI and docs-check pass.

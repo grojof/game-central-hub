@@ -68,3 +68,41 @@ def test_ci_runs_the_browser_tests():
     for command in pytest_runs:
         assert " -m " not in command.split("-m pytest", 1)[1], f"pytest deselects markers: {command}"
         assert "tests/" not in command and "tests\\" not in command, f"pytest runs a subset: {command}"
+
+
+def _on(path):
+    data = _load(path)
+    return data.get("on", data.get(True))
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_workflows_run_on_pull_requests_only(path):
+    # main only accepts squashed pull requests whose required checks passed on an up-to-date
+    # branch (ruleset protect-main): a run after the merge would test the same tree again.
+    assert set(_on(path)) == {"pull_request"}
+
+
+def test_tests_are_skipped_only_when_nothing_but_specs_and_docs_changed():
+    jobs = _load(WORKFLOWS[0].parent / "ci.yml")["jobs"]
+    for name in ("python", "powershell"):
+        assert jobs[name]["needs"] == "changes"
+        condition = jobs[name]["if"]
+        # Fail-safe: if the detection job fails, the tests run anyway.
+        assert "always()" in condition and "needs.changes.result != 'success'" in condition
+        assert "needs.changes.outputs.code == 'true'" in condition
+    assert "needs" not in jobs["specs"] and "if" not in jobs["specs"], "specs always runs"
+
+
+@pytest.mark.parametrize("changed, is_code", [
+    ("openspec/changes/archive/x/spec.md", False), ("openspec/config.yaml", False), ("docs/games.md", False),
+    ("analysis/2026-11-28-redesign.md", False), ("README.md", False), ("CHANGELOG.md", False),
+    (".claude/skills/hub-core/SKILL.md", False),
+    ("routers/servers.py", True), ("templates/base.html", True), ("locales/es.toml", True),
+    (".github/workflows/ci.yml", True), ("setup/deploy.ps1", True), ("requirements.txt", True),
+])
+def test_the_changes_job_tells_code_from_docs(changed, is_code):
+    script = _load(WORKFLOWS[0].parent / "ci.yml")["jobs"]["changes"]["steps"][1]["run"]
+    patterns = re.findall(r"-notmatch '([^']+)'", script)
+    assert patterns, "the job filters with -notmatch patterns"
+    # PowerShell's -notmatch is a case-insensitive .NET regex; these patterns mean the same in Python.
+    assert (not any(re.search(p, changed, re.IGNORECASE) for p in patterns)) is is_code

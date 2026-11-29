@@ -10,13 +10,6 @@ on:
       - "requirements*.txt"
       - "tests/e2e/**"
       - ".github/workflows/installer-e2e.yml"
-  push:
-    branches: [main]
-    paths:
-      - "setup/**"
-      - "requirements*.txt"
-      - "tests/e2e/**"
-      - ".github/workflows/installer-e2e.yml"
 
 permissions:
   contents: read
