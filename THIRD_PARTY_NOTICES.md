@@ -27,8 +27,10 @@ in `requirements.txt`.
 Development and CI only, never installed on the server: playwright (Apache-2.0) and greenlet
 (MIT and PSF-2.0); the browser tests drive the Microsoft Edge already installed on the machine.
 
-If a future distribution bundles these packages (for example an embedded Python with its wheels),
-it must ship their license files and, for Apache-2.0 packages, their NOTICE files.
+The deploy tool can carry the embeddable Python, pip and these packages' wheels to a server, but
+it downloads them on the operator's PC from their official sources at that moment: the project
+does not distribute them. If a future release bundles them, it must ship their license files and,
+for Apache-2.0 packages, their NOTICE files.
 
 ## Downloaded by the installer from their official sources
 

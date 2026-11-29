@@ -16,12 +16,12 @@ Everything is done in the panel: **game server → Backups tab**. Each backup is
 
 | Button | What it does |
 |-------|----------|
-| **+ Crear backup** (create backup) | ZIP with the paths defined by the game's driver (saves + config) |
-| **⬆ Subir backup** (upload backup) | Uploads a `.zip` from your browser |
-| **📁 Importar carpeta** (import folder) | Turns a folder or ZIP that is already on the server (`<backups>\import\` or an absolute path) into a backup |
-| **⬇ Descargar** (download) | Downloads the ZIP |
-| **↩ Restaurar** (restore) | Restores the ZIP over the installation (the server must be **stopped**) |
-| **✕ Eliminar** (delete) | Deletes the ZIP |
+| **Create backup** | ZIP with the paths defined by the game's driver (saves + config) |
+| **Upload backup** | Uploads a `.zip` from your browser |
+| **Import folder** | Turns a folder or ZIP that is already on the server (`<backups>\import\` or an absolute path) into a backup |
+| **Download** | Downloads the ZIP |
+| **Restore** | Restores the ZIP over the installation (the server must be **stopped**) |
+| **Delete** | Deletes the ZIP |
 
 ## Which ZIPs the restore accepts
 
@@ -72,10 +72,10 @@ The tool packages the backup, uploads it, restores it and leaves it registered i
 
 **From the panel.**
 
-1. Create the game server (añadir servidor (add server) → *Enshrouded* → *Install / Update*) and leave it stopped.
-2. Compress the save folder and the JSON into a ZIP and upload it with **⬆ Subir backup**. If it is
-   already on the server, in `C:\gamehub\gameservers\backups\import\`, use **📁 Importar carpeta**.
-3. Click **↩ Restaurar** on that row.
+1. Create the game server (**Add server** → *Enshrouded* → *Install / Update*) and leave it stopped.
+2. Compress the save folder and the JSON into a ZIP and upload it with **Upload backup**. If it is
+   already on the server, in `C:\gamehub\gameservers\backups\import\`, use **Import folder**.
+3. Click **Restore** on that row.
 4. Read the message: restored files, where the previous save was moved
    (`savegame.pre-restore-<date>`) and whether the bind IP was fixed. If something fails halfway, the
    error also tells you where the moved save is.

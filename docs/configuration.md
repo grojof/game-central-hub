@@ -9,7 +9,10 @@ related: [setup-production.md, deploy.md]
 
 # config.yaml reference
 
-In production the file is `C:\gamehub\app\config.yaml`. Before exposing the panel, change `secret_key` and `default_admin_password`.
+In production the file is `C:\gamehub\app\config.yaml`. Before exposing the panel, set a new
+admin password (the first login asks for it, or `deploy.bat` → *Secure the panel*) and a new
+`secret_key`. `default_admin_password` only matters before the first start: the admin user is
+created then.
 
 ## Which file is used
 
@@ -54,7 +57,7 @@ app:
   secret_key: "change-me"
   # Key used to sign session cookies. It MUST be a long, random string.
   # Changing it invalidates all active sessions.
-  # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
+  # Generate one as shown in "Generate a secure secret_key" below.
 
   session_expire_hours: 24
   # Login session length in hours (token signature and cookie expiry).
@@ -106,8 +109,9 @@ keeps working when your provider changes your IP. An invalid value is refused an
 saved. An empty value clears it.
 
 **Detect** asks `https://1.1.1.1/cdn-cgi/trace` (Cloudflare) once for your public IP and saves it.
-This is the only time the panel contacts the internet: it does not check at start or on a
-schedule. If the request fails, or the answer is not an address reachable from the internet, the
+It is the only request the panel makes to the internet on its own account: it does not check at
+start or on a schedule. (Installing SteamCMD and running it to install games reach Valve, only when
+you ask for them.) If the request fails, or the answer is not an address reachable from the internet, the
 page says so and keeps the saved value. Enter the address by hand in that case.
 
 Players outside your network also need the game's ports forwarded on your router to this machine.
@@ -123,9 +127,13 @@ The panel cannot detect that: ask your provider for a public IP.
 
 ## Generate a secure secret_key
 
-```bash
-python -c "import secrets; print(secrets.token_hex(32))"
+On the server, with the panel's own Python (or any Python 3 on your PC):
+
+```powershell
+C:\gamehub\python\python.exe -c "import secrets; print(secrets.token_hex(32))"
 ```
+
+`manage.py secure` (or `deploy.bat` → *Secure the panel*) writes a new one for you.
 
 Example output: `a3f8c2e1d4b7a09f3c2e8d1b4f7a0c3e8d2b5f9a1c4e7b0d3f6a9c2e5b8d1f4`
 

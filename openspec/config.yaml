@@ -80,7 +80,8 @@ operations:
         Pester suite when PowerShell changed, and pip-audit when the locks changed); for changes
         that touch only docs, specs or merges without code, docs-check and openspec validate only.
         CI runs on every pull request and is the final gate; its test jobs are skipped when a
-        pull request changes only specs or docs."
+        pull request changes only specs or docs, and on a later push that changes only those
+        after the previous commit passed."
   archive:
     guidance:
       - Archive only when openspec validate --strict, the full test suite, CI and docs-check pass.

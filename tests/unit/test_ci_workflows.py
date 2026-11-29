@@ -102,7 +102,17 @@ def test_tests_are_skipped_only_when_nothing_but_specs_and_docs_changed():
 ])
 def test_the_changes_job_tells_code_from_docs(changed, is_code):
     script = _load(WORKFLOWS[0].parent / "ci.yml")["jobs"]["changes"]["steps"][1]["run"]
-    patterns = re.findall(r"-notmatch '([^']+)'", script)
-    assert patterns, "the job filters with -notmatch patterns"
-    # PowerShell's -notmatch is a case-insensitive .NET regex; these patterns mean the same in Python.
-    assert (not any(re.search(p, changed, re.IGNORECASE) for p in patterns)) is is_code
+    assert ".github/scripts/Test-PushNeedsTests.ps1" in script
+    patterns = re.findall(r"-Exclude '([^']+)'", script)
+    assert len(patterns) == 1, "the job passes one -Exclude pattern to the decision script"
+    # PowerShell's -notmatch is a case-insensitive .NET regex; the pattern means the same in Python.
+    assert (not re.search(patterns[0], changed, re.IGNORECASE)) is is_code
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_only_the_changes_jobs_may_read_previous_runs(path):
+    # The decision script asks for the conclusion of the workflow on the previous commit.
+    for name, job in _load(path)["jobs"].items():
+        if "permissions" in job:
+            assert name == "changes", f"{name} widens the token"
+            assert job["permissions"] == {"contents": "read", "actions": "read"}

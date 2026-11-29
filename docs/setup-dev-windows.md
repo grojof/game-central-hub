@@ -16,7 +16,8 @@ see [setup-production.md](setup-production.md).
 ## Requirements
 
 - Windows 11
-- Python **3.14.10** (the only supported version; `.python-version` and `pyproject.toml` say so)
+- Python **3.14** (the only supported minor version; `.python-version` and `pyproject.toml` say so;
+  CI and the server use 3.14.10)
 - Windows PowerShell 5.1 (built into Windows) for the setup scripts and their tests
 
 ## Set up the environment
@@ -33,7 +34,7 @@ py -3.14 -m venv .venv
 ```
 
 `requirements-dev.txt` includes the runtime lock (`requirements.txt`) plus pytest, coverage,
-`pip-audit` and `uv`. How the locks are produced is in [dependencies.md](dependencies.md).
+`httpx`, Playwright (the browser tests drive the Edge installed on Windows), `pip-audit` and `uv`. How the locks are produced is in [dependencies.md](dependencies.md).
 
 ## Run the Python tests
 
@@ -78,8 +79,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\ps\Invoke-Tests.ps1
 
 It checks that every `.ps1`/`.bat` is ASCII, that PSScriptAnalyzer reports nothing with
 `PSScriptAnalyzerSettings.psd1` (Windows PowerShell 5.1 on Windows Server), that `deploy.ps1` and
-`setup-server.ps1` can be loaded without running, and the behaviour of the deploy helpers. The exit
-code is the number of failed tests.
+`setup-server.ps1` can be loaded without running, and the behaviour of the installer, the
+prerequisites module (downloads, cache, wheelhouse), the private runtime, the folder permissions,
+the deploy tool, its package and the CI decision script. The exit code is the number of failed
+tests.
+
+## Docs, specs and dependency checks
+
+```powershell
+openspec validate --all --strict        # the OpenSpec CLI (npm: @fission-ai/openspec, the version CI pins)
+.\.venv\Scripts\python.exe -m pip_audit -r requirements.txt -r requirements-dev.txt --require-hashes --disable-pip
+```
+
+`pip-audit` is explained in [dependencies.md](dependencies.md). `docs-check` (links, frontmatter
+and that every page is reachable from the README) comes with the eunomai Claude Code plugin:
+`node <plugin folder>\tools\dist\cli.cjs docs-check`. CI does not run it.
 
 To lint a single file while editing:
 
@@ -93,8 +107,8 @@ Invoke-ScriptAnalyzer -Path .\setup\deploy.ps1 -Settings .\PSScriptAnalyzerSetti
 .\.venv\Scripts\python.exe run.py --reload
 ```
 
-Open http://localhost:9090 (host and port come from the configuration file; `start.bat` does the
-same without reload). `run.py` uses `winloop` if it is installed.
+Open http://localhost:9090 (host and port come from the configuration file). `start.bat` runs
+`python run.py --reload` with the Python on the PATH, not the `.venv`. `run.py` uses `winloop` if it is installed.
 
 By default `paths.*` points to `C:\gamehub\...`: if you have a production installation on the same
 PC, use your own configuration file so you don't share the database. Copy `config.yaml` somewhere
@@ -115,7 +129,7 @@ Windows-only servers (Windrose, etc.) may not be available in your local environ
    arguments are separated by spaces and don't support quotes):
    - Executable: `C:\path\to\project\.venv\Scripts\python.exe`
    - Arguments: `C:\path\to\project\tools\mock_server.py --name TestServer`
-3. Click Start and watch the logs in real time
+3. Click Start, then **Live** on the Console tab to follow its output
 
 ## Simulate a production installation (optional)
 
@@ -132,8 +146,10 @@ powershell -ExecutionPolicy Bypass -File .\setup\setup-server.ps1 `
 ```
 
 Notes:
-- The script installs prerequisites, copies the app to `C:\gamecentral-dev\app`, creates its `.venv`,
-  points `paths.*` to `C:\gamecentral-dev` and registers the `gamehub_dev` service without starting it.
+- The script installs prerequisites, copies the app to `C:\gamecentral-dev\app`, builds its own
+  Python in `C:\gamecentral-dev\python`, points `paths.*` to `C:\gamecentral-dev` and registers the
+  `gamehub_dev` service without starting it. It also makes `C:\gamecentral-dev` writable only by
+  Administrators and SYSTEM.
 - Edit `C:\gamecentral-dev\app\config.yaml` if you want and start it:
 
 ```powershell

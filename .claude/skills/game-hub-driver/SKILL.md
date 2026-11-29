@@ -36,10 +36,12 @@ metadata:
 4. **Drivers never build the SteamCMD command**: the panel does it from `steam_app_id` (anonymous
    `app_update`, `validate` only on a first install or a repair) and verifies the result on disk.
 5. **`get_start_command` returns a list of strings**, never one string with spaces, and raises
-   `FileNotFoundError` with a clear message when the executable is missing. Prefer the real
+   `core.messages.MissingPathError` (a catalog message) when the executable is missing. Prefer the real
    server binary over wrapper launchers that spawn a child and exit (they break process tracking).
 6. **`get_backup_paths` returns absolute paths** inside the install folder.
-7. **Never overwrite a config file you could not parse**: raise `ValueError` (the panel shows it);
+7. **Never overwrite a config file you could not parse**: raise
+   `MessageError(message("game.config.unreadable", ...))` (the panel shows it as a 422; a plain
+   `ValueError` would be an unexpected 500);
    use defaults only when the file does not exist. Read, merge, write: keep keys you don't manage.
 8. **Password fields** arrive empty when the user did not type one; the router already substitutes
    the current value (from disk when `read_config_file` returns data, otherwise from the database).
@@ -109,6 +111,6 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 ## Check it loads
 
 ```powershell
-python run.py --reload
+.\.venv\Scripts\python.exe run.py --reload
 # Startup log: "Loaded driver: <name> (<display name>)"
 ```
