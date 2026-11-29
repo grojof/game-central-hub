@@ -23,6 +23,20 @@ Everything is done in the panel: **game server → Backups tab**. Each backup is
 | **Restore** | Restores the ZIP over the installation (the server must be **stopped**) |
 | **Delete** | Deletes the ZIP |
 
+## Automatic backups
+
+The nightly maintenance makes one backup per server and day: it stops the game cleanly first,
+so the copy is never taken while the game writes it ([games.md](games.md#running-unattended)).
+These backups are marked **Automatic** in the table.
+
+- **How many are kept:** the last 7 per server, unless you change it on the **Maintenance** card
+  (from 1 to 100). The oldest automatic backups beyond that number are deleted, file and record.
+  Manual, uploaded and imported backups are never deleted by this.
+- **Disk use:** at most that many ZIPs per server, each the size of a manual backup. Look at the
+  sizes in the table to know how much 7 take.
+- **When a backup fails** (for example, the disk is full), the last maintenance result on the card
+  says why, and the game is started again anyway.
+
 ## Which ZIPs the restore accepts
 
 The restorer only writes inside the driver's backup paths and discards everything else

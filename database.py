@@ -30,7 +30,7 @@ __all__ = ["DatabaseError", "DatabaseUpgradeError", "DatabaseVersionError", "Int
            "SCHEMA_HEAD", "init_db", "migrate", "get_engine"]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-SCHEMA_HEAD = "0005"          # newest revision in migrations/versions (checked by a test)
+SCHEMA_HEAD = "0006"          # newest revision in migrations/versions (checked by a test)
 PRE_VERSIONING_REVISION = "0001"
 
 _db_path: str = ""
@@ -243,8 +243,22 @@ def get_instance_sync(instance_id: int) -> Optional[dict]:
 
 
 def create_instance_sync(name: str, driver_name: str, install_path: str, config_json: str = "{}") -> int:
+    # Automatic restart is on for every new server (change unattended-servers; see migration 0006).
     return _write(insert(server_instances).values(name=name, driver_name=driver_name,
-                                                  install_path=install_path, config_json=config_json))
+                                                  install_path=install_path, config_json=config_json,
+                                                  auto_restart=1))
+
+
+# Per-server settings the operator changes on the server page (change unattended-servers D7).
+INSTANCE_SETTINGS = frozenset({"auto_restart", "maintenance_enabled", "maintenance_time", "keep_auto_backups",
+                               "last_maintenance_at", "last_maintenance_result"})
+
+
+def update_instance_settings_sync(instance_id: int, **values: Any) -> None:
+    unknown = set(values) - INSTANCE_SETTINGS
+    if unknown:
+        raise TypeError(f"unknown server settings: {sorted(unknown)}")
+    _write(update(server_instances).where(server_instances.c.id == instance_id).values(**values))
 
 
 def confirm_ports_sync(instance_id: int) -> None:

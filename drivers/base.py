@@ -83,6 +83,9 @@ class GameDriver(ABC):
     # What the game needs from Windows: ids of "game_prerequisites" in prerequisites.json. The
     # System page and the installer summary list the games that need a missing one.
     prerequisites: tuple[str, ...] = ()
+    # Seconds a game gets to save and exit after the panel asks it to close (Ctrl+Break) before
+    # it is ended by force (spec server-lifecycle "Stopping a server").
+    stop_grace_s: int = 60
 
     @abstractmethod
     def get_start_command(self, install_path: str, config: dict) -> list[str]:

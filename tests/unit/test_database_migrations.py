@@ -127,7 +127,10 @@ def test_an_existing_installation_keeps_every_record_and_gets_a_backup_copy(tmp_
     db = _old_database(tmp_path / "hub.db")
     before = _rows(db)
     database.migrate(db)
-    assert _rows(db) == before
+    # Every record is kept; the one value a migration changes on purpose is auto_restart, turned
+    # on for every server by 0006 (change unattended-servers).
+    restarted = {**before, "server_instances": [row[:5] + (1,) + row[6:] for row in before["server_instances"]]}
+    assert _rows(db) == restarted
     assert {"server_runtime", "jobs", "jobs_one_active"} <= _objects(db)
     # The copy is taken before anything is written, stamping included: restoring it gives back
     # exactly the file the old panel used (schema 0001, no revision table).
@@ -212,7 +215,7 @@ def test_public_functions_keep_their_results(db):
 
     uid, sid, bid, user, inst, instances, backups, backup = asyncio.run(scenario())
     assert user["id"] == uid and user["hashed_password"] == "hash" and user["created_at"]
-    assert inst["name"] == "Ensh" and inst["config_json"] == '{"a": 2}' and inst["auto_restart"] == 0
+    assert inst["name"] == "Ensh" and inst["config_json"] == '{"a": 2}' and inst["auto_restart"] == 1
     assert [i["id"] for i in instances] == [sid]
     assert backups == [backup] and backup["size_bytes"] == 10 and backup["is_auto"] == 0
     asyncio.run(database.delete_instance(sid))
@@ -340,9 +343,61 @@ def test_0005_adds_the_runtime_notice_and_keeps_the_states(tmp_path):
         conn.execute("INSERT INTO server_instances (id, name, driver_name, install_path) VALUES (1, 'S', 'generic', 'C:/s')")
         conn.execute("INSERT INTO server_runtime (server_id, state, updated_at) VALUES (1, 'stopped', '2026-11-29T10:00:00')")
         conn.commit()
-    assert database.migrate(db) == ["0005"]
+    assert database.migrate(db)[0] == "0005"
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         row = dict(conn.execute("SELECT * FROM server_runtime").fetchone())
     assert row["state"] == "stopped" and row["notice"] is None
     assert (tmp_path / "hub.db.0004.bak").exists()
+
+
+# --- 0006: automatic restart on by default, nightly maintenance (change unattended-servers D7) ---
+
+def test_0006_adds_the_maintenance_settings_and_turns_automatic_restart_on(tmp_path):
+    scripts = tmp_path / "migrations-0005"
+    shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for later in (scripts / "versions").glob("*.py"):
+        if later.name[:4] > "0005":
+            later.unlink()
+    db = tmp_path / "hub.db"
+    database.migrate(db, script_location=scripts)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO server_instances (id, name, driver_name, install_path) VALUES (1, 'S', 'generic', 'C:/s')")
+        conn.execute("INSERT INTO server_runtime (server_id, state, updated_at) VALUES (1, 'running', '2026-11-29T10:00:00')")
+        conn.execute("INSERT INTO backups (server_id, filename, path) VALUES (1, 'b.zip', 'C:/b.zip')")
+        conn.commit()
+    assert database.migrate(db) == ["0006"]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        server = dict(conn.execute("SELECT * FROM server_instances").fetchone())
+        run = dict(conn.execute("SELECT * FROM server_runtime").fetchone())
+        backup = dict(conn.execute("SELECT * FROM backups").fetchone())
+        conn.execute("INSERT INTO server_instances (name, driver_name, install_path) VALUES ('New', 'generic', 'C:/n')")
+        new = dict(conn.execute("SELECT * FROM server_instances WHERE name = 'New'").fetchone())
+    assert server["name"] == "S" and server["auto_restart"] == 1
+    assert server["maintenance_enabled"] == 1 and server["maintenance_time"] == "05:00"
+    assert server["keep_auto_backups"] == 7
+    assert server["last_maintenance_at"] is None and server["last_maintenance_result"] is None
+    assert new["maintenance_enabled"] == 1 and new["maintenance_time"] == "05:00"   # auto_restart: by the panel
+    assert run["state"] == "running" and run["restart_note"] is None
+    assert backup["filename"] == "b.zip" and backup["is_auto"] == 0
+    assert (tmp_path / "hub.db.0005.bak").exists()
+
+
+def test_a_new_server_gets_automatic_restart_and_the_nightly_maintenance(db):
+    sid = database.create_instance_sync("S", "generic", "C:/s")
+    inst = database.get_instance_sync(sid)
+    assert inst["auto_restart"] == 1 and inst["maintenance_enabled"] == 1
+    assert inst["maintenance_time"] == "05:00" and inst["keep_auto_backups"] == 7
+
+
+def test_the_restart_note_is_a_stored_message(db):
+    from core import messages, runtime
+    from core.runtime import State
+    sid = database.create_instance_sync("S", "generic", "C:/s")
+    runtime.get_runtime(sid, initial=State.STOPPED)
+    note = messages.message("exit.launch_failed", detail="any stored message")
+    runtime.update_fields(sid, restart_note=note)
+    assert runtime.get_runtime(sid, initial=State.STOPPED)["restart_note"] == note
+    runtime.update_fields(sid, restart_note=None)
+    assert runtime.get_runtime(sid, initial=State.STOPPED)["restart_note"] is None

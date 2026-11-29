@@ -15,7 +15,7 @@ def safe_name(name: str) -> str:
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
 
 
-async def create_backup(
+def create_backup_sync(
     server_name: str,
     source_paths: list[str],
     backup_dir: str,
@@ -29,17 +29,22 @@ async def create_backup(
     filename = f"{safe_name(server_name)}_{timestamp}.zip"
     backup_path = Path(backup_dir) / filename
     backup_path.parent.mkdir(parents=True, exist_ok=True)
-
-    loop = asyncio.get_running_loop()
-    size = await loop.run_in_executor(
-        None, _zip_paths, source_paths, str(backup_path), install_path
-    )
-
+    size = _zip_paths(source_paths, str(backup_path), install_path)
     return {
         "filename": filename,
         "path": str(backup_path),
         "size_bytes": size,
     }
+
+
+async def create_backup(
+    server_name: str,
+    source_paths: list[str],
+    backup_dir: str,
+    install_path: str,
+) -> dict:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, create_backup_sync, server_name, source_paths, backup_dir, install_path)
 
 
 def _atomic_zip(output_path: Path, fill) -> int:
@@ -195,7 +200,7 @@ def apply_restore(zip_path: Path, plan: list[tuple[str, Path]]) -> int:
     return len(plan)
 
 
-async def delete_backup_file(path: str) -> bool:
+def delete_backup_file_sync(path: str) -> bool:
     try:
         p = Path(path)
         if p.exists():
@@ -204,3 +209,7 @@ async def delete_backup_file(path: str) -> bool:
     except Exception as e:
         logger.error("Failed to delete backup file %s: %s", path, e)
         return False
+
+
+async def delete_backup_file(path: str) -> bool:
+    return delete_backup_file_sync(path)

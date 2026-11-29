@@ -75,8 +75,11 @@ def repo_config_unchanged():
 
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Never inherit a GAMEHUB_CONFIG from the developer's environment."""
+    """Never inherit a GAMEHUB_CONFIG from the developer's environment, and run the panel without
+    its automatic restart and nightly maintenance (main.UNATTENDED_ENV): tests that want them turn
+    them on."""
     monkeypatch.delenv("GAMEHUB_CONFIG", raising=False)
+    monkeypatch.setenv("GAMEHUB_UNATTENDED", "0")
 
 
 @pytest.fixture
@@ -286,3 +289,30 @@ def firewall_calls(monkeypatch, no_firewall_changes) -> FakeFirewall:
     fake = FakeFirewall()
     monkeypatch.setattr(firewall, "RUNNER", fake)
     return fake
+
+
+# ── Console close request barrier (core/console_signal.py, change unattended-servers D1) ──────
+# A test may send Ctrl+Break only to its own test games (Python processes), never to anything
+# else running on the machine.
+
+@pytest.fixture(autouse=True)
+def console_signal_only_to_test_games(monkeypatch):
+    import psutil
+
+    from core import console_signal
+
+    real = console_signal.RUNNER
+    allowed = {os.path.normcase(os.path.realpath(p)) for p in
+               (sys.executable, getattr(sys, "_base_executable", sys.executable)) if p}
+
+    def guarded(args, **kwargs):
+        pid = int(args[-1])
+        try:
+            exe = os.path.normcase(os.path.realpath(psutil.Process(pid).exe()))
+        except psutil.Error:
+            exe = None
+        if exe not in allowed:
+            raise AssertionError(f"Test sent a close request to a process that is not a test game: {pid} ({exe})")
+        return real(args, **kwargs)
+
+    monkeypatch.setattr(console_signal, "RUNNER", guarded)

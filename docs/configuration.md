@@ -27,6 +27,11 @@ The panel's startup log states the file in use (`Using configuration file ...`).
 `GAMEHUB_CONFIG` unset in production; it exists so tests and a second development instance can
 run on their own configuration.
 
+`GAMEHUB_UNATTENDED=0` turns off the automatic restart after a crash and the nightly maintenance
+([games.md](games.md#running-unattended)) for the whole panel. The test suite sets it, because its
+games crash and stop on purpose. Leave it unset in production and use each server's **Maintenance**
+card instead.
+
 If the file is missing, cannot be read, is not valid YAML or its top level is not a mapping, the
 panel does not start: `run.py` (and therefore the service) and `manage.py` exit with code 2 and a
 message that names the file and, for YAML errors, the line. The service log

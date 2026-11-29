@@ -45,8 +45,11 @@ metadata:
    use defaults only when the file does not exist. Read, merge, write: keep keys you don't manage.
 8. **Password fields** arrive empty when the user did not type one; the router already substitutes
    the current value (from disk when `read_config_file` returns data, otherwise from the database).
-9. **Stop is a hard kill today** (`get_stop_input` exists but is not used yet). Do not rely on a
-   graceful shutdown to save the world.
+9. **Stop asks the game to close with Ctrl+Break** and ends it by force after `stop_grace_s`
+   seconds (60 by default, a class attribute). Lower it for a game known to ignore the request, and
+   raise it for one that needs longer to save; the run log says "closed by itself" or "ended by
+   force". The nightly maintenance stops the game the same way before its backup. (`get_stop_input`
+   is not used: the game's stdin is closed.)
 10. Write tests for the driver's config read/write and restore hooks with synthetic files in a
     temporary folder (never real user saves).
 11. **Never change the firewall**: declare the ports players use in `get_connection`. The panel

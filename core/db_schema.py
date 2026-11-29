@@ -29,9 +29,15 @@ server_instances = Table(
     Column("driver_name", Text, nullable=False),
     Column("install_path", Text, nullable=False),
     Column("config_json", Text, server_default=text("'{}'")),
-    Column("auto_restart", Integer, server_default=text("0")),
+    Column("auto_restart", Integer, server_default=text("0")),   # 1 from create_instance (0006)
     Column("created_at", Text, server_default=text("CURRENT_TIMESTAMP")),
     Column("ports_confirmed_at", Text),                         # the operator opened the ports (guide)
+    # Nightly maintenance (spec server-maintenance): stop, back up, start at maintenance_time.
+    Column("maintenance_enabled", Integer, nullable=False, server_default=text("1")),
+    Column("maintenance_time", Text, nullable=False, server_default=text("'05:00'")),   # HH:MM local
+    Column("keep_auto_backups", Integer, nullable=False, server_default=text("7")),
+    Column("last_maintenance_at", Text),                        # the slot of the last run (ISO)
+    Column("last_maintenance_result", Text),                    # stored message
 )
 
 backups = Table(
@@ -61,6 +67,7 @@ server_runtime = Table(
     Column("last_reason", Text),
     Column("last_lines", Text),
     Column("notice", Text),                                     # last start notice (stored message), e.g. firewall
+    Column("restart_note", Text),                               # last automatic restart (stored message)
     Column("updated_at", Text, nullable=False),
 )
 

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -12,7 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 import database
 from auth_utils import hash_password, init_auth, safe_next, session_user
 from core.config import ConfigError, load_config, resolve_config_path
-from core import game_runs, logsetup, reconcile
+from core import game_runs, logsetup, reconcile, scheduler, server_service
 from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
 from routers import errors as errors_router
@@ -28,6 +29,14 @@ logsetup.configure(logging.INFO)
 
 BASE_DIR = Path(__file__).parent
 logger = logging.getLogger(__name__)
+
+# The automatic restart and the nightly maintenance run unless this is "0" (change
+# unattended-servers): the test suite turns them off, since its games crash and stop on purpose.
+UNATTENDED_ENV = "GAMEHUB_UNATTENDED"
+
+
+def unattended_enabled() -> bool:
+    return os.environ.get(UNATTENDED_ENV, "1").strip() != "0"
 
 
 @asynccontextmanager
@@ -72,9 +81,26 @@ async def lifespan(app: FastAPI):
     logger.info("Reconciled: %d re-attached, %d ended while the panel was down, %d jobs interrupted, "
                 "%d old logs removed", len(report.reattached), len(report.ended), len(report.interrupted),
                 len(report.logs_removed))
+    if unattended_enabled():
+        # The games that were running when the panel or the machine stopped start again (design D3).
+        server_service.restart_after_panel(report.ended, cfg, lambda inst: get_driver(inst["driver_name"]))
+    # A game that crashes is started again if its automatic restart is on (change unattended-servers
+    # D2), and each server's nightly maintenance runs at its time (D4).
+    app.state.scheduler = None
+    if unattended_enabled():
+        driver_for = lambda inst: get_driver(inst["driver_name"])   # noqa: E731
+        game_runs.on_crash = lambda server_id: server_service.auto_restart(server_id, app.state.config, driver_for)
+        app.state.scheduler = asyncio.create_task(scheduler.run(lambda: app.state.config, driver_for))
     try:
         yield
     finally:
+        game_runs.on_crash = None
+        if app.state.scheduler is not None:
+            app.state.scheduler.cancel()
+            try:
+                await app.state.scheduler
+            except asyncio.CancelledError:
+                pass
         # The games keep running (decision 1): only stop watching them; the next start re-attaches.
         game_runs.forget()
 

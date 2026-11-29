@@ -16,7 +16,6 @@ from dataclasses import dataclass
 
 import psutil
 
-from core.processes import kill_tree
 
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -103,13 +102,3 @@ def open_verified(identity: Identity) -> ProcessHandle | None:
         return None
     return handle
 
-
-def stop(identity: Identity, timeout: float = 10.0) -> bool:
-    """Kill the recorded process and its descendants; False (nothing done) if it is not ours."""
-    handle = open_verified(identity)
-    if handle is None:
-        return False
-    with handle:
-        kill_tree(identity.pid, timeout=timeout)
-        handle.wait(timeout)
-    return True

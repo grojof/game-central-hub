@@ -1,26 +1,29 @@
 """
-Mock game server para desarrollo.
-Simula la salida de un servidor de juego para probar el panel sin juegos reales.
+Mock game server for development and tests.
+It prints output like a game server, so the panel can be tried without real games.
 
-Uso en config.yaml del driver generic:
-  executable: python
-  arguments: tools/mock_server.py
+From the panel: add a server with the "generic" driver and set
+  Executable: <the Python of your venv>
+  Arguments: tools/mock_server.py --name TestServer
 
-O desde la UI: añade un servidor con driver "generic" y pon
-  Executable: python
-  Arguments: tools/mock_server.py --name "Mi Servidor Test"
+--on-break says what it does when the panel asks it to close (Ctrl+Break, change unattended-servers
+D1): "save" prints that it saves and exits 0, like a game that shuts down cleanly; "ignore" keeps
+running, like a game the panel must end by force.
 """
 
-import time
-import random
-import sys
 import argparse
+import random
+import signal
+import sys
+import time
 from datetime import datetime
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--name", default="MockServer", help="Nombre del servidor")
-parser.add_argument("--port", type=int, default=7777, help="Puerto simulado")
-parser.add_argument("--players", type=int, default=3, help="Jugadores simulados")
+parser.add_argument("--name", default="MockServer", help="Server name")
+parser.add_argument("--port", type=int, default=7777, help="Simulated port")
+parser.add_argument("--players", type=int, default=3, help="Simulated players")
+parser.add_argument("--on-break", choices=("save", "ignore"), default="save",
+                    help="What to do on Ctrl+Break: save and exit, or ignore it")
 args = parser.parse_args()
 
 
@@ -29,27 +32,46 @@ def log(msg: str):
     print(f"[{ts}] {msg}", flush=True)
 
 
-PLAYER_NAMES = ["Guillermo", "Player42", "CaptainAlex", "XxGamerxX", "SteelWolf"]
+def on_break(signum, frame):
+    if args.on_break == "ignore":
+        log("Close request ignored.")
+        return
+    log("Shutdown signal received. Saving world...")
+    log("World saved. Goodbye.")
+    sys.exit(0)
+
+
+if hasattr(signal, "SIGBREAK"):          # Windows only
+    signal.signal(signal.SIGBREAK, on_break)
+
+
+def pause(seconds: float) -> None:
+    """Sleep in short slices: Python runs a SIGBREAK handler only between them."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        time.sleep(min(0.1, max(0.0, end - time.monotonic())))
+
+PLAYER_NAMES = ["Alice", "Player42", "CaptainAlex", "XxGamerxX", "SteelWolf"]
 connected_players: list[str] = []
 
 log(f"=== {args.name} starting ===")
-time.sleep(0.5)
+pause(0.5)
 log("Loading configuration...")
-time.sleep(0.3)
+pause(0.3)
 log("Initializing world data...")
-time.sleep(1.2)
+pause(1.2)
 log(f"World loaded. Listening on port {args.port}")
-log(f"Server ready — max players: 20")
+log("Server ready - max players: 20")
 
-# Simular jugadores iniciales
+# Simulated players already online
 for i in range(min(args.players, len(PLAYER_NAMES))):
     connected_players.append(PLAYER_NAMES[i])
     log(f"Player '{PLAYER_NAMES[i]}' connected ({len(connected_players)} online)")
-    time.sleep(0.4)
+    pause(0.4)
 
 EVENTS = [
     lambda: log(f"Player '{random.choice(connected_players)}' chatted: 'gg'"),
-    lambda: log(f"Autosaving world..."),
+    lambda: log("Autosaving world..."),
     lambda: log(f"Tick rate: {random.randint(18, 20)} TPS"),
     lambda: log(f"{len(connected_players)} player(s) online"),
     lambda: (lambda p: (connected_players.append(p), log(f"Player '{p}' connected ({len(connected_players)} online)")))(
@@ -60,7 +82,7 @@ EVENTS = [
 
 try:
     while True:
-        time.sleep(random.uniform(3, 10))
+        pause(random.uniform(3, 10))
         if connected_players:
             random.choice(EVENTS)()
         else:
