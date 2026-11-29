@@ -35,7 +35,12 @@ forward on the router.
 #### Scenario: Copy the local address
 - **GIVEN** an Enshrouded server on a machine with local address 192.168.1.20 and port UDP 17061
 - **WHEN** the operator presses the copy button next to the local address
-- **THEN** `192.168.1.20:17061` is in the clipboard and the button confirms it
+- **THEN** exactly `192.168.1.20:17061` is in the clipboard (no scheme such as `http://`, no protocol name, no spaces) and the button confirms it
+
+#### Scenario: Copy the public address
+- **GIVEN** the public address `mygames.duckdns.org` (or `203.0.113.7`) and port UDP 17061
+- **WHEN** the operator presses its copy button
+- **THEN** exactly `mygames.duckdns.org:17061` (or `203.0.113.7:17061`) is in the clipboard; an IPv6 address is copied as `[2001:db8::7]:17061`
 
 #### Scenario: No public address yet
 - **GIVEN** no public address set
