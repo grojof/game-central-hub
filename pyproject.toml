@@ -41,6 +41,6 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# Ratchet: raised to the coverage measured when panel-foundation landed (78%).
+# Ratchet: raised to the coverage measured when panel-design-system landed (79.7%).
 # Raise it as coverage grows; never lower it.
-fail_under = 78
+fail_under = 79

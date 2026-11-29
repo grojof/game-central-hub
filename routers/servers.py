@@ -8,7 +8,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request, Form, Depends
 from fastapi.responses import Response, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
-from core import driver_texts
+from core import connection, driver_texts, guide, process_stats
+from drivers.base import Connection
 from core import i18n
 from core.server_service import Refused
 from core.web import request_language, templates
@@ -120,7 +121,9 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "runtime": row,
             "crash_reason": messages.render(row.get("last_reason"), request_language(request))
                             if row.get("last_reason") else "",
-            "install_fragment": await _install_fragment_for(instance_id, request_language(request)),
+            "install_fragment": await _install_fragment_for(request, instance_id),
+            "connect": _connect_view(request, inst, driver, config),
+            "guide": guide.steps(driver, inst, row, _connection_of(inst, driver, config)),
             "config": config,
             "config_schema": schema,
             "backups": backups,
@@ -131,6 +134,32 @@ async def server_detail(request: Request, instance_id: int, user=Depends(get_cur
             "import_dir": str(Path(backup_dir) / "import"),
         },
     )
+
+
+def _connection_of(inst: dict, driver, config: dict) -> Connection:
+    return driver.get_connection(inst["install_path"], config) if driver else Connection()
+
+
+def _connect_view(request: Request, inst: dict, driver, config: dict) -> dict:
+    """The "How to connect" block's data (spec server-connection)."""
+    app_cfg = _cfg(request)["app"]
+    return connection.view(_connection_of(inst, driver, config),
+                           connection.local_addresses(app_cfg.get("host")), app_cfg.get("public_address"))
+
+
+@router.post("/{instance_id}/guide/ports", response_class=HTMLResponse)
+async def confirm_ports(request: Request, instance_id: int, user=Depends(get_current_user)):
+    """The operator says the ports are forwarded on the router (the panel cannot check it)."""
+    inst = await _get_instance_or_404(instance_id)
+    await database.confirm_ports(instance_id)
+    inst = await database.get_instance(instance_id)
+    driver = get_driver(inst["driver_name"])
+    config = json.loads(inst["config_json"] or "{}")
+    row = await _row(inst, driver)
+    steps = guide.steps(driver, inst, row, _connection_of(inst, driver, config))
+    if steps is None:
+        return HTMLResponse("")
+    return templates.TemplateResponse(request, "partials/guide.html", context={"guide": steps, "server": inst})
 
 
 # ── Controls fragment (polling) ──────────────────────────────────────────────
@@ -146,7 +175,7 @@ async def _row(inst: dict, driver) -> dict:
 async def server_controls(request: Request, instance_id: int, user=Depends(get_current_user)):
     inst = await _get_instance_or_404(instance_id)
     row = await _row(inst, get_driver(inst["driver_name"]))
-    return HTMLResponse(_controls_fragment(row, request_language(request)))
+    return HTMLResponse(_controls_fragment(request, row))
 
 
 # ── Process control ───────────────────────────────────────────────────────────
@@ -162,7 +191,7 @@ async def start_server(request: Request, instance_id: int, user=Depends(get_curr
     inst = await _get_instance_or_404(instance_id)
     driver = _driver_of(inst)
     row = await asyncio.to_thread(_start, request, inst, driver)        # StartRefused: 409 alert
-    return HTMLResponse(_controls_fragment(row, request_language(request)))
+    return HTMLResponse(_controls_fragment(request, row))
 
 
 @router.post("/{instance_id}/stop", response_class=HTMLResponse)
@@ -170,7 +199,7 @@ async def stop_server(request: Request, instance_id: int, user=Depends(get_curre
     inst = await _get_instance_or_404(instance_id)
     await _row(inst, get_driver(inst["driver_name"]))
     row = await asyncio.to_thread(game_runs.stop, instance_id)
-    return HTMLResponse(_controls_fragment(row, request_language(request)))
+    return HTMLResponse(_controls_fragment(request, row))
 
 
 def _restart(request: Request, inst: dict, driver) -> dict:
@@ -189,32 +218,20 @@ async def restart_server(request: Request, instance_id: int, user=Depends(get_cu
     inst = await _get_instance_or_404(instance_id)
     driver = _driver_of(inst)
     row = await asyncio.to_thread(_restart, request, inst, driver)
-    return HTMLResponse(_controls_fragment(row, request_language(request)))
+    return HTMLResponse(_controls_fragment(request, row))
 
 
-_STATE_STYLE = {
-    "running": ("bg-emerald-400 animate-pulse", "text-emerald-400"),
-    "starting": ("bg-sky-400 animate-pulse", "text-sky-400"),
-    "stopping": ("bg-amber-400 animate-pulse", "text-amber-300"),
-    "installing": ("bg-sky-400 animate-pulse", "text-sky-400"),
-    "crashed": ("bg-red-500", "text-red-400"),
-}
-
-
-def _controls_fragment(row: dict, lang: str) -> str:
-    """Status dot and label from the stored state; ``data-running`` keeps the page's script working."""
+def _controls_fragment(request: Request, row: dict) -> str:
+    """The polled status (partials/server_controls.html); its ``data-running`` and ``data-busy``
+    markers tell the page's script which buttons the state allows."""
     state = row["state"]
-    dot, colour = _STATE_STYLE.get(state, ("bg-slate-600", "text-slate-500"))
-    label = escape(i18n.t(lang, f"state.{state}"))
-    running = "1" if state in ACTIVE_STATES else "0"
-    busy = "1" if state == "installing" else "0"
-    reason = ""
+    reason = None
     if state == "crashed" and row.get("last_reason"):
-        reason = (f'<span class="text-red-400 text-xs ml-2" data-crash-reason="1">'
-                  f'{escape(messages.render(row["last_reason"], lang))}</span>')
-    return (f'<span class="w-2 h-2 rounded-full {dot} inline-block"></span>'
-            f'<span class="{colour} text-xs font-medium ml-1" data-state="{state}">{label}</span>'
-            f'<span class="hidden" data-running="{running}" data-busy="{busy}"></span>{reason}')
+        reason = messages.render(row["last_reason"], request_language(request))
+    return templates.get_template("partials/server_controls.html").render(
+        request=request, live={"id": row["server_id"], "state": state, "figures": process_stats.figures(row)},
+        reason=reason, running=state in ACTIVE_STATES, busy=state == "installing")
+
 
 # ── Install / Update / Repair via SteamCMD (jobs) ─────────────────────────────
 
@@ -250,16 +267,14 @@ async def install_server(request: Request, instance_id: int, kind: str | None = 
     task = asyncio.create_task(asyncio.to_thread(steamcmd_job.run_install_job, job["id"], install_request))
     _job_tasks.add(task)
     task.add_done_callback(_job_tasks.discard)
-    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job, request_language(request)),
-                                                   polling=True))
+    return HTMLResponse(_install_progress(request, instance_id, job, polling=True))
 
 
 @router.get("/{instance_id}/install/status", response_class=HTMLResponse)
 async def install_status(request: Request, instance_id: int, user=Depends(get_current_user)):
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     job = active or await asyncio.to_thread(jobs.last_job, instance_id)
-    return HTMLResponse(_install_progress_fragment(instance_id, _job_html(instance_id, job, request_language(request)),
-                                                   polling=active is not None))
+    return HTMLResponse(_install_progress(request, instance_id, job, polling=active is not None))
 
 
 @router.post("/{instance_id}/install/cancel", response_class=HTMLResponse)
@@ -267,61 +282,41 @@ async def cancel_install(request: Request, instance_id: int, user=Depends(get_cu
     lang = request_language(request)
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     if active is None:
-        text = escape(i18n.t(lang, "job.cancel.nothing"))
-        return HTMLResponse(_install_progress_fragment(instance_id, f'<p class="text-xs text-slate-400">{text}</p>',
-                                                       polling=False))
+        return HTMLResponse(_install_progress(request, instance_id, note=i18n.t(lang, "job.cancel.nothing")))
     if not jobs.request_cancel(active["id"]):
         raise Refused(messages.message("job.cancel.not_here"))
-    text = escape(i18n.t(lang, "job.cancel.requested"))
-    return HTMLResponse(_install_progress_fragment(instance_id, f'<p class="text-xs text-amber-300">{text}</p>',
-                                                   polling=True))
+    return HTMLResponse(_install_progress(request, instance_id, polling=True,
+                                          note=i18n.t(lang, "job.cancel.requested"), note_tone="warn"))
 
 
-def _job_html(instance_id: int, job: dict | None, lang: str) -> str:
-    if job is None:
-        return f'<p class="text-xs text-slate-400">{escape(i18n.t(lang, "job.status.idle"))}</p>'
-    if job["status"] in ("queued", "running"):
-        phase = job.get("phase") or "starting"
-        phase = i18n.t(lang, f"job.phase.{phase}") if phase in steamcmd_job.PHASES else phase
-        progress = (" " + i18n.fmt_percent(lang, job["progress"] / 100)) if job.get("progress") is not None else ""
-        cancel = escape(i18n.t(lang, "job.cancel.action"))
-        return (
-            '<div class="text-xs text-slate-300 flex items-center gap-2" data-job-status="running">'
-            '<span class="w-3 h-3 rounded-full border-2 border-sky-400 border-t-transparent animate-spin inline-block"></span>'
-            f'<span>{escape(str(phase))}{progress}</span>'
-            f'<button class="ml-2 underline text-slate-400" hx-post="/servers/{instance_id}/install/cancel" '
-            f'hx-target="#install-progress" hx-swap="outerHTML">{cancel}</button>'
-            '</div>'
-        )
-    colour = {"succeeded": "text-emerald-400", "failed": "text-red-400"}.get(job["status"], "text-amber-300")
-    text = escape(messages.render(job.get("result"), lang)).replace("\n", "<br>")
-    link = ""
-    if job.get("log_path"):
-        label = escape(i18n.t(lang, "ui.job_log"))
-        link = (f' <a class="underline text-slate-400" target="_blank" '
-                f'href="/servers/{instance_id}/jobs/{job["id"]}/log">{label}</a>')
-    return f'<div class="text-xs {colour}" data-job-status="{job["status"]}">{text}{link}</div>'
+def _job_view(instance_id: int, job: dict, lang: str) -> dict:
+    """What partials/install_progress.html shows of a job."""
+    active = job["status"] in ("queued", "running")
+    phase = job.get("phase") or "starting"
+    return {
+        "status": job["status"],
+        "active": active,
+        "phase": i18n.t(lang, f"job.phase.{phase}") if phase in steamcmd_job.PHASES else phase,
+        "progress": job.get("progress"),
+        "result": "" if active else messages.render(job.get("result"), lang),
+        "log_href": f"/servers/{instance_id}/jobs/{job['id']}/log" if job.get("log_path") and not active else None,
+    }
 
 
-def _install_progress_fragment(instance_id: int, html: str, polling: bool) -> str:
-    if polling:
-        return (
-            f'<div id="install-progress" '
-            f'hx-get="/servers/{instance_id}/install/status" '
-            f'hx-trigger="every 2s" '
-            f'hx-swap="outerHTML">'
-            f'{html}'
-            f'</div>'
-        )
-    return f'<div id="install-progress">{html}</div>'
+def _install_progress(request: Request, instance_id: int, job: dict | None = None, polling: bool = False,
+                      note: str | None = None, note_tone: str | None = None) -> str:
+    view = _job_view(instance_id, job, request_language(request)) if job else None
+    return templates.get_template("partials/install_progress.html").render(
+        request=request, server_id=instance_id, job=view, polling=polling, note=note, note_tone=note_tone)
 
-async def _install_fragment_for(instance_id: int, lang: str) -> str:
+
+async def _install_fragment_for(request: Request, instance_id: int) -> str:
     """What the install area shows when the page loads: the active job (polling) or the last one."""
     active = await asyncio.to_thread(jobs.active_job, instance_id)
     job = active or await asyncio.to_thread(jobs.last_job, instance_id)
     if job is None:
         return ""
-    return _install_progress_fragment(instance_id, _job_html(instance_id, job, lang), polling=active is not None)
+    return _install_progress(request, instance_id, job, polling=active is not None)
 
 
 def _log_inside(path: str | None, folder: Path) -> Path | None:
@@ -470,8 +465,7 @@ async def server_logs(request: Request, instance_id: int, lines: int = 500, user
 
     if not log_path or not Path(log_path).exists():
         return HTMLResponse(
-            f'<div class="text-slate-500 text-xs italic py-4">'
-            f'{escape(i18n.t(request_language(request), "server.log.not_yet"))}</div>'
+            f'<div class="text-faint text-xs py-4">{escape(i18n.t(request_language(request), "server.log.not_yet"))}</div>'
         )
 
     try:
@@ -567,7 +561,7 @@ async def save_config(request: Request, instance_id: int, user=Depends(get_curre
     await database.update_instance_config(instance_id, json.dumps(new_config))
 
     return HTMLResponse(
-        f'<span class="text-emerald-400 text-xs">{escape(i18n.t(request_language(request), "server.config.saved"))}</span>'
+        f'<span class="text-ok text-xs">{escape(i18n.t(request_language(request), "server.config.saved"))}</span>'
     )
 
 

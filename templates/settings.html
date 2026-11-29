@@ -1,230 +1,192 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import restart_chip with context %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ t('nav.settings') }} — Game Central Hub{% endblock %}
 
-{% block content %}
-<div class="max-w-2xl">
+{#- A section title with its icon. -#}
+{% macro heading(id, title, icon_name) -%}
+<h2 id="{{ id }}-title" class="flex items-center gap-2 text-base font-semibold text-text mb-5">
+  <span class="text-accent">{{ icon(icon_name) }}</span>{{ title }}</h2>
+{%- endmacro %}
 
-  <h1 class="text-lg sm:text-xl font-semibold text-white mb-6">{{ t('settings.title') }}</h1>
+{% block content %}
+<div class="max-w-3xl space-y-5">
+
+  <header class="mb-2">
+    <h1 class="text-2xl sm:text-3xl font-semibold text-text">{{ t('settings.title') }}</h1>
+  </header>
 
   {% if saved %}
-  <div class="mb-5 flex items-center gap-2 bg-emerald-900/40 border border-emerald-700 rounded-lg px-4 py-3 text-emerald-400 text-sm">
-    <span aria-hidden="true">✓</span><span>{{ t('settings.saved') }}</span>
+  <div role="status" class="gh-card !py-3 flex items-start gap-2 text-sm text-ok border-ok/40">
+    {{ icon('circle-check', 'w-4 h-4 mt-0.5 shrink-0') }}
+    <span>{{ t('settings.saved') }}{% if data_moved %} {{ t('settings.data_confirm.saved') }}{% endif %}</span>
   </div>
   {% endif %}
 
   {% if error %}
-  <div role="alert" class="mb-5 flex items-start gap-2 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm">
-    <span aria-hidden="true">✕</span>
+  <div role="alert" class="gh-card !py-3 flex items-start gap-2 text-sm text-bad border-bad/50">
+    {{ icon('circle-x', 'w-4 h-4 mt-0.5 shrink-0') }}
     <span>{{ t('settings.not_saved') }} {{ error }}</span>
   </div>
   {% endif %}
 
-  <form method="POST" action="/settings" class="space-y-6">
-
-    <!-- ── General ──────────────────────────────────────────────── -->
-    <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
-      <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-        <span class="w-1.5 h-4 bg-indigo-500 rounded-full inline-block"></span>
-        {{ t('settings.general') }}
-      </h2>
-      <div class="space-y-4">
-
-        <div>
-          <label for="session-hours" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.session_hours') }}</label>
-          <input id="session-hours" name="session_expire_hours" type="number" min="1" max="720"
-                 value="{{ cfg.app.session_expire_hours }}"
-                 class="w-40 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                        focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">{{ t('settings.session_hours_help') }}</p>
-        </div>
-
-        <div>
-          <label for="secret-key" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.secret_key') }}</label>
-          <input id="secret-key" name="secret_key" type="password" placeholder="{{ t('settings.secret_key_placeholder') }}"
-                 class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                        placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">{{ t('settings.secret_key_help') }}</p>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- ── Rutas ─────────────────────────────────────────────────── -->
-    <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
-      <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-        <span class="w-1.5 h-4 bg-sky-500 rounded-full inline-block"></span>
-        {{ t('settings.paths') }}
-      </h2>
-      <div class="space-y-4">
-
-        <div>
-          <label for="servers-base" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.servers_base') }}</label>
-          <input id="servers-base" name="servers_base" type="text" value="{{ cfg.paths.servers_base }}"
-                 class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                        focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-          <p class="text-xs text-slate-500 mt-1">{{ t('settings.servers_base_help') }}</p>
-        </div>
-
-        <div>
-          <label for="backups-dir" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.backups') }}</label>
-          <input id="backups-dir" name="backups" type="text" value="{{ cfg.paths.backups }}"
-                 class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                        focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-        </div>
-
-        <div>
-          <label for="data-dir" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.data') }}</label>
-          <input id="data-dir" name="data" type="text" value="{{ cfg.paths.data }}"
-                 class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                        focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-        </div>
-
-      </div>
-    </section>
-
-    <!-- ── SteamCMD ───────────────────────────────────────────────── -->
-    <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
-      <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-        <span class="w-1.5 h-4 bg-amber-500 rounded-full inline-block"></span>
-        SteamCMD
-        <span class="ml-auto text-xs font-normal">
-          {% if steamcmd.detected %}
-            <span class="flex items-center gap-1.5 text-emerald-400">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
-              {{ t('settings.steamcmd.detected') }}
-            </span>
-          {% else %}
-            <span class="flex items-center gap-1.5 text-red-400">
-              <span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span>
-              {{ t('settings.steamcmd.not_detected') }}
-            </span>
-          {% endif %}
-        </span>
-      </h2>
-
-      <div class="space-y-4">
-
-        {% if steamcmd.detected %}
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 bg-slate-900/50 rounded-lg px-3 py-2">
-          <span class="text-slate-500">{{ t('settings.steamcmd.path') }}</span>
-          <code class="text-emerald-400 break-all">{{ cfg.paths.steamcmd }}</code>
-        </div>
-        {% endif %}
-
-        <div>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input name="steamcmd_auto_detect" type="checkbox"
-                   {% if cfg.paths.get('steamcmd_auto_detect', true) %}checked{% endif %}
-                   class="w-4 h-4 rounded accent-indigo-500">
-            <span class="text-sm text-slate-300">{{ t('settings.steamcmd.auto_detect') }}</span>
-          </label>
-          <p class="text-xs text-slate-500 mt-1 ml-6">{{ t('settings.steamcmd.auto_detect_help') }}</p>
-        </div>
-
-        {% if not steamcmd.detected %}
-        <div class="border-t border-slate-700 pt-4">
-          <p class="text-xs text-amber-400 mb-3">{{ t('settings.steamcmd.missing') }}</p>
-          <div class="flex flex-wrap gap-2 items-center">
-            <label for="steamcmd-install-path" class="sr-only">{{ t('settings.steamcmd.install_path') }}</label>
-            <input id="steamcmd-install-path" name="install_path" type="text"
-                   value="{{ cfg.paths.get('steamcmd', 'C:/steamcmd') }}"
-                   placeholder="C:/steamcmd"
-                   class="flex-1 min-w-[200px] bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-xs
-                          text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-            <button type="button" id="steamcmd-install-btn"
-                    hx-post="/api/steamcmd/install"
-                    hx-include="#steamcmd-install-path"
-                    hx-swap="none"
-                  hx-disable="this"
-                    class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors">
-              {{ t('settings.steamcmd.install') }}
-            </button>
-          </div>
-          <div id="steamcmd-install-msg" class="text-xs mt-2 text-slate-500"></div>
-          <pre id="steamcmd-install-logs" class="hidden mt-2 text-xs text-slate-400 whitespace-pre-wrap bg-slate-900 rounded p-2 max-h-40 overflow-y-auto"></pre>
-        </div>
-        {% endif %}
-
-      </div>
-    </section>
-
-    <!-- ── Guardar ────────────────────────────────────────────────── -->
-    <div class="flex justify-stretch sm:justify-end">
-      <button type="submit"
-              class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors">
-        {{ t('settings.save') }}
-      </button>
-    </div>
-
-  </form>
-
-  <!-- ── Security: change the admin password ─────────────────────── -->
-  <section id="security" class="mt-6 bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-5">
-    <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-      <span class="w-1.5 h-4 bg-rose-500 rounded-full inline-block"></span>
-      {{ t('settings.security.title') }}
-    </h2>
+  <!-- Security: change the admin password -->
+  <section id="security" class="gh-card" aria-labelledby="security-title">
+    {{ heading('security', t('settings.security.title'), 'lock') }}
     <form hx-post="/account/password" hx-target="#password-msg" hx-swap="innerHTML"
           hx-on:htmx:after:request="if (event.detail.ctx.response && event.detail.ctx.response.status === 200) this.reset()"
-          class="space-y-4">
-      <div>
-        <label for="current-password" class="block text-sm text-slate-300 mb-1.5">{{ t('settings.security.current') }}</label>
-        <input id="current-password" name="current" type="password" autocomplete="current-password" required
-               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+          class="grid gap-5 md:grid-cols-2">
+      <div class="md:col-span-2">
+        <label for="current-password" class="gh-label">{{ t('settings.security.current') }}</label>
+        <input id="current-password" name="current" type="password" autocomplete="current-password" required class="gh-field">
       </div>
       <div>
-        <label for="settings-new-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.new') }}</label>
+        <label for="settings-new-password" class="gh-label">{{ t('account.password.new') }}</label>
         <input id="settings-new-password" name="new" type="password" autocomplete="new-password" required minlength="8"
-               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-        <p class="text-xs text-slate-500 mt-1">{{ t('account.password.rules') }}</p>
+               aria-describedby="settings-password-rules" class="gh-field">
       </div>
       <div>
-        <label for="settings-again-password" class="block text-sm text-slate-300 mb-1.5">{{ t('account.password.again') }}</label>
-        <input id="settings-again-password" name="again" type="password" autocomplete="new-password" required
-               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white
-                      focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+        <label for="settings-again-password" class="gh-label">{{ t('account.password.again') }}</label>
+        <input id="settings-again-password" name="again" type="password" autocomplete="new-password" required class="gh-field">
       </div>
-      <div class="flex flex-wrap items-center gap-4">
-        <button type="submit"
-                class="bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
-          {{ t('settings.security.change') }}
-        </button>
+      <p id="settings-password-rules" class="gh-help md:col-span-2 !mt-0">{{ t('account.password.rules') }}</p>
+      <div class="md:col-span-2 flex flex-wrap items-center gap-4">
+        <button type="submit" class="gh-btn gh-btn-primary">{{ icon('key-round') }}<span>{{ t('settings.security.change') }}</span></button>
         <span id="password-msg" aria-live="polite"></span>
       </div>
     </form>
   </section>
+
+  <!-- Network: the public address -->
+  {% include "partials/network_settings.html" %}
+
+  <form method="POST" action="/settings" class="space-y-5">
+
+    <!-- SteamCMD -->
+    <section id="steamcmd" class="gh-card" aria-labelledby="steamcmd-title">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 id="steamcmd-title" class="flex items-center gap-2 text-base font-semibold text-text">
+          <span class="text-accent">{{ icon('download') }}</span>SteamCMD</h2>
+        {% if steamcmd.detected %}
+        <span class="gh-badge gh-badge-ok">{{ icon('circle-check', 'w-3.5 h-3.5') }}<span>{{ t('settings.steamcmd.detected') }}</span></span>
+        {% else %}
+        <span class="gh-badge gh-badge-bad">{{ icon('circle-x', 'w-3.5 h-3.5') }}<span>{{ t('settings.steamcmd.not_detected') }}</span></span>
+        {% endif %}
+      </div>
+
+      {% if steamcmd.detected %}
+      <p class="gh-label">{{ t('settings.steamcmd.path') }}</p>
+      <code class="gh-code break-all mb-5 inline-block" translate="no">{{ cfg.paths.steamcmd }}</code>
+      {% endif %}
+
+      <label class="flex items-center gap-2 cursor-pointer text-sm text-text">
+        <input name="steamcmd_auto_detect" type="checkbox" class="gh-check" aria-describedby="steamcmd-auto-help"
+               {% if cfg.paths.get('steamcmd_auto_detect', true) %}checked{% endif %}>
+        {{ t('settings.steamcmd.auto_detect') }}
+      </label>
+      <p id="steamcmd-auto-help" class="gh-help ml-6">{{ t('settings.steamcmd.auto_detect_help') }}</p>
+
+      {% if not steamcmd.detected %}
+      <div class="mt-5 pt-5 border-t border-line">
+        <p class="text-sm text-warn flex items-start gap-2 mb-3">{{ icon('triangle-exclamation-point', 'w-4 h-4 mt-0.5 shrink-0') }}{{ t('settings.steamcmd.missing') }}</p>
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[14rem]">
+            <label for="steamcmd-install-path" class="gh-label">{{ t('settings.steamcmd.install_path') }}</label>
+            <input id="steamcmd-install-path" name="install_path" type="text" translate="no"
+                   value="{{ cfg.paths.get('steamcmd', 'C:/steamcmd') }}" placeholder="C:/steamcmd" class="gh-field">
+          </div>
+          <button type="button" id="steamcmd-install-btn" class="gh-btn" hx-post="/api/steamcmd/install"
+                  hx-include="#steamcmd-install-path" hx-swap="none" hx-disable="this">
+            {{- icon('download') }}<span>{{ t('settings.steamcmd.install') }}</span></button>
+        </div>
+        <div id="steamcmd-install-msg" class="text-xs mt-2 text-muted"></div>
+        <pre id="steamcmd-install-logs" class="hidden mt-2 text-xs text-muted font-mono whitespace-pre-wrap bg-bg border border-line rounded-lg p-2 max-h-40 overflow-y-auto"></pre>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Paths -->
+    <section id="paths" class="gh-card" aria-labelledby="paths-title">
+      {{ heading('paths', t('settings.paths'), 'folder-open') }}
+      <div class="space-y-5">
+        <div data-setting="servers_base">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="servers-base" class="gh-label !mb-0">{{ t('settings.servers_base') }}</label>{{ restart_chip() }}
+          </div>
+          <input id="servers-base" name="servers_base" type="text" value="{{ cfg.paths.servers_base }}" translate="no"
+                 aria-describedby="servers-base-help" class="gh-field">
+          <p id="servers-base-help" class="gh-help">{{ t('settings.servers_base_help') }}</p>
+        </div><!-- /setting -->
+
+        <div data-setting="backups">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="backups-dir" class="gh-label !mb-0">{{ t('settings.backups') }}</label>{{ restart_chip() }}
+          </div>
+          <input id="backups-dir" name="backups" type="text" value="{{ cfg.paths.backups }}" translate="no" class="gh-field">
+        </div><!-- /setting -->
+
+        <div data-setting="data">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="data-dir" class="gh-label !mb-0">{{ t('settings.data') }}</label>{{ restart_chip() }}
+          </div>
+          <input id="data-dir" name="data" type="text" value="{{ cfg.paths.data }}" translate="no"
+                 aria-describedby="data-dir-help" class="gh-field">
+          <p id="data-dir-help" class="gh-help">{{ t('settings.data_confirm.help') }}</p>
+          <label class="mt-3 flex items-start gap-2 cursor-pointer text-sm text-text">
+            <input name="confirm_data_move" type="checkbox" class="gh-check mt-0.5">
+            <span>{{ t('settings.data_confirm.label') }}</span>
+          </label>
+        </div><!-- /setting -->
+      </div>
+    </section>
+
+    <!-- Session -->
+    <section id="session" class="gh-card" aria-labelledby="session-title">
+      {{ heading('session', t('settings.session'), 'shield') }}
+      <div class="grid gap-5 md:grid-cols-2">
+        <div data-setting="session_expire_hours">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="session-hours" class="gh-label !mb-0">{{ t('settings.session_hours') }}</label>{{ restart_chip() }}
+          </div>
+          <input id="session-hours" name="session_expire_hours" type="number" min="1" max="720" inputmode="numeric"
+                 value="{{ cfg.app.session_expire_hours }}" aria-describedby="session-hours-help" class="gh-field">
+          <p id="session-hours-help" class="gh-help">{{ t('settings.session_hours_help') }}</p>
+        </div><!-- /setting -->
+
+        <div data-setting="secret_key">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="secret-key" class="gh-label !mb-0">{{ t('settings.secret_key') }}</label>{{ restart_chip() }}
+          </div>
+          <input id="secret-key" name="secret_key" type="password" autocomplete="off"
+                 placeholder="{{ t('settings.secret_key_placeholder') }}" aria-describedby="secret-key-help" class="gh-field">
+          <p id="secret-key-help" class="gh-help">{{ t('settings.secret_key_help') }}</p>
+        </div><!-- /setting -->
+      </div>
+    </section>
+
+    <div class="flex justify-stretch sm:justify-end">
+      <button type="submit" class="gh-btn gh-btn-primary w-full sm:w-auto">{{ icon('check') }}<span>{{ t('settings.save') }}</span></button>
+    </div>
+  </form>
+
+  <!-- System: disk space of the drives that hold the games and the panel's data -->
+  <section id="system" class="gh-card" aria-labelledby="system-title">
+    {{ heading('system', t('settings.system.title'), 'hard-drive') }}
+    <div class="grid gap-5 md:grid-cols-2">
+      {% for disk in disks %}
+      <div class="gh-stat">
+        <span class="gh-stat-label">{{ t(disk.label) }} <span translate="no" class="normal-case">({{ disk.drive }})</span></span>
+        {% if disk.usage %}
+        <span class="gh-stat-value">{{ t('settings.system.free_of', free=disk.usage.free|fmt_size, total=disk.usage.total|fmt_size) }}</span>
+        <span class="gh-meter" aria-hidden="true"><span style="width: {{ disk.usage.percent|round(1) }}%"></span></span>
+        {% else %}
+        <span class="gh-stat-value text-faint">—</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <a href="/system" class="mt-5 inline-flex items-center gap-1 text-sm text-accent-2 underline underline-offset-4">
+      {{- icon('activity', 'w-4 h-4') }}{{ t('settings.system.more') }}</a>
+  </section>
 </div>
-
-<script>
-  const installBtn = document.getElementById('steamcmd-install-btn');
-  const installMsg = document.getElementById('steamcmd-install-msg');
-  const installLogs = document.getElementById('steamcmd-install-logs');
-
-  installBtn?.addEventListener('htmx:before:request', () => {
-    installBtn.disabled = true;
-    if (installMsg) { installMsg.textContent = t('js.settings.installing'); installMsg.className = 'text-xs mt-2 text-slate-400'; }
-    if (installLogs) { installLogs.classList.add('hidden'); installLogs.textContent = ''; }
-  });
-
-  installBtn?.addEventListener('htmx:after:request', (evt) => {
-    try {
-      const data = JSON.parse(evt.detail.ctx.text || '{}');
-      if (installMsg) {
-        installMsg.textContent = data.message || '';
-        installMsg.className = data.ok ? 'text-xs mt-2 text-emerald-400' : 'text-xs mt-2 text-red-400';
-      }
-      if (installLogs && Array.isArray(data.logs) && data.logs.length) {
-        installLogs.textContent = data.logs.join('\n');
-        installLogs.classList.remove('hidden');
-      }
-      // Reload page after a moment so the status indicator refreshes
-      if (data.ok) setTimeout(() => location.reload(), 1500);
-    } catch (e) {
-      if (installMsg) { installMsg.textContent = t('js.error.unexpected'); installMsg.className = 'text-xs mt-2 text-red-400'; }
-    }
-    if (installBtn) installBtn.disabled = false;
-  });
-</script>
 {% endblock %}

@@ -19,6 +19,32 @@ class ConfigField:
     help_text: str = ""
 
 
+def valid_port(value, default: int) -> int:
+    """A port number from a configuration value, or ``default`` when it is missing or invalid."""
+    try:
+        port = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+    return port if 1 <= port <= 65535 else default
+
+
+@dataclass(frozen=True)
+class Port:
+    """A port players use: protocol ("UDP" or "TCP"), number and purpose ("game", "query")."""
+    protocol: str
+    number: int
+    purpose: str
+
+
+@dataclass(frozen=True)
+class Connection:
+    """How players reach a server (spec server-connection). ``known`` is False when the driver
+    cannot tell (the panel then says so instead of guessing)."""
+    ports: tuple[Port, ...] = ()
+    invite_code: str | None = None
+    known: bool = False
+
+
 class GameDriver(ABC):
     driver_name: str = ""
     display_name: str = ""
@@ -72,10 +98,14 @@ class GameDriver(ABC):
         """Called before running an install/update. Default: same as pre_start."""
         self.pre_start(install_path)
 
+    def get_connection(self, install_path: str, config: dict) -> Connection:
+        """How players reach this server, read from its own configuration (``config`` is the copy
+        the panel saved, for values not in the game's files). Default: unknown."""
+        return Connection()
+
     def get_ports(self, install_path: str) -> list[str]:
-        """Ports players need (e.g. ["UDP 15637"]), shown by the deploy tool so the
-        operator knows what to forward on the router. [] if unknown."""
-        return []
+        """Ports players need (e.g. ["UDP 15637"]), printed by manage.py for the deploy tool."""
+        return [f"{p.protocol} {p.number}" for p in self.get_connection(install_path, {}).ports]
 
     # --- Restore hooks ---
 

@@ -1,53 +1,26 @@
-<!DOCTYPE html>
-<html lang="{{ page_language(request) }}" class="h-full">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ t('login.title') }} — Game Central Hub</title>
-  <link rel="stylesheet" href="/static/css/tailwind.css">
-</head>
+{% extends "partials/auth_shell.html" %}
+{% block title %}{{ t('login.title') }} — Game Central Hub{% endblock %}
 
-<body class="bg-transparent text-slate-100 min-h-screen flex items-center justify-center px-4">
-  <canvas id="canvas-bg" class="absolute z-0"></canvas>
-  <div class="w-full max-w-sm z-10 relative">
+{% block card %}
+<h1 class="text-xl font-semibold text-text">{{ t('login.title') }}</h1>
+<p class="text-sm text-muted mt-1 mb-6">{{ t('login.subtitle') }}</p>
 
-    <div class="bg-slate-800 rounded-xl border border-slate-700 p-6 sm:p-8">
+{% if error %}
+<div role="alert" class="mb-5 flex items-start gap-2 rounded-lg border border-bad/60 bg-bad/10 px-3 py-2.5 text-sm text-bad">
+  {{ error }}
+</div>
+{% endif %}
 
-      <div class="text-center mb-8">
-        <div class="text-4xl mb-2">&#127918;</div>
-        <h1 class="text-2xl font-bold text-white">Game Central Hub</h1>
-        <p class="text-slate-400 text-sm mt-1">{{ t('login.subtitle') }}</p>
-      </div>
-
-      {% if error %}
-      <div class="bg-red-900/40 border border-red-700 text-red-300 text-sm rounded-lg px-4 py-3 mb-5">
-        {{ error }}
-      </div>
-      {% endif %}
-
-      <form method="POST" action="/login" class="space-y-5">
-        <input type="hidden" name="next" value="{{ next or '/' }}">
-        <div>
-          <label for="login-username" class="block text-sm text-slate-300 mb-1.5">{{ t('login.username') }}</label>
-          <input id="login-username" name="username" type="text" autocomplete="username" required
-            class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                   text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-        </div>
-        <div>
-          <label for="login-password" class="block text-sm text-slate-300 mb-1.5">{{ t('login.password') }}</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" required
-            class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                   text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-        </div>
-        <button type="submit"
-          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg text-sm transition-colors">
-          {{ t('login.submit') }}
-        </button>
-      </form>
-      <div class="mt-6 flex justify-center">{% include "partials/language.html" %}</div>
-    </div>
+<form method="POST" action="/login" class="space-y-4">
+  <input type="hidden" name="next" value="{{ next or '/' }}">
+  <div>
+    <label for="login-username" class="gh-label">{{ t('login.username') }}</label>
+    <input id="login-username" name="username" type="text" autocomplete="username" required autofocus class="gh-field">
   </div>
-  <script src="/static/js/script.js"></script>
-</body>
-
-</html>
+  <div>
+    <label for="login-password" class="gh-label">{{ t('login.password') }}</label>
+    <input id="login-password" name="password" type="password" autocomplete="current-password" required class="gh-field">
+  </div>
+  <button type="submit" class="gh-btn gh-btn-primary w-full !py-2.5">{{ t('login.submit') }}</button>
+</form>
+{% endblock %}

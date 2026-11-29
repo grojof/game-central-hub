@@ -1,0 +1,41 @@
+{#- The step guide of a new server (spec panel-ui "Step guide for a new server"). `guide` comes from
+    core.guide.steps; `server` is the server row. -#}
+{#- Columns used below, spelled out for Tailwind: md:grid-cols-2 md:grid-cols-3 md:grid-cols-4 -#}
+{%- from "partials/icons.html" import icon -%}
+<section id="guide" class="gh-card" aria-labelledby="guide-title">
+  <h2 id="guide-title" class="flex items-center gap-2 text-base font-semibold text-text mb-1">
+    <span class="text-accent">{{ icon('play') }}</span>{{ t('guide.title') }}</h2>
+  <p class="text-sm text-muted mb-5">{{ t('guide.intro') }}</p>
+  <ol class="grid gap-3 md:grid-cols-{{ guide|length }}">
+    {% for step in guide %}
+    <li class="relative rounded-xl border p-4 {% if step.status == 'next' %}border-accent-strong bg-surface-2 glow{% elif step.status == 'done' %}border-line bg-surface-1{% else %}border-line bg-surface-1 opacity-80{% endif %}"
+        data-step="{{ step.key }}" data-status="{{ step.status }}">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="grid place-items-center w-6 h-6 rounded-full text-xs font-semibold
+                     {% if step.status == 'done' %}bg-ok text-bg{% elif step.status == 'next' %}bg-accent-fill text-on-fill{% else %}bg-surface-3 text-muted{% endif %}">
+          {%- if step.status == 'done' %}{{ icon('check', 'w-3.5 h-3.5') }}{% else %}{{ loop.index }}{% endif %}</span>
+        <span class="text-sm font-semibold text-text">{{ t('guide.' ~ step.key ~ '.title') }}</span>
+        <span class="sr-only">{{ t('guide.status.' ~ step.status) }}</span>
+      </div>
+      <p class="text-xs text-muted">{{ t('guide.' ~ step.key ~ '.text') }}</p>
+      {% if step.status == 'next' %}
+      <div class="mt-3">
+        {%- if step.key == 'install' %}
+        <button type="button" class="gh-btn gh-btn-primary gh-btn-sm" onclick="confirmInstall()">{{ icon('download', 'w-3.5 h-3.5') }}<span>{{ t('guide.install.action') }}</span></button>
+        {%- elif step.key == 'configure' %}
+        <button type="button" class="gh-btn gh-btn-primary gh-btn-sm" onclick="switchTab('config'); document.getElementById('tab-config').scrollIntoView({block: 'start'})">{{ icon('settings', 'w-3.5 h-3.5') }}<span>{{ t('guide.configure.action') }}</span></button>
+        {%- elif step.key == 'ports' %}
+        <div class="flex flex-wrap gap-2">
+          <a href="#connect" class="gh-btn gh-btn-sm">{{ icon('globe', 'w-3.5 h-3.5') }}<span>{{ t('guide.ports.see') }}</span></a>
+          <button type="button" class="gh-btn gh-btn-primary gh-btn-sm" hx-post="/servers/{{ server.id }}/guide/ports"
+                  hx-target="#guide" hx-swap="outerHTML">{{ icon('check', 'w-3.5 h-3.5') }}<span>{{ t('guide.ports.action') }}</span></button>
+        </div>
+        {%- elif step.key == 'start' %}
+        <button type="button" class="gh-btn gh-btn-primary gh-btn-sm" onclick="serverAction(this, '/servers/{{ server.id }}/start')">{{ icon('play', 'w-3.5 h-3.5') }}<span>{{ t('guide.start.action') }}</span></button>
+        {%- endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>

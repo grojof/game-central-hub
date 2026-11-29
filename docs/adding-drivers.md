@@ -106,6 +106,7 @@ changes made while the server is running are lost.
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs, open the firewall |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
 | `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a catalog message (`message("game.…", ...)`) for the UI |
+| `get_connection(path, config)` | unknown | Say how players connect (see below) |
 
 Mixins and extras:
 
@@ -115,6 +116,33 @@ Mixins and extras:
   `install_downloaded_mod` and `remove_mod`, the panel shows the *Mods* tab (see Conan).
 
 How the restore uses these hooks: [backups.md](backups.md).
+
+## How players connect: `get_connection`
+
+The server page's *How to connect* block and the step guide come from `get_connection`. Return the
+ports players use, with the one they type marked `"game"` (otherwise the first port is used). Read
+the numbers from the game's own file when the panel edits it, with the game's defaults as a
+fallback:
+
+```python
+from drivers.base import Connection, GameDriver, Port, valid_port
+
+def get_connection(self, install_path, config):
+    current = {**config, **self.read_config_file(install_path)}
+    return Connection(ports=(Port("UDP", valid_port(current.get("Port"), 7777), "game"),
+                             Port("UDP", valid_port(current.get("QueryPort"), 27015), "query")),
+                      known=True)
+```
+
+A game that joins with an invite code instead of ports returns
+`Connection(invite_code=code or None, known=True)`. If the code does not exist yet, the page says it
+appears after the first start. If the panel cannot know, keep the default `Connection()`: the page
+then says to check the game's documentation, and never guesses. `get_ports()` is derived from this
+hook.
+
+Drivers never write HTML. The panel draws every field of `get_config_schema()`, the connection block
+and the guide with its shared components (`templates/components/ui.html`), so a new game looks like
+the others with no template work.
 
 ## Steam games — automatic installation
 

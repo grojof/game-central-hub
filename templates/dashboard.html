@@ -1,60 +1,59 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import link_button, copy_value with context %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ t('nav.dashboard') }} — Game Central Hub{% endblock %}
 
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-  <h1 class="text-xl font-semibold text-white">{{ t('dashboard.title') }}</h1>
-  <a href="/servers/add"
-     class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-    + {{ t('nav.add_server') }}
-  </a>
-</div>
+<header class="flex flex-wrap items-end justify-between gap-4 mb-8">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-semibold text-text">{{ t('dashboard.title') }}</h1>
+    {% if servers %}
+    <p class="mt-1 text-sm text-muted flex items-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full {% if running_count %}bg-ok{% else %}bg-faint{% endif %}" aria-hidden="true"></span>
+      {{ t('dashboard.running_count', count=running_count) }} · {{ t('dashboard.server_count', count=servers|length) }}
+    </p>
+    {% endif %}
+  </div>
+  {{ link_button(t('nav.add_server'), '/servers/add', 'plus', 'primary') }}
+</header>
 
 {% if servers %}
-<div class="flex flex-col gap-3">
+<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
   {% for server in servers %}
-  <div class="bg-slate-800 border border-slate-700 rounded-xl px-5 py-4 flex items-center gap-4 min-w-0">
-
-    <!-- Status dot (live polling) -->
-    <div id="dash-status-{{ server.id }}"
-         hx-get="/api/stats/{{ server.id }}"
-         hx-trigger="load, every 5s"
-         hx-swap="innerHTML"
-         class="shrink-0 flex items-center gap-1.5">
-      {% if server.running %}
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="text-emerald-400 text-xs font-medium">{{ t('state.running') }}</span>
-      {% else %}
-        <span class="w-2 h-2 rounded-full bg-slate-600"></span>
-        <span class="text-slate-500 text-xs font-medium">{{ t('state.stopped') }}</span>
-      {% endif %}
+  <article class="gh-card gh-server-card flex flex-col min-w-0" aria-labelledby="server-name-{{ server.id }}">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="server-name-{{ server.id }}" class="text-lg font-semibold text-text truncate">
+          <a href="/servers/{{ server.id }}" class="hover:text-accent">{{ server.name }}</a></h2>
+        <p class="text-xs text-faint mt-0.5 flex items-center gap-1.5">{{ icon('gamepad-2', 'w-3.5 h-3.5') }}{{ driver_name(server.driver_name) }}</p>
+      </div>
     </div>
 
-    <!-- Server info -->
-    <div class="flex-1 min-w-0">
-      <p class="font-semibold text-white truncate leading-tight">{{ server.name }}</p>
-      <p class="text-xs text-slate-500 truncate">{{ driver_name(server.driver_name) }}{% if server.install_path %} · {{ server.install_path }}{% endif %}</p>
+    <div id="dash-status-{{ server.id }}" class="mt-4"
+         hx-get="/api/stats/{{ server.id }}" hx-trigger="every 5s" hx-swap="innerHTML">
+      {% with live = server.live %}{% include "partials/server_live.html" %}{% endwith %}
     </div>
 
-    <!-- Manage button -->
-    <a href="/servers/{{ server.id }}"
-       class="shrink-0 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors">
-      {{ t('dashboard.manage') }} →
-    </a>
-
-  </div>
+    <div class="mt-5 pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0 basis-full">
+        {%- if server.connect.public or server.connect.local %}
+        {{ copy_value(server.connect.public or server.connect.local[0], t('connect.title')) }}
+        {%- elif server.connect.invite_code %}
+        {{ copy_value(server.connect.invite_code, t('connect.invite.label')) }}
+        {%- else %}<span class="text-xs text-faint">{{ t('dashboard.no_address') }}</span>{% endif %}
+      </div>
+      {{ link_button(t('dashboard.manage'), '/servers/' ~ server.id, 'chevron-right', None, 'sm') }}
+    </div>
+  </article>
   {% endfor %}
 </div>
 
 {% else %}
-<div class="flex flex-col items-center justify-center py-24 text-center">
-  <div class="text-5xl mb-4">🎮</div>
-  <h2 class="text-lg font-semibold text-white mb-2">{{ t('dashboard.empty.title') }}</h2>
-  <p class="text-slate-400 text-sm mb-6">{{ t('dashboard.empty.text') }}</p>
-  <a href="/servers/add"
-     class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
-    + {{ t('nav.add_server') }}
-  </a>
+<div class="gh-card flex flex-col items-center justify-center py-20 text-center">
+  <span class="grid place-items-center w-16 h-16 rounded-2xl bg-surface-3 text-accent glow mb-5">{{ icon('server', 'w-8 h-8') }}</span>
+  <h2 class="text-lg font-semibold text-text mb-2">{{ t('dashboard.empty.title') }}</h2>
+  <p class="text-muted text-sm mb-6 max-w-sm">{{ t('dashboard.empty.text') }}</p>
+  {{ link_button(t('nav.add_server'), '/servers/add', 'plus', 'primary') }}
 </div>
 {% endif %}
 {% endblock %}

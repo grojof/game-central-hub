@@ -34,7 +34,7 @@ import re
 import shutil
 from pathlib import Path
 
-from drivers.base import GameDriver, ConfigField, UE5DriverMixin
+from drivers.base import GameDriver, ConfigField, UE5DriverMixin, Connection, Port, valid_port
 from core.messages import MessageError, MissingPathError, message
 
 logger = logging.getLogger(__name__)
@@ -84,6 +84,12 @@ class ConanExilesEnhancedDriver(UE5DriverMixin, GameDriver):
             return [str(launcher)] + args
 
         raise MissingPathError(message("game.not_installed", path=str(root)))
+
+    def get_connection(self, install_path: str, config: dict) -> Connection:
+        values = {**config, **self.read_config_file(install_path)}   # the game's Engine.ini wins
+        return Connection(ports=(Port("UDP", valid_port(values.get("Port"), 7777), "game"),
+                                 Port("UDP", valid_port(values.get("QueryPort"), 27015), "query")),
+                          known=True)
 
     def _process_name_fragment(self) -> str:
         return "conansandbox"

@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import ipaddress
 import os
 import shutil
+import socket
 import stat
 import sys
 from pathlib import Path
@@ -214,3 +216,41 @@ def reset_runtime():
     if servers_module is not None:
         for task in list(servers_module._job_tasks):   # install jobs still running in a thread
             task.cancel()
+
+
+# The panel only reaches the internet when the operator presses Detect (spec server-connection "No
+# call without the button"); tests never do. Any connection that leaves this machine fails the test.
+# Loopback is the panel under test; a UDP "connect" to TEST-NET-1 sends nothing (it is how
+# core.connection finds the default-route address).
+_ROUTE_PROBE = ipaddress.ip_network("192.0.2.0/24")
+_real_connect = socket.socket.connect
+_real_connect_ex = socket.socket.connect_ex
+
+
+def _check_destination(sock: socket.socket, address) -> None:
+    if sock.family not in (socket.AF_INET, socket.AF_INET6):
+        return
+    host = address[0] if isinstance(address, tuple) else address
+    if host == "localhost":
+        return
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        raise AssertionError(f"Test made an outgoing connection to {host!r}") from None
+    if ip.is_loopback or (sock.type == socket.SOCK_DGRAM and ip in _ROUTE_PROBE):
+        return
+    raise AssertionError(f"Test made an outgoing connection to {host}")
+
+
+@pytest.fixture(autouse=True)
+def no_outgoing_connections(monkeypatch):
+    def connect(self, address):
+        _check_destination(self, address)
+        return _real_connect(self, address)
+
+    def connect_ex(self, address):
+        _check_destination(self, address)
+        return _real_connect_ex(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)

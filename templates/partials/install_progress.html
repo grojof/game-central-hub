@@ -1,0 +1,32 @@
+{#- The install area of the server page: the active job (it polls itself every 2 s), the result of
+    the last one, or a short note (e.g. "cancel requested"). `job` comes from routers/servers.py
+    _job_view; `note`/`note_tone` replace it for the cancel answers. -#}
+{%- from "partials/icons.html" import icon -%}
+<div id="install-progress" class="gh-card !py-3"
+     {%- if polling %} hx-get="/servers/{{ server_id }}/install/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {%- if note %}
+  <p class="text-xs {{ 'text-warn' if note_tone == 'warn' else 'text-muted' }}">{{ note }}</p>
+  {%- elif not job %}
+  <p class="text-xs text-muted">{{ t('job.status.idle') }}</p>
+  {%- elif job.active %}
+  <div class="flex flex-wrap items-center gap-3 text-sm text-text" data-job-status="running">
+    <span class="text-info">{{ icon('loader-circle', 'w-4 h-4 animate-spin') }}</span>
+    <span>{{ job.phase }}{% if job.progress is not none %} {{ (job.progress / 100)|fmt_percent }}{% endif %}</span>
+    <button type="button" class="gh-btn gh-btn-ghost gh-btn-sm ml-auto" hx-post="/servers/{{ server_id }}/install/cancel"
+            hx-target="#install-progress" hx-swap="outerHTML">{{ icon('x', 'w-3.5 h-3.5') }}<span>{{ t('job.cancel.action') }}</span></button>
+    {%- if job.progress is not none %}
+    <span class="gh-meter w-full" aria-hidden="true"><span style="width: {{ [job.progress, 100]|min|round(1) }}%"></span></span>
+    {%- endif %}
+  </div>
+  {%- else %}
+  <div class="flex flex-wrap items-start gap-2 text-sm {{ {'succeeded': 'text-ok', 'failed': 'text-bad'}.get(job.status, 'text-warn') }}"
+       data-job-status="{{ job.status }}">
+    <span class="mt-0.5">{{ icon({'succeeded': 'circle-check', 'failed': 'circle-x'}.get(job.status, 'info'), 'w-4 h-4') }}</span>
+    <p class="min-w-0 flex-1">{% for line in job.result.split('\n') %}{% if not loop.first %}<br>{% endif %}{{ line }}{% endfor %}</p>
+    {%- if job.log_href %}
+    <a class="inline-flex items-center gap-1 text-xs text-accent-2 underline underline-offset-4" target="_blank" href="{{ job.log_href }}">
+      {{- icon('external-link', 'w-3.5 h-3.5') }}{{ t('ui.job_log') }}</a>
+    {%- endif %}
+  </div>
+  {%- endif %}
+</div>

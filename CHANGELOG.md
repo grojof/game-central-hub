@@ -26,6 +26,29 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
 
 ### Added
 
+- A new look for the whole panel: dark layered surfaces, one accent colour and a soft glow on what is
+  active. It uses the Windows fonts, so nothing is downloaded and the panel works offline. It reads
+  well (WCAG AA contrast), shows a visible focus ring when you use the keyboard, keeps still when
+  Windows asks for reduced motion, and fits a phone screen, where the menu opens from the right.
+  ([#12](https://github.com/grojof/game-central-hub/pull/12))
+- Every server shows its state together with what to do next. The dashboard cards show the game's
+  CPU and memory while it runs, and the address players use with a Copy button.
+  ([#12](https://github.com/grojof/game-central-hub/pull/12))
+- **How to connect** on each server page:
+  - the local addresses and the public address, each joined with the game's port, with a Copy
+    button that copies exactly `address:port` (also over plain HTTP on your network);
+  - for Windrose, the invite code;
+  - the ports to forward on the router, and what to check if players still cannot join (CGNAT).
+
+  The public address is set in **Settings → Network**, as an IP or a DDNS name, or found with
+  **Detect**. Detect asks Cloudflare once; the panel contacts nothing on its own.
+  ([#12](https://github.com/grojof/game-central-hub/pull/12))
+- A new server shows a step guide (install → configure → open the ports → start) that follows the
+  server's real state and disappears after its first start.
+  ([#12](https://github.com/grojof/game-central-hub/pull/12))
+- The settings page is grouped into security, network, SteamCMD, folders, session and system. It
+  marks what applies after a restart and shows the free space of the drives holding the games and
+  the panel's data. ([#12](https://github.com/grojof/game-central-hub/pull/12))
 - The interface speaks English or Spanish: Spanish when the browser prefers it, English otherwise,
   with a language selector on every page (and on the login page) that is remembered for your
   account. Dates, sizes and numbers follow the language; game and SteamCMD output is shown as it
@@ -56,6 +79,9 @@ will adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from i
   repository. ([#2](https://github.com/grojof/game-central-hub/pull/2))
 
 ### Changed
+
+- Changing the data folder in the settings asks you to confirm that the database is not moved with
+  it; without the confirmation nothing is changed. ([#12](https://github.com/grojof/game-central-hub/pull/12))
 
 - **Every browser has to log in once more after this update** (the session format changed). The
   database upgrades itself and keeps a copy as `data\hub.db.0002.bak`.

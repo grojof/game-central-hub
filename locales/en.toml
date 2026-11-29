@@ -45,6 +45,13 @@ delete = "Delete"
 
 dismiss = "Dismiss"
 
+copy = "Copy"
+copied = "Copied"
+copy_named = "Copy {name}"
+after_restart = "Applies after a restart"
+
+close_menu = "Close the menu"
+
 [ui.install]
 confirm = "Start the install, update or repair of this game with SteamCMD?"
 
@@ -134,6 +141,8 @@ failed = "Wrong username or password."
 title = "Servers"
 manage = "Manage"
 
+no_address = "Open it to see how players connect."
+
 [dashboard.empty]
 title = "No servers yet"
 text = "Add your first game server to get started."
@@ -159,7 +168,6 @@ title = "Hub settings"
 saved = "Settings saved."
 not_saved = "The settings were not saved; the previous ones are kept."
 save_failed = "Could not save the configuration to {path}: {reason}. Check free disk space and that the panel can write to that folder; the previous settings are unchanged."
-general = "General"
 session_hours = "Session length (hours)"
 session_hours_help = "How long a browser stays logged in."
 secret_key = "Secret key"
@@ -171,6 +179,8 @@ servers_base_help = "Base folder where the game servers are installed."
 backups = "Backups folder"
 data = "Data folder (database)"
 save = "Save settings"
+
+session = "Session"
 
 [settings.steamcmd]
 detected = "Found"
@@ -278,6 +288,9 @@ loading = "Loading..."
 delete = "Delete"
 
 dismiss = "Dismiss"
+
+copied = "Copied"
+copy_failed = "Selected: press Ctrl+C"
 
 [js.steamcmd]
 found = "SteamCMD found"
@@ -418,3 +431,106 @@ change = "Change password"
 [login.locked]
 one = "Too many failed login attempts. Try again in {count} minute."
 other = "Too many failed login attempts. Try again in {count} minutes."
+
+[brand]
+tagline = "Game servers"
+
+[state.next]
+not_installed = "Install the game to get started."
+installing = "Wait for the install to finish, or cancel it."
+stopped = "Start it when you are ready."
+starting = "Starting up; this can take a minute."
+running = "Players can join: see how to connect."
+stopping = "Stopping; wait a moment."
+crashed = "See why it stopped, then start it again."
+
+[server.figures]
+cpu = "CPU"
+memory = "Memory"
+
+[dashboard.running_count]
+one = "{count} running"
+other = "{count} running"
+
+[dashboard.server_count]
+one = "{count} server"
+other = "{count} servers"
+
+[connect]
+title = "How to connect"
+unknown = "The panel does not know which ports this game uses. Check the game's documentation for the ports to open and how players join."
+
+[connect.invite]
+label = "Invite code"
+help = "Players join with this code from the game's menu. No ports need to be opened."
+pending = "The invite code appears here after the server's first start. No ports need to be opened."
+
+[connect.local]
+label = "On your local network"
+none = "No local network address was found on this machine."
+help = "For players in the same network as this server."
+
+[connect.public]
+label = "From the internet"
+help = "For players outside your network (the ports below must be forwarded)."
+missing = "The public address is not set yet."
+set = "Set or detect it in Settings"
+
+[connect.hint]
+forward = "For players outside your network, forward {ports} on your router to {address} (this machine)."
+cgnat = "If players still cannot join with the ports forwarded, your internet provider may share your public address with other customers (CGNAT); ask them for a public IP. The panel cannot check this."
+
+[guide]
+title = "Get this server ready"
+intro = "Four steps, in this order. Each one is ticked as soon as it is done."
+
+[guide.status]
+done = "done"
+next = "next step"
+pending = "pending"
+
+[guide.install]
+title = "Install"
+text = "Download the game's server with SteamCMD."
+action = "Install now"
+
+[guide.configure]
+title = "Configure"
+text = "Name, passwords and options of the server, in the Configuration tab."
+action = "Open the configuration"
+
+[guide.ports]
+title = "Open the ports"
+text = "Forward the game's ports on your router so players outside your network can join."
+see = "See the ports"
+action = "Done, they are open"
+
+[guide.start]
+title = "Start"
+text = "Start the server and share the address with your players."
+action = "Start the server"
+
+[settings.network]
+title = "Network"
+intro = "The address players outside your network use to reach your servers. The server pages show it with each game's port."
+public_address = "Public address"
+placeholder = "203.0.113.7 or mygames.duckdns.org"
+help = "Your public IP address, or a name that points to it (a DDNS name keeps working when your provider changes the IP). Detect asks Cloudflare (1.1.1.1) once; the panel contacts it at no other time."
+save = "Save"
+detect = "Detect"
+saved = "Public address saved."
+invalid = "Public address: enter an IP address or a host name such as mygames.duckdns.org (letters, digits, hyphens and dots)."
+detect_failed = "The public address could not be detected ({reason}). Enter it by hand: search \"what is my IP\" from a computer in this network."
+
+[settings.data_confirm]
+help = "Folder of the panel's database and logs. The database is not moved: move it yourself while the panel is stopped, or the panel starts with an empty one."
+label = "I understand the database is not moved to the new folder."
+required = "To change the data folder, tick the box that says you understand the database is not moved."
+saved = "The new data folder applies after a restart of the panel."
+
+[settings.system]
+title = "System"
+games_drive = "Games drive"
+data_drive = "Data drive"
+free_of = "{free} free of {total}"
+more = "CPU and memory of this machine"

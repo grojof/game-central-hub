@@ -23,6 +23,9 @@ DYNAMIC = re.compile(r"""\b(?:message|t)\((?:[^()]*?,\s*)?f["']([a-z0-9_.]+\.)\{
 
 FAMILIES = {
     "state.": [state.value for state in State],
+    "state.next.": [state.value for state in State],     # templates: t('state.next.' ~ state)
+    "guide.status.": ["done", "next", "pending"],           # templates/partials/guide.html
+    **{f"guide.{step}.": ["title", "text"] for step in ("install", "configure", "ports", "start")},
     "job.busy.": list(JOB_KINDS),
     "job.phase.": list(steamcmd_job.PHASES),
 }

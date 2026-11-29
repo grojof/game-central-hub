@@ -19,7 +19,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from drivers.base import GameDriver, ConfigField, UE5DriverMixin
+from drivers.base import GameDriver, ConfigField, UE5DriverMixin, Connection
 from core.messages import MissingPathError, message
 
 logger = logging.getLogger(__name__)
@@ -176,6 +176,12 @@ class WindroseDriver(UE5DriverMixin, GameDriver):
 
     def _server_desc_path(self, install_path: str) -> Path:
         return Path(install_path) / "R5" / "ServerDescription.json"
+
+    def get_connection(self, install_path: str, config: dict) -> Connection:
+        # Players join with the invite code (P2P through Windrose's service): no ports to forward.
+        # The server writes the code into ServerDescription.json on its first start.
+        code = str(self.read_config_file(install_path).get("InviteCode") or "").strip()
+        return Connection(invite_code=code or None, known=True)
 
     def read_config_file(self, install_path: str) -> dict:
         path = self._server_desc_path(install_path)

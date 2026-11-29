@@ -1,74 +1,57 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ t('nav.add_server') }} — Game Central Hub{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-lg">
-  <div class="flex flex-wrap items-center gap-3 mb-6">
-    <a href="/" class="text-slate-400 hover:text-white text-sm shrink-0">← {{ t('nav.dashboard') }}</a>
-    <span class="text-slate-600">/</span>
-    <h1 class="text-lg sm:text-xl font-semibold text-white">{{ t('nav.add_server') }}</h1>
-  </div>
+<div class="w-full max-w-2xl">
+  <header class="mb-5">
+    <a href="/" class="inline-flex items-center gap-1 text-xs text-faint hover:text-text mb-3">
+      <span class="rotate-180">{{ icon('chevron-right', 'w-3.5 h-3.5') }}</span>{{ t('nav.dashboard') }}</a>
+    <h1 class="text-2xl sm:text-3xl font-semibold text-text">{{ t('nav.add_server') }}</h1>
+  </header>
 
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sm:p-6 space-y-5">
-
-    <form method="POST" action="/servers" class="space-y-5" id="add-form" onsubmit="document.getElementById('submit-btn').disabled=true;">
+  <div class="gh-card">
+    <form method="POST" action="/servers" class="space-y-6" id="add-form" onsubmit="document.getElementById('submit-btn').disabled=true;">
 
       <div>
-        <label for="server-name" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.name') }}</label>
-        <input id="server-name" name="name" type="text" required placeholder="{{ t('server_add.name_example') }}"
-               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                      text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+        <label for="server-name" class="gh-label">{{ t('server_add.name') }}</label>
+        <input id="server-name" name="name" type="text" required placeholder="{{ t('server_add.name_example') }}" class="gh-field">
       </div>
 
       <div>
-        <label for="driver-select" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.type') }}</label>
-        <select name="driver_name" id="driver-select" required
-                class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                       text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+        <label for="driver-select" class="gh-label">{{ t('server_add.type') }}</label>
+        <select name="driver_name" id="driver-select" required class="gh-field">
           {% for driver in drivers %}
           <option value="{{ driver.driver_name }}">{{ driver_name(driver.driver_name) }}</option>
           {% endfor %}
         </select>
         {% for driver in drivers %}
-        <p class="text-xs text-slate-500 mt-1 driver-desc hidden" data-driver="{{ driver.driver_name }}">
-          {{ driver_description(driver.driver_name) }}
-        </p>
+        <p class="gh-help driver-desc hidden" data-driver="{{ driver.driver_name }}">{{ driver_description(driver.driver_name) }}</p>
         {% endfor %}
       </div>
 
       <!-- Requirements panel — shown/hidden per driver -->
-      <div id="req-panel" class="hidden rounded-lg border px-4 py-3 text-xs space-y-1"></div>
+      <div id="req-panel" class="hidden rounded-lg border px-4 py-3 text-sm space-y-1" aria-live="polite"></div>
       <div id="req-actions" class="hidden">
-        <button type="button" id="req-refresh"
-                class="text-xs text-sky-400 hover:text-sky-300 underline">
-          {{ t('server_add.check_requirements') }}
-        </button>
+        <button type="button" id="req-refresh" class="gh-btn gh-btn-ghost gh-btn-sm">
+          {{- icon('rotate-cw', 'w-3.5 h-3.5') }}<span>{{ t('server_add.check_requirements') }}</span></button>
       </div>
 
       <div>
-        <label for="install-path" class="block text-sm text-slate-300 mb-1.5">{{ t('server_add.path') }}</label>
-        <input name="install_path" id="install-path" type="text" required readonly
-               value="{{ default_path }}\{{ t('server_add.default_folder') }}"
-               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2.5 text-sm
-                      text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500
-                      read-only:opacity-60 read-only:cursor-default">
-        <p class="text-xs text-slate-500 mt-1">
-          {{ t('server_add.path_help') }}
-        </p>
-        <label class="flex items-center gap-2 mt-2 text-xs text-slate-400">
-          <input type="checkbox" id="manual-path-toggle" class="w-4 h-4 rounded accent-indigo-500">
+        <label for="install-path" class="gh-label">{{ t('server_add.path') }}</label>
+        <input name="install_path" id="install-path" type="text" required readonly translate="no"
+               value="{{ default_path }}\{{ t('server_add.default_folder') }}" aria-describedby="install-path-help"
+               class="gh-field read-only:opacity-60 read-only:cursor-default">
+        <p id="install-path-help" class="gh-help">{{ t('server_add.path_help') }}</p>
+        <label class="flex items-center gap-2 mt-3 text-sm text-muted cursor-pointer">
+          <input type="checkbox" id="manual-path-toggle" class="gh-check">
           {{ t('server_add.path_manual') }}
         </label>
       </div>
 
       <div class="pt-2">
-        <button type="submit" id="submit-btn"
-                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg text-sm transition-colors
-                       disabled:opacity-40 disabled:cursor-not-allowed">
-          {{ t('server_add.submit') }}
-        </button>
+        <button type="submit" id="submit-btn" class="gh-btn gh-btn-primary w-full">{{ icon('plus') }}<span>{{ t('server_add.submit') }}</span></button>
       </div>
-
     </form>
   </div>
 </div>
@@ -144,7 +127,7 @@
         return {
           label: 'SteamCMD',
           ok: steamcmdDetected,
-          fix: `<a href="/settings#steamcmd" class="underline font-medium">${t('js.server_add.install_in_settings')} →</a>`,
+          fix: `<a href="/settings#steamcmd" class="underline underline-offset-4 font-medium">${t('js.server_add.install_in_settings')}</a>`,
         };
       }
       return { label: req, ok: false, fix: '' };
@@ -155,11 +138,11 @@
 
     const rows = checks.map(c =>
       c.ok
-        ? `<div class="flex items-center gap-2 text-emerald-400"><span>✓</span><span>${t('js.server_add.available', {name: c.label})}</span></div>`
-        : `<div class="flex items-center gap-2 text-amber-400"><span>⚠</span><span>${t('js.server_add.missing', {name: c.label})} — ${c.fix}</span></div>`
+        ? `<div class="flex items-center gap-2 text-ok"><span aria-hidden="true">✓</span><span>${t('js.server_add.available', {name: c.label})}</span></div>`
+        : `<div class="flex items-center gap-2 text-warn"><span aria-hidden="true">⚠</span><span>${t('js.server_add.missing', {name: c.label})} — ${c.fix}</span></div>`
     ).join('');
 
-    reqPanel.className = `rounded-lg border px-4 py-3 text-xs space-y-1 ${allOk ? 'border-emerald-700 bg-emerald-900/20' : 'border-amber-700 bg-amber-900/20'}`;
+    reqPanel.className = `rounded-lg border px-4 py-3 text-sm space-y-1 ${allOk ? 'border-ok/50 bg-ok/10' : 'border-warn/50 bg-warn/10'}`;
     reqPanel.innerHTML = rows;
     reqPanel.classList.remove('hidden');
     reqActions.classList.remove('hidden');
