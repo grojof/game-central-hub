@@ -2,9 +2,10 @@
 # Actions are pinned by commit SHA (the comment names the release).
 name: CI
 
+# Pull requests only: main accepts nothing but squashed pull requests whose required checks
+# (python, powershell, specs) passed on a branch up to date with main (ruleset protect-main), so a
+# second run after the merge would test the same tree again.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -19,8 +20,36 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
+  # Whether the pull request changes anything besides specs and documentation. When it does not
+  # (an OpenSpec archive, a docs fix), python and powershell are skipped, and GitHub counts a
+  # skipped required check as passed. If this job itself fails, they run anyway.
+  changes:
+    name: changes
+    runs-on: windows-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Files outside openspec/, docs/, analysis/ and Markdown files
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $files = @(git diff --name-only "$env:BASE_SHA" HEAD)
+          if ($LASTEXITCODE -ne 0) { throw "git diff against the base failed" }
+          $code = @($files | Where-Object { $_ -and $_ -notmatch '^(openspec|docs|analysis)/' -and $_ -notmatch '\.md$' })
+          if ($code.Count -gt 0) { "Code changed:"; $code | Select-Object -First 20 } else { "Only specs and docs changed: tests skipped." }
+          "code=$(if ($code.Count -gt 0) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+
   python:
     name: python
+    needs: changes
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -50,6 +79,8 @@ jobs:
 
   powershell:
     name: powershell
+    needs: changes
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
