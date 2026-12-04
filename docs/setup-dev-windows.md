@@ -52,6 +52,9 @@ py -3.14 -m venv .venv
   the Microsoft Edge installed on Windows 11 (headless, through Playwright); no browser is
   downloaded. `GAMEHUB_BROWSER_CHANNEL=chrome` uses an installed Chrome instead.
 - Warnings are errors (`filterwarnings = error` in `pyproject.toml`): fix the cause, don't ignore it.
+- While developing, run the tests of what you change. The whole suite with `--cov` runs in CI on
+  every pull request (about 15 minutes), so a full local run is only worth it for a change that
+  touches many parts at once (`AGENTS.md`, "Test in tiers").
 - The tests never read or write the repository's `config.yaml` or real folders such as
   `C:\gamehub`: each test gets a temporary configuration through `GAMEHUB_CONFIG` and the suite
   fails if anything touches those paths.

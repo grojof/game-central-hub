@@ -905,6 +905,7 @@ disk = "No hay espacio libre suficiente en {path} para la actualización. Libera
 launch = "No se pudo iniciar el actualizador ({reason}). No se ha cambiado nada; actualiza con deploy.bat."
 
 [update.verify]
+older_schema = "Esa versión volvería a una base de datos más antigua que la de esta instalación (revisión {found}, esta está en la {installed}), así que no se ha instalado. No se ha cambiado nada."
 download = "No se pudo descargar la versión nueva: {reason}. No se ha cambiado nada."
 source = "La versión nueva no la sirvió GitHub ({host}), así que no se ha usado. No se ha cambiado nada."
 size = "El paquete descargado es mayor que el publicado, así que se ha borrado. No se ha cambiado nada."

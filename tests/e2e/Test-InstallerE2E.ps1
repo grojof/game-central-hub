@@ -228,6 +228,11 @@ Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/servers/$serverI
 Assert-True (@(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue).Count -eq 0) "deleting the server removed its rule"
 
 Write-Check "6/6 an update from a release package, and a failing one that is put back (change panel-updates)"
+# The installed runtime asks GitHub for the latest release over HTTPS verified by Windows
+# (core.https with truststore, change update-safety).
+$latest = (& $python -c "from core import updates; release = updates.fetch_latest(); print(release.version if release else 'none')" |
+    Select-Object -Last 1)
+Assert-True ($LASTEXITCODE -eq 0 -and $latest -match '^\d+\.\d+\.\d+$') "the installed panel reads the latest release from GitHub (got $latest)"
 # The release package of this checkout as version 9.9.9, built by the release rules (the CHANGELOG
 # section is not needed for the package itself).
 . (Join-Path $repoRoot "setup\build-release.ps1")
@@ -251,7 +256,7 @@ function Invoke-E2EUpdate([string]$Zip, [string]$Label) {
         (New-Object System.Text.UTF8Encoding($false)))
     $updater = Join-Path $staging "setup\update-panel.ps1"
     $command = "& '$updater' -Package '$staging' -Backup '$backupFile' -InstallRoot '$Root' -AppDir '$app' " +
-               "-ServiceName '$ServiceName' -ResultFile '$resultFile' -From e2e -DelaySeconds 0 " +
+               "-ServiceName '$ServiceName' -ResultFile '$resultFile' -From e2e -DelaySeconds 0 -AnswerSeconds 60 " +
                "-InstallerArgument @('-SkipServerCoreAppCompatInstall', '-SkipMediaFoundationInstall', '-SkipDirectXInstall')"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $command 2>&1 | ForEach-Object { Write-Host "    $_" }
     return [pscustomobject]@{ Backup = $backupFile; Result = (Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json) }
@@ -289,4 +294,23 @@ Assert-True ($bad.Result.reason -like "*simulated failure in phase 5*") "with th
 Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -eq "9.9.9") "the previous version's files are back (9.9.9)"
 Assert-True ((Get-Content -LiteralPath (Join-Path $app "main.py") -Raw) -notlike "*SystemExit(1)*") "main.py is the previous one"
 Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "the panel runs again"
+
+# A package whose installer succeeds but whose panel never answers: it starts and serves nothing,
+# so the service runs (change update-safety). The updater, which finds the port in config.yaml
+# since it is not given one, must notice and put the previous version back.
+$noStart = Join-Path $Root "e2e-nostart"
+if (Test-Path -LiteralPath $noStart) { Remove-Item -LiteralPath $noStart -Recurse -Force }
+Expand-Archive -LiteralPath $release -DestinationPath $noStart
+Set-Content -LiteralPath (Join-Path $noStart "VERSION") -Value "9.9.11" -NoNewline -Encoding ASCII
+$runPy = Join-Path $noStart "run.py"
+Set-Content -LiteralPath $runPy -Encoding ASCII -Value (@("import time  # e2e: this version never answers", "while True: time.sleep(60)") + @(Get-Content -LiteralPath $runPy))
+$noStartZip = Join-Path $dist "game-central-hub-9.9.11.zip"
+Compress-Archive -Path (Join-Path $noStart "*") -DestinationPath $noStartZip -Force
+$silent = Invoke-E2EUpdate -Zip $noStartZip -Label "9.9.11"
+Wait-Login
+Assert-True ($silent.Result.status -eq "failed") "an update whose panel does not answer is recorded as failed"
+Assert-True ($silent.Result.reason -like "*did not answer*") "with the reason ($($silent.Result.reason))"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -eq "9.9.9") "the previous version's files are back (9.9.9)"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "run.py") -Raw) -notlike "*never answers*") "run.py is the previous one"
+Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "the panel answers again"
 Write-Check "installer end-to-end check passed"

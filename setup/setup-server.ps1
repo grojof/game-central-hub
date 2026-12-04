@@ -386,7 +386,7 @@ function Copy-Application([string]$SourceRoot, [string]$TargetDir) {
 # records what it was built from, so an update rebuilds it only when that changed.
 
 # The panel's direct dependencies (requirements.in), imported once to check a new runtime.
-$script:RuntimeSmokeImports = "fastapi, uvicorn, jinja2, sqlalchemy, alembic, bcrypt, itsdangerous, psutil, python_multipart, yaml, babel"
+$script:RuntimeSmokeImports = "fastapi, uvicorn, jinja2, sqlalchemy, alembic, bcrypt, itsdangerous, psutil, python_multipart, yaml, babel, truststore"
 
 function Get-RuntimeRecord($PythonEntry, [string]$Requirements, [string]$AppDir) {
     return [ordered]@{

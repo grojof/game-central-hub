@@ -93,7 +93,8 @@ def test_a_burst_is_marked_as_skipped(logged_in_client, fast, ensh, later):
     log.write_bytes(b"start\n")
     later(0.3, lambda: _append(log, (b"x" * 99 + b"\n") * 30_000 + b"after the burst\n"))
     found = [json.loads(data) for event, data in _stream(logged_in_client, sid, source="game") if event == "lines"]
-    assert any(chunk["skipped"] > 2_000_000 for chunk in found)
+    # The skip may be split over two reads when the stream reads while the burst is being written.
+    assert sum(chunk["skipped"] for chunk in found) > 2_000_000
     assert found[-1]["lines"][-1] == ["info", "after the burst"]
 
 

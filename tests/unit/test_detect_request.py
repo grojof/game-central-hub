@@ -1,10 +1,13 @@
-"""The one outgoing request (design D7): fixed HTTPS URL, certificate verified, short timeout,
-bounded read. ``urlopen`` is replaced; nothing leaves the machine."""
+"""The Detect request (design D7): fixed HTTPS URL, certificate verified by Windows (core.https,
+change update-safety), short timeout, bounded read. ``urlopen`` is replaced; nothing leaves the
+machine."""
 
 from __future__ import annotations
 
 import ssl
 import urllib.request
+
+import truststore
 
 from core import connection
 
@@ -34,7 +37,8 @@ def test_the_request_is_verified_https_with_a_timeout_and_a_bounded_read(monkeyp
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     text = connection.fetch_trace(connection.DETECT_TIMEOUT)
-    assert seen["url"] == "https://1.1.1.1/cdn-cgi/trace" and seen["timeout"] == connection.DETECT_TIMEOUT
+    assert seen["url"].full_url == "https://1.1.1.1/cdn-cgi/trace" and seen["timeout"] == connection.DETECT_TIMEOUT
+    assert isinstance(seen["context"], truststore.SSLContext)
     assert seen["context"].verify_mode == ssl.CERT_REQUIRED and seen["context"].check_hostname
     assert answer.asked == [4096] and len(text) == 4096
 

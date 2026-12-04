@@ -19,6 +19,10 @@ param(
     [string]$ResultFile = "",
     [string]$From = "",
     [int]$DelaySeconds = 3,
+    # The port the panel answers on (0: read it from the app's config.yaml, as when a panel older than
+    # this parameter starts the updater), and how long a new or restored panel gets to answer.
+    [int]$Port = 0,
+    [int]$AnswerSeconds = 120,
     # Extra arguments for setup-server.ps1. The panel passes none; the end-to-end test passes the
     # -Skip... switches it installed with.
     [string[]]$InstallerArgument = @()
@@ -56,6 +60,9 @@ function Invoke-Installer([string]$Package, [string]$InstallRoot, [string]$AppDi
     # The new version's installer, with every line in the log; the code and its last line.
     $setup = Join-Path $Package "setup\setup-server.ps1"
     $lines = New-Object System.Collections.Generic.List[string]
+    # The installer's stderr lines arrive as error records; with Stop they would end this function
+    # instead of being logged (installer-e2e on PR 29). Its exit code says whether it worked.
+    $ErrorActionPreference = "Continue"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $InstallRoot -AppDir $AppDir `
         -ServiceName $ServiceName @InstallerArgument 2>&1 | ForEach-Object {
             Write-UpdateLog "    $_"
@@ -84,12 +91,58 @@ function Restore-AppFromBackup([string]$Backup, [string]$InstallRoot) {
     } finally { $zip.Dispose() }
 }
 
+function Get-PanelPort([string]$AppDir) {
+    # The panel's port from config.yaml ("port: N" under app:, the only port key it has); 0 if unknown.
+    $config = Join-Path $AppDir "config.yaml"
+    if (-not (Test-Path -LiteralPath $config)) { return 0 }
+    foreach ($line in (Get-Content -LiteralPath $config -Encoding UTF8)) {
+        if ($line -match '^\s+port:\s*(\d+)\s*$') { return [int]$Matches[1] }
+    }
+    return 0
+}
+
+function Wait-PanelAnswer([int]$Port, [int]$Seconds) {
+    # True once the panel answers on its port (any HTTP status: it is up), every 3 s, for $Seconds.
+    $tries = [Math]::Max(1, [int][Math]::Ceiling($Seconds / 3))
+    for ($i = 0; $i -lt $tries; $i++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/login" -TimeoutSec 5 | Out-Null
+            return $true
+        } catch [System.Net.WebException] {
+            if ($_.Exception.Status -eq [System.Net.WebExceptionStatus]::ProtocolError) { return $true }
+        } catch {
+            Write-Verbose "No answer yet: $($_.Exception.Message)"
+        }
+        Start-Sleep -Seconds 3
+    }
+    return $false
+}
+
+function Restore-DatabaseFromBackup([string]$Backup, [string]$InstallRoot) {
+    # data\hub.db from the copy; the database the new version left is kept aside, not deleted.
+    $data = Join-Path $InstallRoot "data"
+    foreach ($suffix in "", "-wal", "-shm") {
+        $current = Join-Path $data "hub.db$suffix"
+        if (Test-Path -LiteralPath $current) {
+            Move-Item -LiteralPath $current -Destination (Join-Path $data "hub.db.failed-update$suffix") -Force
+        }
+    }
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($Backup)
+    try {
+        $entry = $zip.Entries | Where-Object { $_.FullName -eq "data/hub.db" } | Select-Object -First 1
+        if (-not $entry) { throw "The backup has no data/hub.db" }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $data "hub.db"), $true)
+    } finally { $zip.Dispose() }
+}
+
 function Invoke-PanelUpdate {
     param([string]$Package, [string]$Backup, [string]$InstallRoot, [string]$AppDir, [string]$ServiceName,
-          [string]$ResultFile, [string]$From, [int]$DelaySeconds = 3, [string[]]$InstallerArgument = @())
+          [string]$ResultFile, [string]$From, [int]$DelaySeconds = 3, [string[]]$InstallerArgument = @(),
+          [int]$Port = 0, [int]$AnswerSeconds = 120)
     if ($DelaySeconds -gt 0) { Start-Sleep -Seconds $DelaySeconds }   # the panel's answer leaves first
     Set-Location -LiteralPath $InstallRoot
-    Write-UpdateLog "Updating the panel from $From with the package in $Package"
+    if ($Port -le 0) { $Port = Get-PanelPort -AppDir $AppDir }
+    Write-UpdateLog "Updating the panel from $From with the package in $Package (port $Port)"
     $problems = @()
     $run = $null
     try {
@@ -99,28 +152,47 @@ function Invoke-PanelUpdate {
     } catch {
         $problems += "the installer could not be run: $($_.Exception.Message)"
     }
-    if ($run -and $run.Code -eq 0) {
-        Write-UpdateLog "The installer finished; the new version is running."
+    $answers = { param($what) if ($Port -le 0) { Write-UpdateLog "The panel's port is unknown: $what not checked."; return $true }
+                 Write-UpdateLog "Waiting up to $AnswerSeconds s for $what to answer on port $Port..."
+                 return (Wait-PanelAnswer -Port $Port -Seconds $AnswerSeconds) }
+    $installed = $run -and $run.Code -eq 0
+    if ($run -and -not $installed) { $problems += "the installer ended with code $($run.Code): $($run.LastError)" }
+    if ($installed -and -not (& $answers "the new version")) {
+        $problems += "the new version did not answer on port $Port within $AnswerSeconds s"
+        $installed = $false
+    }
+    if ($installed) {
+        Write-UpdateLog "The new version is installed and answers."
         Set-UpdateResult -Path $ResultFile -Fields @{ status = "succeeded"; finished_at = (Get-UpdateTimestamp); reason = $null }
     } else {
-        if ($run) { $problems += "the installer ended with code $($run.Code): $($run.LastError)" }
         Write-UpdateLog "The update failed ($($problems -join '; ')). Putting the previous version back..."
-        try {
-            $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-            if ($service -and $service.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
-        } catch { $problems += "the service could not be stopped: $($_.Exception.Message)" }
-        try {
-            Restore-AppFromBackup -Backup $Backup -InstallRoot $InstallRoot
-            Write-UpdateLog "The previous version's files were restored from $Backup."
-        } catch {
-            $problems += "the previous version could not be restored: $($_.Exception.Message)"
-        } finally {
-            # Never leave the panel down.
+        $restores = @(
+            @{ What = "the previous version"; Run = { Restore-AppFromBackup -Backup $Backup -InstallRoot $InstallRoot } },
+            @{ What = "the previous version with its database"; Run = { Restore-DatabaseFromBackup -Backup $Backup -InstallRoot $InstallRoot } })
+        $answered = $false
+        foreach ($restore in $restores) {
             try {
-                Start-Service -Name $ServiceName
-                Write-UpdateLog "The panel was started again."
-            } catch { $problems += "the panel could not be started again: $($_.Exception.Message)" }
+                $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+                if ($service -and $service.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
+            } catch { $problems += "the service could not be stopped: $($_.Exception.Message)" }
+            try {
+                & $restore.Run
+                if ($restore.What -like "*database*") {
+                    $problems += "the database was restored from the copy made before the update (the one the new version left is data\hub.db.failed-update)"
+                }
+                Write-UpdateLog "Restored $($restore.What) from $Backup."
+            } catch {
+                $problems += "$($restore.What) could not be restored: $($_.Exception.Message)"
+            } finally {
+                # Never leave the panel down.
+                try {
+                    Start-Service -Name $ServiceName
+                    Write-UpdateLog "The panel was started again."
+                } catch { $problems += "the panel could not be started again: $($_.Exception.Message)" }
+            }
+            if (& $answers $restore.What) { $answered = $true; break }
         }
+        if (-not $answered) { $problems += "the panel still does not answer: use deploy.bat option 9" }
         Set-UpdateResult -Path $ResultFile -Fields @{ status = "failed"; finished_at = (Get-UpdateTimestamp); reason = ($problems -join "; ") }
     }
     try {
@@ -135,4 +207,5 @@ function Invoke-PanelUpdate {
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 Invoke-PanelUpdate -Package $Package -Backup $Backup -InstallRoot $InstallRoot -AppDir $AppDir -ServiceName $ServiceName `
-    -ResultFile $ResultFile -From $From -DelaySeconds $DelaySeconds -InstallerArgument $InstallerArgument
+    -ResultFile $ResultFile -From $From -DelaySeconds $DelaySeconds -InstallerArgument $InstallerArgument `
+    -Port $Port -AnswerSeconds $AnswerSeconds

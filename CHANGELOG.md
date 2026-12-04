@@ -31,6 +31,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ### Fixed
 
+- **Detect, the update check and the SteamCMD download work on a freshly installed Windows Server.**
+  They failed with "unable to get local issuer certificate" because the panel's Python only knew
+  the root certificates Windows had already downloaded. They are now checked by Windows itself.
+  ([#29](https://github.com/grojof/game-central-hub/pull/29))
+- **An update from the panel can no longer leave it down:**
+  - a version that does not answer within 2 minutes is put back, with the database too if the
+    previous version needs it;
+  - a version that would go back to an older database (for example a server installed from a git
+    checkout offered an older release) is refused before anything changes.
+
+  ([#29](https://github.com/grojof/game-central-hub/pull/29))
 - `deploy.bat` no longer says that running games stop when the panel is updated: they keep running.
   ([#26](https://github.com/grojof/game-central-hub/pull/26))
 
