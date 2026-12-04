@@ -18,10 +18,8 @@ import os
 import re
 import shutil
 import sqlite3
-import ssl
 import tempfile
 import threading
-import urllib.request
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -31,7 +29,8 @@ from urllib.parse import urlsplit
 
 import psutil
 
-from core import game_process, jobs, messages, process_watch, version
+import database
+from core import game_process, https, jobs, messages, process_watch, version
 from core.server_service import Refused
 
 logger = logging.getLogger(__name__)
@@ -51,8 +50,7 @@ class NotInstallable(Exception):
 
 
 def _open(url: str, headers: dict, timeout: float):
-    request = urllib.request.Request(url, headers=headers)
-    return urllib.request.urlopen(request, timeout=timeout, context=ssl.create_default_context())  # noqa: S310 (https only, checked by callers)
+    return https.urlopen(url, headers, timeout)   # certificates verified by Windows (change update-safety D3)
 
 
 OPEN: Callable[[str, dict, float], Any] = _open
@@ -307,9 +305,27 @@ def _unsafe(name: str, staging: Path) -> bool:
     return not (staging / posix).resolve().is_relative_to(staging.resolve())
 
 
-def unpack(package: Path, staging: Path, expected: str) -> Path:
+_REVISION = re.compile(r"""^revision\s*=\s*['"](\d{4})['"]""", re.MULTILINE)
+
+
+def package_revision(folder: Path) -> str | None:
+    """The newest database revision under ``folder/migrations/versions``, read as text (the files
+    are never imported); None when there is none to read."""
+    found = []
+    for path in (Path(folder) / "migrations" / "versions").glob("*.py"):
+        try:
+            match = _REVISION.search(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if match:
+            found.append(match.group(1))
+    return max(found, key=int) if found else None
+
+
+def unpack(package: Path, staging: Path, expected: str, installed_revision: str | None = None) -> Path:
     """Check the package's entries and unpack it into ``staging``; a package that is not a complete,
-    safe release of ``expected`` is refused before anything is written."""
+    safe release of ``expected``, or that would go back to an older database than
+    ``installed_revision`` (change update-safety D1), is refused and deleted."""
     if staging.exists():
         shutil.rmtree(staging)
     try:
@@ -326,6 +342,12 @@ def unpack(package: Path, staging: Path, expected: str) -> Path:
             if found != expected:
                 raise Refused(messages.message("update.verify.version", found=found[:40], expected=expected), status=422)
             zf.extractall(staging)
+        newest = package_revision(staging)
+        if newest is None:
+            raise Refused(messages.message("update.verify.incomplete", missing="migrations/versions"), status=422)
+        if installed_revision and int(newest) < int(installed_revision):
+            raise Refused(messages.message("update.verify.older_schema", found=newest, installed=installed_revision),
+                          status=422)
     except Refused:
         package.unlink(missing_ok=True)
         shutil.rmtree(staging, ignore_errors=True)
@@ -413,7 +435,8 @@ def start_update(cfg: dict) -> dict:
 
         folder = root / "deploy" / "updates"
         package = download(release, folder)
-        staging = unpack(package, folder / f"staging-{release['version']}", release["version"])
+        staging = unpack(package, folder / f"staging-{release['version']}", release["version"],
+                         database.current_revision())
         copy = backup(app_dir, data_dir, root)
         logs = root / "logs"
         logs.mkdir(parents=True, exist_ok=True)
@@ -427,6 +450,9 @@ def start_update(cfg: dict) -> dict:
                    "-File", str(staging / "setup" / "update-panel.ps1"),
                    "-Package", str(staging), "-Backup", str(copy), "-InstallRoot", str(root), "-AppDir", str(app_dir),
                    "-ServiceName", SERVICE_NAME, "-ResultFile", str(result_file(cfg)), "-From", result["from"]]
+        port = (cfg.get("app") or {}).get("port")
+        if isinstance(port, int) and port > 0:     # the updater checks the new version answers there
+            command += ["-Port", str(port)]
         try:
             info = LAUNCH(command, cwd=staging, console_log=log)
         except Exception as exc:

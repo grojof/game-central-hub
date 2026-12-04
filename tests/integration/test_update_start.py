@@ -47,7 +47,7 @@ def env(db, tmp_path, monkeypatch, fake_github):
     monkeypatch.setattr(updates, "LAUNCH", launch)
     zipped = package("1.3.0")
     fake_github.serve_release(release_json("1.3.0", package=zipped), zipped)
-    cfg = {"paths": {"data": str(data)}, "app": {}}
+    cfg = {"paths": {"data": str(data)}, "app": {"port": 9090}}
     return type("Env", (), {"root": root, "app": app, "data": data, "cfg": cfg, "launched": launched,
                             "github": fake_github})()
 
@@ -291,7 +291,7 @@ def test_the_updater_is_started_with_the_exact_command_and_the_result_is_running
         str(Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"),
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(staging / "setup" / "update-panel.ps1"),
         "-Package", str(staging), "-Backup", str(backup), "-InstallRoot", str(env.root), "-AppDir", str(env.app),
-        "-ServiceName", "gamehub_service", "-ResultFile", str(result_path), "-From", "1.2.0"]
+        "-ServiceName", "gamehub_service", "-ResultFile", str(result_path), "-From", "1.2.0", "-Port", "9090"]
     assert call["cwd"] == str(staging)
     assert Path(call["console_log"]).parent == env.root / "logs" and Path(call["console_log"]).name.startswith("update-")
     assert backup.exists() and backup.parent == env.root / "deploy" / "backups"
@@ -307,7 +307,8 @@ def test_a_development_build_updates_from_development(env, monkeypatch):
     monkeypatch.setattr(version, "installed", lambda *a: version.Version(number=None, release=False, stamp="x"))
     result = updates.start_update(env.cfg)
     assert result["from"] == "development"
-    assert env.launched[0]["command"][-1] == "development"
+    command = env.launched[0]["command"]
+    assert command[command.index("-From") + 1] == "development"
 
 
 def test_a_launch_that_fails_leaves_no_running_result(env, monkeypatch):
@@ -353,3 +354,51 @@ def test_two_presses_at_the_same_time_start_one_update(env, monkeypatch):
     first.join(timeout=60)
     assert outcomes == {"first": "started", "second": "update.refused.running"}
     assert len(env.launched) == 1
+
+
+# --- An update never goes back to an older database (change update-safety D1, task 1.1) -----------
+
+def test_the_installed_revision_is_the_databases(env):
+    assert database.current_revision() == database.SCHEMA_HEAD
+
+
+def test_the_newest_revision_of_a_package_is_read_as_text(tmp_path):
+    folder = tmp_path / "staging" / "migrations" / "versions"
+    folder.mkdir(parents=True)
+    (folder / "0003_c.py").write_text('revision = "0003"\ndown_revision = "0002"\n', encoding="utf-8")
+    (folder / "0010_j.py").write_text("raise SystemExit('never imported')\nrevision = '0010'\n", encoding="utf-8")
+    assert updates.package_revision(tmp_path / "staging") == "0010"
+
+
+def test_the_repositorys_own_migrations_give_the_schema_head():
+    repo = Path(database.__file__).resolve().parent
+    assert updates.package_revision(repo) == database.SCHEMA_HEAD
+
+
+def test_a_package_older_than_the_database_is_refused_before_anything_changes(env):
+    # Scenario: Older than the installation
+    older = f"{int(database.SCHEMA_HEAD) - 1:04d}"
+    zipped = package("1.3.0", revision=older)
+    env.github.serve_release(release_json("1.3.0", package=zipped), zipped)
+    with pytest.raises(Refused) as excinfo:
+        updates.start_update(env.cfg)
+    assert excinfo.value.message["key"] == "update.verify.older_schema"
+    assert excinfo.value.message["params"] == {"found": older, "installed": database.SCHEMA_HEAD}
+    assert not (env.root / "deploy" / "updates" / "staging-1.3.0").exists()
+    assert list((env.root / "deploy" / "updates").glob("*.zip")) == []
+    _nothing_changed(env)
+
+
+def test_a_package_with_the_same_database_goes_ahead(env):
+    # Scenario: Same database (the default package carries the code's head)
+    updates.start_update(env.cfg)
+    assert len(env.launched) == 1
+
+
+def test_a_package_without_readable_revisions_is_incomplete(env):
+    zipped = package("1.3.0", revision="")
+    env.github.serve_release(release_json("1.3.0", package=zipped), zipped)
+    with pytest.raises(Refused) as excinfo:
+        updates.start_update(env.cfg)
+    assert excinfo.value.message["key"] == "update.verify.incomplete"
+    _nothing_changed(env)

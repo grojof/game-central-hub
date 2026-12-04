@@ -156,8 +156,22 @@ When a new version is published ([releasing.md](releasing.md)), every page of th
 3. The panel restarts for about a minute; the games keep running. The page waits and then shows
    how it went, with the path of the update log (`C:\gamehub\logs\update-<date>.log`).
 
-If the installation fails, the previous version is put back by itself and started again, and the
-page says why. Nothing is changed when the download does not match what GitHub published.
+If the installation fails, or the new version does not answer within 2 minutes, the previous
+version is put back by itself and started again. If even that does not answer, the database is
+also put back from the copy made before the update; the one the new version left is kept as
+`data\hub.db.failed-update`. The page says what happened. Nothing is changed when the download
+does not match what GitHub published, or when the version would go back to an older database than
+the installation has (for example, a server installed from a git checkout offered an older release).
+
+**"unable to get local issuer certificate" on Detect or Check now.** The panel checks certificates
+the way Windows does. A panel older than 1.1.0 did not: on a freshly installed server, it could not
+find a root certificate Windows had not downloaded yet. Update that panel with `deploy.bat`, or let
+Windows fetch the roots once from PowerShell on the server:
+
+```powershell
+Invoke-WebRequest -UseBasicParsing https://1.1.1.1/cdn-cgi/trace | Out-Null
+Invoke-WebRequest -UseBasicParsing https://api.github.com | Out-Null
+```
 
 - **When it refuses:**
   - while an install, update or repair of a game runs;

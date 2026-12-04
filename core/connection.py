@@ -5,10 +5,10 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
-import ssl
-import urllib.request
 
 import psutil
+
+from core import https
 
 _ANY = {"", "0.0.0.0", "::", None}
 
@@ -118,10 +118,9 @@ _TRACE_LIMIT = 4096
 
 
 def fetch_trace(timeout: float) -> str:
-    """The one outgoing request of the panel, made only when the operator presses Detect: HTTPS
-    with the certificate verified, a short timeout and a bounded read."""
-    context = ssl.create_default_context()
-    with urllib.request.urlopen(TRACE_URL, timeout=timeout, context=context) as response:  # noqa: S310 (fixed https URL)
+    """The request Detect makes, only when the operator presses it: HTTPS with the certificate
+    verified by Windows (core.https), a short timeout and a bounded read."""
+    with https.urlopen(TRACE_URL, {}, timeout) as response:
         return response.read(_TRACE_LIMIT).decode("ascii", errors="replace")
 
 

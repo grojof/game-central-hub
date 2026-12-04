@@ -282,6 +282,15 @@ content, and runs the driver's `pre_restore` / `post_restore` hooks. Usage: [bac
 
 ## Updating the panel (`core/updates.py`, `setup/update-panel.ps1`)
 
+**HTTPS.** The panel's own requests go through `core/https.py`:
+- Detect;
+- the update check and download;
+- the SteamCMD download.
+
+It verifies certificates with `truststore`, which hands the chain to Windows. That is the same
+check a browser does, including fetching a root the store does not hold yet. Python's own context
+only reads the roots already installed, which on a fresh Windows Server made these requests fail.
+
 A version is published from a tag `vX.Y.Z` (`.github/workflows/release.yml`). `setup/build-release.ps1`
 builds `game-central-hub-X.Y.Z.zip` with the deploy package rules (`setup/package.ps1`) and a
 `VERSION` file, and GitHub records its SHA256 as the asset's `digest` ([releasing.md](releasing.md)).
@@ -308,9 +317,17 @@ The panel's version is that file (`core/version.py`), or "development build" whe
   4. writes `data/update-result.json` as `running`;
   5. starts `setup/update-panel.ps1` of the new version through `core/game_process.launch`, outside
      the service's job like a game, with its console in `logs/update-<stamp>.log`.
-- **The updater** runs the new version's `setup-server.ps1`. If that fails, it stops the service,
-  restores the backup's `app/` entries, starts the service in a `finally`, and records `succeeded`
-  or `failed` with the reason. The waiting page polls `GET /system/update/status` until there is
+- **The refusal to go back.** `unpack` also refuses a package whose newest migration
+  (`migrations/versions`, read as text) is older than the installed database's revision
+  (`database.current_revision`).
+- **The updater** runs the new version's `setup-server.ps1`, then waits up to 2 minutes for the
+  panel to answer on its port: the panel passes `-Port`, and an older panel that does not is covered
+  by reading the port from `config.yaml`. On failure, or with no answer, it:
+  1. stops the service and restores the backup's `app/` entries;
+  2. starts the service in a `finally` and waits again;
+  3. if the panel still does not answer, does the same with `data/hub.db`, keeping the new one as
+     `hub.db.failed-update`;
+  4. records `succeeded` or `failed` with the reason. The waiting page polls `GET /system/update/status` until there is
   an outcome; a `running` result whose updater process is gone is shown as interrupted.
 - **In tests,** `updates.OPEN`, `updates.LAUNCH` and `updates.APP_DIR` are replaced by autouse
   barriers (`tests/fakes/fake_github.py` serves a recorded real GitHub answer).

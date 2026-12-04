@@ -81,6 +81,12 @@ def get_engine() -> Engine:
     return engine
 
 
+def current_revision() -> str | None:
+    """The schema revision of the open database (change update-safety D1)."""
+    with get_engine().connect() as conn:
+        return MigrationContext.configure(conn).get_current_revision()
+
+
 # --- Migrations -------------------------------------------------------------------------------
 
 def _alembic_config(script_location: Path) -> Config:

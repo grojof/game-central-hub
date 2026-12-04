@@ -711,6 +711,7 @@ disk = "There is not enough free disk space in {path} for the update. Free some 
 launch = "The updater could not be started ({reason}). Nothing was changed; update with deploy.bat."
 
 [update.verify]
+older_schema = "That version would go back to an older database than this installation has (revision {found}, this one is at {installed}), so it was not installed. Nothing was changed."
 download = "The new version could not be downloaded: {reason}. Nothing was changed."
 source = "The new version was not served by GitHub ({host}), so it was not used. Nothing was changed."
 size = "The downloaded package is larger than the published one, so it was deleted. Nothing was changed."

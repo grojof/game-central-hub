@@ -1,11 +1,12 @@
 import os
 import re
 import subprocess
+import shutil
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
 
+from core import https
 from core.messages import message
 
 DEFAULT_GUIDE_URL = "https://developer.valvesoftware.com/wiki/SteamCMD"
@@ -83,7 +84,7 @@ def install_steamcmd(config: dict, install_dir: str | None = None) -> dict:
         with tempfile.TemporaryDirectory() as tmp_dir:
             zip_path = Path(tmp_dir) / "steamcmd.zip"
             logs.append(message("steamcmd.downloading"))
-            urllib.request.urlretrieve(STEAMCMD_ZIP_URL, zip_path)
+            download_zip(zip_path)
 
             logs.append(message("steamcmd.extracting"))
             with zipfile.ZipFile(zip_path, "r") as zf:
@@ -182,6 +183,12 @@ def _get_version(path: Path) -> str | None:
 
     output = (result.stdout or "") + "\n" + (result.stderr or "")
     return _parse_version(output)
+
+
+def download_zip(target: Path) -> None:
+    """Download SteamCMD from Valve over HTTPS verified by Windows (core.https)."""
+    with https.urlopen(STEAMCMD_ZIP_URL, {"User-Agent": "game-central-hub"}, 60) as response, open(target, "wb") as out:
+        shutil.copyfileobj(response, out)
 
 
 def detect_steamcmd(config: dict, include_version: bool = True) -> dict:

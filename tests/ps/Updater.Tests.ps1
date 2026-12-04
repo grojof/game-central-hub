@@ -44,9 +44,9 @@ BeforeAll {
         return [pscustomobject]@{ Root = $root; App = $app; Data = $data; Package = $package; Backup = $backup; Result = $result }
     }
 
-    function Invoke-Fixture($f) {
+    function Invoke-Fixture($f, [int]$Port = 9191) {
         return @(Invoke-PanelUpdate -Package $f.Package -Backup $f.Backup -InstallRoot $f.Root -AppDir $f.App `
-            -ServiceName 'gamehub_service' -ResultFile $f.Result -From '1.2.0' -DelaySeconds 0)
+            -ServiceName 'gamehub_service' -ResultFile $f.Result -From '1.2.0' -DelaySeconds 0 -Port $Port -AnswerSeconds 6)
     }
 
     function Read-Result($f) { return Get-Content -LiteralPath $f.Result -Raw | ConvertFrom-Json }
@@ -59,6 +59,9 @@ Describe 'update-panel.ps1' {
         Mock Get-Service { [pscustomobject]@{ Status = 'Running' } }
         $script:logged = @()
         Mock Write-Host { $script:logged += "$Object" }
+        # The panel answers unless a test says otherwise; waiting between tries takes no time.
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
+        Mock Start-Sleep { }
         $f = New-UpdateFixture
     }
 
@@ -128,6 +131,75 @@ Describe 'update-panel.ps1' {
         Invoke-Fixture $f | Out-Null
         $bytes = [IO.File]::ReadAllBytes($f.Result)
         ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should -BeFalse
+    }
+}
+
+Describe 'update-panel.ps1 waits for the panel to answer (change update-safety D2)' {
+    BeforeEach {
+        Mock Stop-Service { }
+        Mock Start-Service { }
+        Mock Get-Service { [pscustomobject]@{ Status = 'Running' } }
+        Mock Write-Host { }
+        Mock Start-Sleep { }
+        Mock Invoke-Installer { [pscustomobject]@{ Code = 0; LastError = $null } }
+        $script:appRestored = $false
+        $f = New-UpdateFixture
+    }
+
+    It 'asks the panel on its port after a successful installer' {
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
+        Invoke-Fixture $f | Out-Null
+        (Read-Result $f).status | Should -Be 'succeeded'
+        Should -Invoke Invoke-WebRequest -ParameterFilter { $Uri -eq 'http://127.0.0.1:9191/login' }
+    }
+
+    It 'puts the previous app back when the new version does not answer (New version does not start)' {
+        Mock Invoke-WebRequest { if ($script:appRestored) { [pscustomobject]@{ StatusCode = 200 } } else { throw 'Unable to connect' } }
+        Mock Restore-AppFromBackup { $script:appRestored = $true }
+        Invoke-Fixture $f | Out-Null
+        Should -Invoke Restore-AppFromBackup -Times 1 -Exactly
+        Should -Invoke Start-Service -Times 1 -Exactly
+        $result = Read-Result $f
+        $result.status | Should -Be 'failed'
+        $result.reason | Should -Match 'did not answer on port 9191'
+        $result.reason | Should -Not -Match 'database'
+        (Get-Content -LiteralPath (Join-Path $f.Data 'hub.db') -Raw).Trim() | Should -Be 'current data'
+    }
+
+    It 'also puts the database back when the previous version does not answer either (Previous version needs its database back)' {
+        Mock Invoke-WebRequest { throw 'Unable to connect' }
+        Invoke-Fixture $f | Out-Null
+        (Get-Content -LiteralPath (Join-Path $f.Data 'hub.db') -Raw).Trim() | Should -Be 'old data'
+        (Get-Content -LiteralPath (Join-Path $f.Data 'hub.db.failed-update') -Raw).Trim() | Should -Be 'current data'
+        Should -Invoke Start-Service -Times 2 -Exactly
+        $result = Read-Result $f
+        $result.status | Should -Be 'failed'
+        $result.reason | Should -Match 'database was restored'
+        $result.reason | Should -Match 'still does not answer'
+    }
+
+    It 'says when the panel answers again after the database was put back' {
+        $script:starts = 0
+        Mock Start-Service { $script:starts++ }
+        Mock Invoke-WebRequest { if ($script:starts -ge 2) { [pscustomobject]@{ StatusCode = 200 } } else { throw 'Unable to connect' } }
+        Invoke-Fixture $f | Out-Null
+        $result = Read-Result $f
+        $result.status | Should -Be 'failed'
+        $result.reason | Should -Match 'database was restored'
+        $result.reason | Should -Not -Match 'still does not answer'
+    }
+
+    It 'reads the port from config.yaml when the panel did not pass one (an older panel starts the updater)' {
+        Set-Content -LiteralPath (Join-Path $f.App 'config.yaml') -Value @('app:', '  host: 0.0.0.0', '  port: 9876', 'paths:', '  data: C:/gamehub/data')
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
+        Invoke-Fixture $f -Port 0 | Out-Null
+        Should -Invoke Invoke-WebRequest -ParameterFilter { $Uri -eq 'http://127.0.0.1:9876/login' }
+    }
+
+    It 'counts an HTTP error status as an answer: the panel is up' {
+        Mock Invoke-WebRequest { throw (New-Object System.Net.WebException('The remote server returned an error: (503)', $null,
+            [System.Net.WebExceptionStatus]::ProtocolError, $null)) }
+        Wait-PanelAnswer -Port 9191 -Seconds 3 | Should -BeTrue
     }
 }
 

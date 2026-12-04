@@ -49,11 +49,12 @@ apply → archive**. The project context and the per-artifact rules live in
   repository `config.yaml` or `C:\gamehub` (the suite enforces this); no network; no fixed sleeps
   (`tests/helpers.py` `wait_until`); external tools faked with recorded real output.
 - **Test in tiers, without repeating work.** While developing, run only the tests of the code you
-  change. Once before each commit that changes code, run the whole pytest suite (warnings are
-  errors, coverage ratchet in `pyproject.toml`); add the Pester suite (`tests\ps\Invoke-Tests.ps1`,
-  with PSScriptAnalyzer and the ASCII check) when PowerShell changed and `pip-audit` when the locks
-  changed. A commit that touches only docs, specs or a merge without code needs `docs-check` and
-  `openspec validate` only. CI runs on every pull request and is the final gate (the test jobs are
+  change, plus the Pester tests of any PowerShell you touch, and `pip-audit` when the locks change.
+  The full suites run in CI on the pull request: the whole pytest suite with `--cov` (warnings are
+  errors, coverage ratchet in `pyproject.toml`), the Pester suite with PSScriptAnalyzer and the ASCII
+  check, and installer-e2e. Run a full suite locally only for a change that touches many parts at
+  once. A commit that touches only docs or specs needs `docs-check` and `openspec validate` only.
+  CI runs on every pull request and is the final gate (the test jobs are
   skipped when a pull request changes only specs or docs, and on a later push that changes only
   those after the previous commit passed, so ticking tasks does not re-run them; nothing runs
   again after the merge, since `main` only takes pull requests that passed). How to run each one:

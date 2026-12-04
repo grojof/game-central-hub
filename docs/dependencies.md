@@ -89,6 +89,7 @@ service running ([setup-production.md](setup-production.md)).
 | psutil | 7.2.2 | Process monitoring |
 | pyyaml | 6.0.3 | `config.yaml` |
 | babel | 2.18.0 | Language negotiation, plural rules, date and number formatting of the UI |
+| truststore | 0.10.5 | HTTPS certificates verified by Windows, so a fresh server's missing roots are fetched (`core/https.py`) |
 
 Development only (`requirements-dev.txt`): `playwright` 1.65.2 drives the installed Microsoft Edge
 for the browser tests; it downloads no browser and is never installed on the server.
