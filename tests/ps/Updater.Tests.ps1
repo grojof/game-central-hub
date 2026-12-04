@@ -237,6 +237,26 @@ Describe 'Invoke-Installer' {
         ($script:logged -join "`n") | Should -BeLike '*Copying the application to C:\nowhere\app*'
     }
 
+    It 'logs what the installer writes to stderr and still returns its exit code' {
+        # installer-e2e on PR 29: setup-server's failing Start-Service wrote to stderr, which
+        # ErrorActionPreference Stop turned into an exception ("the installer could not be run").
+        $package = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        New-Item -ItemType Directory -Force -Path (Join-Path $package 'setup') | Out-Null
+        Set-Content -LiteralPath (Join-Path $package 'setup\setup-server.ps1') -Encoding ASCII -Value @(
+            'param($InstallRoot, $AppDir, $ServiceName)',
+            'Write-Output "Starting the service..."',
+            '[Console]::Error.WriteLine("Start-Service : Failed to start service gamehub_e2e")',
+            'exit 1')
+        $script:logged = @()
+        Mock Write-Host { $script:logged += "$Object" }
+        $ErrorActionPreference = 'Stop'
+        $run = @(Invoke-Installer -Package $package -InstallRoot 'C:\nowhere' -AppDir 'C:\nowhere\app' -ServiceName 'x')
+        $run.Count | Should -Be 1
+        $run[0].Code | Should -Be 1
+        $run[0].LastError | Should -BeLike '*Failed to start service*'
+        ($script:logged -join "`n") | Should -BeLike '*Failed to start service*'
+    }
+
     It 'passes the extra installer arguments through (the end-to-end test skips the Windows components)' {
         $package = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         New-Item -ItemType Directory -Force -Path (Join-Path $package 'setup') | Out-Null

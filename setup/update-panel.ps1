@@ -60,6 +60,9 @@ function Invoke-Installer([string]$Package, [string]$InstallRoot, [string]$AppDi
     # The new version's installer, with every line in the log; the code and its last line.
     $setup = Join-Path $Package "setup\setup-server.ps1"
     $lines = New-Object System.Collections.Generic.List[string]
+    # The installer's stderr lines arrive as error records; with Stop they would end this function
+    # instead of being logged (installer-e2e on PR 29). Its exit code says whether it worked.
+    $ErrorActionPreference = "Continue"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -InstallRoot $InstallRoot -AppDir $AppDir `
         -ServiceName $ServiceName @InstallerArgument 2>&1 | ForEach-Object {
             Write-UpdateLog "    $_"

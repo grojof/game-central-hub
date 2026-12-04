@@ -295,15 +295,15 @@ Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -
 Assert-True ((Get-Content -LiteralPath (Join-Path $app "main.py") -Raw) -notlike "*SystemExit(1)*") "main.py is the previous one"
 Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "the panel runs again"
 
-# A package whose installer succeeds but whose panel does not start (change update-safety): the
-# updater, which finds the port in config.yaml since it is not given one, must notice and put the
-# previous version back.
+# A package whose installer succeeds but whose panel never answers: it starts and serves nothing,
+# so the service runs (change update-safety). The updater, which finds the port in config.yaml
+# since it is not given one, must notice and put the previous version back.
 $noStart = Join-Path $Root "e2e-nostart"
 if (Test-Path -LiteralPath $noStart) { Remove-Item -LiteralPath $noStart -Recurse -Force }
 Expand-Archive -LiteralPath $release -DestinationPath $noStart
 Set-Content -LiteralPath (Join-Path $noStart "VERSION") -Value "9.9.11" -NoNewline -Encoding ASCII
 $runPy = Join-Path $noStart "run.py"
-Set-Content -LiteralPath $runPy -Encoding ASCII -Value (@("raise SystemExit('e2e: this version does not start')") + @(Get-Content -LiteralPath $runPy))
+Set-Content -LiteralPath $runPy -Encoding ASCII -Value (@("import time  # e2e: this version never answers", "while True: time.sleep(60)") + @(Get-Content -LiteralPath $runPy))
 $noStartZip = Join-Path $dist "game-central-hub-9.9.11.zip"
 Compress-Archive -Path (Join-Path $noStart "*") -DestinationPath $noStartZip -Force
 $silent = Invoke-E2EUpdate -Zip $noStartZip -Label "9.9.11"
@@ -311,6 +311,6 @@ Wait-Login
 Assert-True ($silent.Result.status -eq "failed") "an update whose panel does not answer is recorded as failed"
 Assert-True ($silent.Result.reason -like "*did not answer*") "with the reason ($($silent.Result.reason))"
 Assert-True ((Get-Content -LiteralPath (Join-Path $app "VERSION") -Raw).Trim() -eq "9.9.9") "the previous version's files are back (9.9.9)"
-Assert-True ((Get-Content -LiteralPath (Join-Path $app "run.py") -Raw) -notlike "*does not start*") "run.py is the previous one"
+Assert-True ((Get-Content -LiteralPath (Join-Path $app "run.py") -Raw) -notlike "*never answers*") "run.py is the previous one"
 Assert-True ((Get-Service -Name $ServiceName).Status -eq "Running") "the panel answers again"
 Write-Check "installer end-to-end check passed"
