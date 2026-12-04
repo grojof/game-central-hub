@@ -10,7 +10,7 @@
 
 - [x] 2.1 Run the browser tests in Edge (htmx flows, live updates, accessibility, errors). Verify they pass.
 - [x] 2.2 Add the update to `CHANGELOG.md` under Unreleased. Verify `docs-check` and `openspec validate --all --strict`.
-- [ ] 2.3 The full pytest suite with `--cov` (the CI `python` job) passes, and coverage meets the ratchet. Ticked in the archive PR once CI has passed.
+- [x] 2.3 The full pytest suite with `--cov` (the CI `python` job) passes, and coverage meets the ratchet. Ticked in the archive PR once CI has passed.
 
 ## Workflow follow-up
 

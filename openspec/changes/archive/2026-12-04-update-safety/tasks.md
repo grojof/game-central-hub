@@ -22,7 +22,7 @@
     - the panel is started in every path.
 
   Verify they fail; implement D2; verify they pass with PSScriptAnalyzer and the ASCII check.
-- [ ] 2.2 Extend installer-e2e (written; verified in CI): after its failing-installer case, a package whose installer succeeds but whose `main.py` exits at once (`raise SystemExit(1)` at the top). Check that the result is failed with "did not answer", that `app\VERSION` is the previous one, and that the panel answers. Verify it in CI.
+- [x] 2.2 Extend installer-e2e (written; verified in CI): after its failing-installer case, a package whose installer succeeds but whose `main.py` exits at once (`raise SystemExit(1)` at the top). Check that the result is failed with "did not answer", that `app\VERSION` is the previous one, and that the panel answers. Verify it in CI.
 
 ## 3. HTTPS trusts what Windows trusts (`panel-security` "Outgoing HTTPS trusts what Windows trusts")
 
@@ -33,7 +33,7 @@
   - a certificate error from the opener is still a failure (Detect says why; the update check stores it).
 
   Verify they fail; add `truststore==0.10.5` to `requirements.in`, regenerate both locks with `uv pip compile`, run `pip-audit`, add it to `RuntimeSmokeImports`, and implement D3; verify they pass, along with the Pester runtime tests.
-- [ ] 3.2 Extend installer-e2e (written; verified in CI): after the install, `manage.py` (or a one-line Python run with the installed runtime) checks GitHub's latest release through `updates.fetch_latest()` and gets a release. Verify it in CI.
+- [x] 3.2 Extend installer-e2e (written; verified in CI): after the install, `manage.py` (or a one-line Python run with the installed runtime) checks GitHub's latest release through `updates.fetch_latest()` and gets a release. Verify it in CI.
 
 ## 4. Docs and release notes
 
@@ -45,7 +45,7 @@
 
   Add the effects to `CHANGELOG.md` under Unreleased.
 - [x] 4.2 Change the testing rule (D4) in `AGENTS.md` and `docs/setup-dev-windows.md`. Verify `docs-check` and `openspec validate --all --strict`.
-- [ ] 4.3 The full pytest suite with `--cov`, the Pester suite and `pip-audit` pass in CI. Ticked in the archive PR.
+- [x] 4.3 The full pytest suite with `--cov`, the Pester suite and `pip-audit` pass in CI. Ticked in the archive PR.
 
 ## Workflow follow-up
 
