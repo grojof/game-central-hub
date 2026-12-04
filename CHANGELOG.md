@@ -23,6 +23,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
   Installing or updating a game is refused before SteamCMD starts when its drive has less than
   2 GB free. ([#26](https://github.com/grojof/game-central-hub/pull/26))
 
+### Changed
+
+- htmx updated from 4.0.1 to 4.0.2, pinned by its published SHA-256. It fixes page updates in
+  Chrome 124 to 145 and a spurious history restore in Firefox 159 and later.
+  ([#28](https://github.com/grojof/game-central-hub/pull/28))
+
 ### Fixed
 
 - **Detect, the update check and the SteamCMD download work on a freshly installed Windows Server.**
