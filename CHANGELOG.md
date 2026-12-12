@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-12
+
 ### Added
 
 - **RuneScape: Dragonwilds** can be added as a game. It is installed and updated from Steam like the
@@ -18,7 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
   - A ZIP of a world's `.sav` file restores into the saves folder, to bring a world over from
     single-player.
 
-  See [docs/games.md](docs/games.md#runescape-dragonwilds).
+  See [docs/games.md](docs/games.md#runescape-dragonwilds). ([#31](https://github.com/grojof/game-central-hub/pull/31))
 
 ## [1.1.0] - 2026-12-04
 
@@ -311,6 +313,7 @@ when a newer version is published.
 - The WSL/Linux/macOS development guide and `setup/setup-dev.sh`: the panel is Windows only and
   is developed on Windows 11. ([#4](https://github.com/grojof/game-central-hub/pull/4))
 
-[Unreleased]: https://github.com/grojof/game-central-hub/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/grojof/game-central-hub/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/grojof/game-central-hub/releases/tag/v1.2.0
 [1.1.0]: https://github.com/grojof/game-central-hub/releases/tag/v1.1.0
 [1.0.0]: https://github.com/grojof/game-central-hub/releases/tag/v1.0.0

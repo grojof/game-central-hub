@@ -124,7 +124,7 @@
   - stop it with `send_break` and check it closed by itself.
 
   Record the result in the pull request. Then delete the scratch installation.
-- [ ] 8.2 Run locally the tests of the code changed in groups 1-6. Then check that CI passes on the
+- [x] 8.2 Run locally the tests of the code changed in groups 1-6. Then check that CI passes on the
   pull request: the full pytest suite with `--cov`, Pester and installer-e2e. Also check that
   `openspec validate --all --strict` and docs-check pass.
 
