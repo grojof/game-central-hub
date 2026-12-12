@@ -115,6 +115,9 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 - `drivers/conan_exiles_enhanced.py`: three INI files, Steam Workshop mods, `get_connection` with
   game and query ports.
 - `drivers/windrose.py` `get_connection`: invite code instead of ports.
+- `drivers/dragonwilds.py`: Unreal INI edited line by line, a required Owner ID refused at start
+  (`MessageError` from `get_start_command`), `panel_kept_fields`, ports on the command line read by
+  `get_connection` from `config`, loose `.sav` files on restore.
 - `drivers/generic.py`: any executable; its ports come from a `ports` field.
 - Template: [assets/driver_template.py](assets/driver_template.py). User docs: `docs/adding-drivers.md`.
 

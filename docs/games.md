@@ -223,7 +223,22 @@ Windows, whether each one is present and what to do. The same list closes the in
 
 ## RuneScape: Dragonwilds
 
-Jagex's free dedicated server (Steam app 4019830, about 4.9 GB). Up to 6 players.
+Jagex's free dedicated server (Steam app 4019830, about 4.9 GB). Up to 6 players; plan 2 GB of RAM
+plus 1 GB per player.
+
+**Adding it:**
+
+1. On the dashboard, **Add server**. Choose **RuneScape: Dragonwilds** as the **Server type**, give
+   it a name and keep the install folder the panel suggests.
+2. On its page, press **Install / Update** and wait for the download to finish.
+3. In the **Configuration** tab, enter at least the **Owner ID** (see below) and an **Admin
+   password**, then save.
+4. On the router, forward the **Game port** and the **World settings port** (UDP 7777 and 8888 by
+   default) to this machine. The panel opens them in Windows Firewall by itself.
+5. Press **Start**. The first start creates the world named in **World name**. Players find the
+   server by its name in the game's server list.
+
+**Details:**
 
 - **Before the first start**, fill in the **Configuration** tab:
   - **Owner ID** (required). It is your Player ID: in the game, open **Settings** and copy it from

@@ -47,6 +47,6 @@ Never committed to this repository and never included in its releases.
 
 ## Trademarks
 
-Game titles (Enshrouded, Windrose, Conan Exiles), Steam and SteamCMD are trademarks of their
+Game titles (Enshrouded, Windrose, Conan Exiles, RuneScape: Dragonwilds), Steam and SteamCMD are trademarks of their
 respective owners. They are named only to describe compatibility; this project is not affiliated
 with or endorsed by them.

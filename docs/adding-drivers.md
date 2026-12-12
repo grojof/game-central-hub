@@ -165,6 +165,9 @@ If the driver has `steam_app_id` and `server_executable`, the panel installs, up
 - `drivers/enshrouded.py` — JSON config that keeps unknown keys, restore hooks
 - `drivers/windrose.py` — Unreal Engine 5 (`UE5DriverMixin`), log to file, world selector
 - `drivers/conan_exiles_enhanced.py` — three `.ini` files, Steam Workshop mods
+- `drivers/dragonwilds.py` — Unreal `.ini` edited line by line (keeps the game's own lines), a
+  required field checked before the start, a password the game deletes kept with `panel_kept_fields`,
+  ports passed on the command line, loose `.sav` files on restore
 - `drivers/generic.py` — any executable, minimal configuration
 
 Per-game details for operators: [games.md](games.md). Template and rules for AI
