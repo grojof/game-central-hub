@@ -97,9 +97,11 @@ changes made while the server is running are lost.
 
 ## Stopping the server
 
-**Stop** terminates the process tree (`TerminateProcess`) and kills it after 10 s if it is still alive.
-`get_stop_input()` exists in `GameDriver` for a future clean shutdown via stdin, but
-`core/game_runs.stop()` doesn't use it yet: don't rely on it to save the game.
+**Stop** asks the game to close the way Ctrl+Break in its console would, and ends it and every
+process it started if it is still running after `stop_grace_s` seconds (60 by default, a class
+attribute). Lower it for a game known to ignore the request, raise it for one that needs longer to
+save. The run log says "closed by itself" or "ended by force". `get_stop_input()` is not used: the
+game's stdin is closed.
 
 `get_log_path()` also gives the panel's console its **Game log** source: it is read from the end and
 followed only while the operator presses **Live**, and it can be downloaded. It must point inside
@@ -115,6 +117,7 @@ the install folder; a path elsewhere is treated as absent.
 | `pre_start(path)` / `pre_update(path)` | nothing | Clear locks, copy DLLs (never the firewall: the panel opens the ports `get_connection` declares) |
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
 | `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a catalog message (`message("game.…", ...)`) for the UI |
+| `panel_kept_fields = ("AdminPassword",)` | `()` | Password fields the game deletes from its own file after reading them (RuneScape: Dragonwilds). Saving the form with such a field empty keeps the panel's saved copy; the driver writes it back before each start (in `get_start_command`, the hook that receives the saved configuration). Every other field follows the game's file |
 | `get_connection(path, config)` | unknown | Say how players connect (see below). Its ports are also the ones the panel opens in Windows Firewall for `server_executable` |
 
 Mixins and extras:
@@ -162,6 +165,9 @@ If the driver has `steam_app_id` and `server_executable`, the panel installs, up
 - `drivers/enshrouded.py` — JSON config that keeps unknown keys, restore hooks
 - `drivers/windrose.py` — Unreal Engine 5 (`UE5DriverMixin`), log to file, world selector
 - `drivers/conan_exiles_enhanced.py` — three `.ini` files, Steam Workshop mods
+- `drivers/dragonwilds.py` — Unreal `.ini` edited line by line (keeps the game's own lines), a
+  required field checked before the start, a password the game deletes kept with `panel_kept_fields`,
+  ports passed on the command line, loose `.sav` files on restore
 - `drivers/generic.py` — any executable, minimal configuration
 
 Per-game details for operators: [games.md](games.md). Template and rules for AI

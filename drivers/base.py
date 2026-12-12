@@ -86,6 +86,11 @@ class GameDriver(ABC):
     # Seconds a game gets to save and exit after the panel asks it to close (Ctrl+Break) before
     # it is ended by force (spec server-lifecycle "Stopping a server").
     stop_grace_s: int = 60
+    # Password fields the game removes from its own file once it has read them (Dragonwilds'
+    # AdminPassword). Saving the form with such a field empty keeps the panel's saved copy, and the
+    # driver writes it back before each start. Every other field follows the game's file, so a
+    # password removed from it by hand is not brought back (change dragonwilds-driver D5).
+    panel_kept_fields: tuple[str, ...] = ()
 
     @abstractmethod
     def get_start_command(self, install_path: str, config: dict) -> list[str]:

@@ -45,6 +45,9 @@ metadata:
    use defaults only when the file does not exist. Read, merge, write: keep keys you don't manage.
 8. **Password fields** arrive empty when the user did not type one; the router already substitutes
    the current value (from disk when `read_config_file` returns data, otherwise from the database).
+   A password the game deletes from its own file after reading it (Dragonwilds' `AdminPassword`)
+   goes in `panel_kept_fields`: the router then keeps the saved copy, and the driver writes it back
+   in `get_start_command` (the only hook that receives the saved configuration).
 9. **Stop asks the game to close with Ctrl+Break** and ends it by force after `stop_grace_s`
    seconds (60 by default, a class attribute). Lower it for a game known to ignore the request, and
    raise it for one that needs longer to save; the run log says "closed by itself" or "ended by
@@ -112,6 +115,9 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 - `drivers/conan_exiles_enhanced.py`: three INI files, Steam Workshop mods, `get_connection` with
   game and query ports.
 - `drivers/windrose.py` `get_connection`: invite code instead of ports.
+- `drivers/dragonwilds.py`: Unreal INI edited line by line, a required Owner ID refused at start
+  (`MessageError` from `get_start_command`), `panel_kept_fields`, ports on the command line read by
+  `get_connection` from `config`, loose `.sav` files on restore.
 - `drivers/generic.py`: any executable; its ports come from a `ports` field.
 - Template: [assets/driver_template.py](assets/driver_template.py). User docs: `docs/adding-drivers.md`.
 

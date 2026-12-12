@@ -8,6 +8,7 @@ from pathlib import Path
 
 from drivers.base import Connection, Port
 from drivers.conan_exiles_enhanced import DRIVER as CONAN
+from drivers.dragonwilds import DRIVER as DRAGONWILDS
 from drivers.enshrouded import DRIVER as ENSHROUDED
 from drivers.generic import DRIVER as GENERIC
 from drivers.windrose import DRIVER as WINDROSE
@@ -65,3 +66,17 @@ def test_bad_port_values_are_not_shown(tmp_path):
     assert ENSHROUDED.get_connection(str(tmp_path), {}).ports == (Port("UDP", 15637, "query"),)
     _write(tmp_path / "enshrouded_server.json", json.dumps({"queryPort": 70000}))
     assert ENSHROUDED.get_connection(str(tmp_path), {}).ports == (Port("UDP", 15637, "query"),)
+
+
+def test_dragonwilds_lists_its_game_and_world_settings_ports(tmp_path):
+    # spec dragonwilds-server "Default ports": both come from the panel's saved configuration
+    assert DRAGONWILDS.get_connection(str(tmp_path), {}) == Connection(
+        ports=(Port("UDP", 7777, "game"), Port("UDP", 8888, "beacon")), known=True)
+    assert DRAGONWILDS.get_connection(str(tmp_path), {"Port": 17777, "BeaconPort": "18888"}).ports == (
+        Port("UDP", 17777, "game"), Port("UDP", 18888, "beacon"))
+
+
+def test_dragonwilds_invalid_ports_are_not_shown(tmp_path):
+    # spec dragonwilds-server "Invalid port value"
+    assert DRAGONWILDS.get_connection(str(tmp_path), {"Port": 70000, "BeaconPort": "x"}).ports == (
+        Port("UDP", 7777, "game"), Port("UDP", 8888, "beacon"))

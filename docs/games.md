@@ -2,7 +2,7 @@
 type: reference
 title: "Supported games"
 description: "Per-driver reference — SteamCMD App IDs, ports, configuration files, backup paths and known issues on Windows Server."
-tags: [drivers, enshrouded, windrose, conan-exiles, steamcmd, ports]
+tags: [drivers, enshrouded, windrose, conan-exiles, dragonwilds, steamcmd, ports]
 audience: operator
 related: [adding-drivers.md, backups.md, setup-production.md]
 ---
@@ -14,6 +14,7 @@ related: [adding-drivers.md, backups.md, setup-production.md]
 | `enshrouded` | Enshrouded | 2278520 | `queryPort` UDP (15637 by default) | `enshrouded_server.json` |
 | `windrose` | Windrose | 4129620 | P2P (no fixed port) | `R5/ServerDescription.json` |
 | `conan_exiles_enhanced` | Conan Exiles Enhanced | 443030 | 7777 UDP game, 27015 UDP query | `ConanSandbox/Saved/Config/WindowsServer/*.ini` |
+| `dragonwilds` | RuneScape: Dragonwilds | 4019830 | 7777 UDP game, 8888 UDP world settings | `RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini` |
 | `generic` | Any executable | — | The game's own | `.exe` path and arguments |
 
 All Steam drivers are installed and updated with **Install / Update** (anonymous SteamCMD).
@@ -47,6 +48,7 @@ Each address comes joined with the game's port and has a **Copy** button that co
 | Enshrouded | `address:queryPort` in the server browser or *Join by IP* | `queryPort` UDP |
 | Conan Exiles Enhanced | `address:Port` with *Direct connect* | `Port` UDP (game) and `QueryPort` UDP |
 | Windrose | The invite code, shown after the first start | None (peer to peer) |
+| RuneScape: Dragonwilds | The server's name in the game's server list | **Game port** UDP and **World settings port** UDP. The server shows in the list without them, but players cannot join |
 | Generic | Whatever the game uses | The ones you enter in its **Ports** field (e.g. `UDP 7777, TCP 27015`); without them the panel does not know them |
 
 A new server also shows a step guide: install, configure, open the ports, start. The panel cannot
@@ -172,7 +174,6 @@ The reason comes from the game's exit code; the last lines usually say exactly w
     `userGroups` and the only port is `queryPort`.
   - `gameSettings` only applies with the `Custom` preset; you edit it by hand in the JSON.
   - The server rewrites the JSON when it shuts down: **edit the config with the server stopped**.
-- **Firewall:** on startup, the driver creates the `GameHub Enshrouded UDP <port>` rule if it doesn't exist.
 - **Logs:** `logs/enshrouded_server.log`, plus its console, both in the panel's run log. A
   configuration error is printed only on the console, before the log file exists.
 - **Backup:** `savegame/` + `enshrouded_server.json`. Restoring old backups: [backups.md](backups.md).
@@ -219,6 +220,59 @@ Windows, whether each one is present and what to do. The same list closes the in
 - **Mods:** the panel's *Mods* tab. It downloads from the Workshop (app 440900), copies `.pak` +
   `.ucas`/`.utoc` to `ConanSandbox/Mods/` and references them in `modlist.txt` as `*<file>.pak`.
 - **Backup:** `Saved/game.db`, `Saved/Config/WindowsServer`, `Saved/Mods`.
+
+## RuneScape: Dragonwilds
+
+Jagex's free dedicated server (Steam app 4019830, about 4.9 GB). Up to 6 players; plan 2 GB of RAM
+plus 1 GB per player.
+
+**Adding it:**
+
+1. On the dashboard, **Add server**. Choose **RuneScape: Dragonwilds** as the **Server type**, give
+   it a name and keep the install folder the panel suggests.
+2. On its page, press **Install / Update** and wait for the download to finish.
+3. In the **Configuration** tab, enter at least the **Owner ID** (see below) and an **Admin
+   password**, then save.
+4. On the router, forward the **Game port** and the **World settings port** (UDP 7777 and 8888 by
+   default) to this machine. The panel opens them in Windows Firewall by itself.
+5. Press **Start**. The first start creates the world named in **World name**. Players find the
+   server by its name in the game's server list.
+
+**Details:**
+
+- **Before the first start**, fill in the **Configuration** tab:
+  - **Owner ID** (required). It is your Player ID: in the game, open **Settings** and copy it from
+    the bottom of the menu. Without it the server never opens a world, so the panel refuses to
+    start it and says so.
+  - **Admin password.** Players who enter it in **Pause menu > Settings > Server Management** become
+    admins. The game deletes it from its settings file every time it starts; the panel keeps its
+    own copy and writes it back before each start, so you only enter it once.
+  - **World password** (optional) and **Platforms** (Crossplay by default).
+- **Executable:** `RSDragonwilds/Binaries/Win64/RSDragonwildsServer-Win64-Shipping.exe RSDragonwilds -log -Port=<game port> -BeaconPort=<world settings port>`.
+  Steam's `RSDragonwildsServer.exe` only launches that program as a second process, which breaks
+  status tracking, so the panel never uses it.
+- **Config:** `RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini`. The panel changes
+  only its own lines and keeps the rest of the file as the game wrote it. The game rewrites the file
+  at every start, so changes take effect at the next start. The two ports are not in this file: the
+  panel passes them when it starts the server.
+- **Worlds:** the server loads the save named like **World name** from
+  `RSDragonwilds/Saved/SaveGames/` (`<name>.sav`), and creates it on the first start if it does not
+  exist.
+- **Bringing a world from single-player:**
+  1. Stop the server.
+  2. On your PC, take the `.sav` file of the world from
+     `%LOCALAPPDATA%\RSDragonwilds\Saved\SaveGames\`.
+  3. Put it in a ZIP and restore it on the server's **Backups** tab. A ZIP of loose `.sav` files is
+     placed in the saves folder.
+  4. Set **World name** to the file's name without `.sav`, and start the server.
+- **Logs:** `RSDragonwilds/Saved/Logs/RSDragonwilds.log`.
+- **Backup:** `Saved/SaveGames`, the settings file and `Saved/ServerModerationData.json` (bans).
+- **Stop:** the server closes by itself within a second when the panel asks it to. It does not save
+  at that moment; it saves as it plays and saves each player when they leave. After your first real
+  session, check that the world kept its progress after a Stop, and tell the panel's maintainer if
+  it did not.
+- **Windows Server Core:** like Windrose, it needs App Compatibility (`OPENGL32.dll`), Media
+  Foundation and `dsound.dll`. **System → Prerequisites for games** lists what is missing.
 
 ## Add another game
 

@@ -8,6 +8,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ## [Unreleased]
 
+### Added
+
+- **RuneScape: Dragonwilds** can be added as a game. It is installed and updated from Steam like the
+  others, and its **Configuration** tab edits the owner's Player ID, the server and world names, the
+  admin and world passwords, the platforms and both ports.
+  - The panel refuses to start the server without the Player ID and says where to find it.
+  - It keeps the admin password, which the game deletes from its own file at every start.
+  - A ZIP of a world's `.sav` file restores into the saves folder, to bring a world over from
+    single-player.
+
+  See [docs/games.md](docs/games.md#runescape-dragonwilds).
+
 ## [1.1.0] - 2026-12-04
 
 The first version the panel installs by itself: a panel on 1.0.0, or installed from `main`, offers it

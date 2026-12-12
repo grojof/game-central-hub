@@ -594,11 +594,14 @@ async def save_config(request: Request, instance_id: int, user=Depends(get_curre
     # an empty submission means "keep the current one". The file on disk wins
     # over the DB copy when the driver manages one, so a group/password removed
     # from the game's config is not resurrected from stale DB values.
-    previous: dict = json.loads(inst["config_json"] or "{}")
+    # Fields the game itself removes from its file come from the saved copy (driver.panel_kept_fields).
+    saved: dict = json.loads(inst["config_json"] or "{}")
+    previous = saved
     if driver:
         disk_cfg = driver.read_config_file(inst["install_path"])
         if disk_cfg:
-            previous = disk_cfg
+            kept = {name: saved[name] for name in driver.panel_kept_fields if name in saved and name not in disk_cfg}
+            previous = {**disk_cfg, **kept}
 
     new_config, errors = _config_from_form(form, schema, previous, driver, request_language(request))
     if errors:   # nothing is saved: the operator fixes the field and saves again

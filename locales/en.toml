@@ -461,6 +461,9 @@ not_installed = "The game server is not installed in {path}. Install it first wi
 [game.generic]
 no_executable = "Set the executable to run in the Configuration tab first."
 
+[game.dragonwilds]
+owner_missing = "The server needs an Owner ID to open a world, and none is set. It is your Player ID: in the game, open Settings and copy it from the bottom of the menu. Enter it in the Configuration tab, save, and start the server again."
+
 [game.mods]
 bad_id = "Invalid mod ID '{id}': it must be a numeric Steam Workshop ID."
 not_downloaded = "The downloaded mod was not found in {path}. Did the SteamCMD download fail?"

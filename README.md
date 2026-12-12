@@ -19,7 +19,7 @@ flowchart LR
         SVC["gamehub_service<br/>FastAPI + HTMX"] --> DRV["Drivers<br/>one file per game"]
         SVC --> DB[("data\hub.db<br/>SQLite")]
         DRV --> STEAM["SteamCMD"]
-        DRV --> GAMES["gameservers\<br/>Enshrouded · Windrose · Conan"]
+        DRV --> GAMES["gameservers\<br/>Enshrouded · Windrose · Conan · Dragonwilds"]
         GAMES --> BK[("gameservers\backups<br/>ZIP")]
     end
     P["Players"] -- "game UDP ports" --> GAMES
@@ -98,6 +98,7 @@ Tests (Python and PowerShell) are described in [docs/setup-dev-windows.md](docs/
 | `enshrouded` | Enshrouded | 2278520 |
 | `windrose` | Windrose | 4129620 |
 | `conan_exiles_enhanced` | Conan Exiles Enhanced | 443030 |
+| `dragonwilds` | RuneScape: Dragonwilds | 4019830 |
 | `generic` | Any executable | — |
 
 Game names identify compatibility only; this project is not affiliated with their publishers or
