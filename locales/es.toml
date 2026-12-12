@@ -540,6 +540,52 @@ help = "Velocidad a la que se estropean los objetos (Game.ini). 1 = normal."
 label = "Velocidad del ciclo de día"
 help = "Velocidad del ciclo de día y noche (Game.ini). 1 = normal."
 
+[driver.dragonwilds]
+name = "RuneScape: Dragonwilds"
+description = "Juego de supervivencia - Unreal Engine 5. Necesita tu ID de jugador como propietario del servidor."
+
+[driver.dragonwilds.field.ownerid]
+label = "ID de propietario"
+placeholder = "Tu ID de jugador"
+help = "Tu ID de jugador: en el juego, abre Ajustes; aparece al final del menú. Sin él el servidor no abre ningún mundo."
+
+[driver.dragonwilds.field.servername]
+label = "Nombre del servidor"
+placeholder = "Mi servidor de Dragonwilds"
+help = "El nombre que ven los jugadores en la lista de servidores del juego."
+
+[driver.dragonwilds.field.defaultworldname]
+label = "Nombre del mundo"
+placeholder = "MiMundo"
+help = "El servidor carga la partida con este nombre de RSDragonwilds/Saved/SaveGames, y la crea en el primer arranque si no existe."
+
+[driver.dragonwilds.field.adminpassword]
+label = "Contraseña de administrador"
+help = "Quien la escriba en Menú de pausa > Ajustes > Gestión del servidor pasa a ser administrador. Déjala vacía para conservar la actual."
+
+[driver.dragonwilds.field.worldpassword]
+label = "Contraseña del mundo"
+help = "Los jugadores la necesitan para entrar. Déjala vacía para conservar la actual."
+
+[driver.dragonwilds.field.platformpolicy]
+label = "Plataformas"
+help = "Qué jugadores pueden entrar al servidor."
+
+[driver.dragonwilds.field.platformpolicy.option]
+crossplay = "Juego cruzado (todas las plataformas)"
+pc = "Solo PC"
+playstation = "Solo PlayStation"
+xbox = "Solo Xbox"
+nintendo = "Solo Nintendo"
+
+[driver.dragonwilds.field.port]
+label = "Puerto del juego"
+help = "Puerto UDP al que se conectan los jugadores. Se aplica en el siguiente arranque."
+
+[driver.dragonwilds.field.beaconport]
+label = "Puerto de ajustes del mundo"
+help = "Puerto UDP con el que se crean y editan mundos desde el juego. Se aplica en el siguiente arranque."
+
 [driver.enshrouded]
 name = "Enshrouded"
 description = "RPG de supervivencia y construcción (Keen Games). Solo Windows. Sin RCON ni parada ordenada."
@@ -654,6 +700,9 @@ not_installed = "El servidor del juego no está instalado en {path}. Instálalo 
 
 [game.generic]
 no_executable = "Indica primero el ejecutable que se debe arrancar en la pestaña Configuración."
+
+[game.dragonwilds]
+owner_missing = "El servidor necesita un ID de propietario para abrir un mundo, y no hay ninguno. Es tu ID de jugador: en el juego, abre Ajustes y cópialo del final del menú. Escríbelo en la pestaña Configuración, guarda y vuelve a arrancar el servidor."
 
 [game.mods]
 bad_id = "ID de mod no válido «{id}»: debe ser un ID numérico de Steam Workshop."

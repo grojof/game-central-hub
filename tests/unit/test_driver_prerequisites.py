@@ -33,3 +33,10 @@ def test_the_generic_driver_declares_nothing():
 def test_the_other_games_need_the_visual_cpp_runtime():
     for name in ("enshrouded", "conan_exiles_enhanced"):
         assert driver_loader.get_driver(name).prerequisites == ("vc_runtime",)
+
+
+def test_dragonwilds_declares_what_its_server_program_imports():
+    # MSVCP140/VCRUNTIME140, OPENGL32 (App Compatibility on Server Core), Media Foundation (delay
+    # loaded) and DSOUND; no d3dx9_43 or xinput1_3 (change dragonwilds-driver, design D7)
+    assert set(driver_loader.get_driver("dragonwilds").prerequisites) == {
+        "vc_runtime", "app_compat", "media_foundation", "dsound"}

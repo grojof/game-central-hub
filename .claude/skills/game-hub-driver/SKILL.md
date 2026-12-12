@@ -45,6 +45,9 @@ metadata:
    use defaults only when the file does not exist. Read, merge, write: keep keys you don't manage.
 8. **Password fields** arrive empty when the user did not type one; the router already substitutes
    the current value (from disk when `read_config_file` returns data, otherwise from the database).
+   A password the game deletes from its own file after reading it (Dragonwilds' `AdminPassword`)
+   goes in `panel_kept_fields`: the router then keeps the saved copy, and the driver writes it back
+   in `get_start_command` (the only hook that receives the saved configuration).
 9. **Stop asks the game to close with Ctrl+Break** and ends it by force after `stop_grace_s`
    seconds (60 by default, a class attribute). Lower it for a game known to ignore the request, and
    raise it for one that needs longer to save; the run log says "closed by itself" or "ended by

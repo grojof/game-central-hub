@@ -53,7 +53,7 @@ def test_dsound_missing_says_who_needs_it_and_what_to_do(logged_in_client, syste
     entry = _entry(logged_in_client.get("/system").text, "dsound")
     assert 'data-state="missing"' in entry
     assert _shown("en", "system.prereq.state.missing") in entry
-    assert _shown("en", "system.prereq.needed_by", games="Windrose") in entry
+    assert _shown("en", "system.prereq.needed_by", games="RuneScape: Dragonwilds, Windrose") in entry
     assert _shown("en", "system.prereq.dsound.impact") in entry
     assert _shown("en", "system.prereq.dsound.advice") in entry
 
