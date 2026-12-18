@@ -88,6 +88,24 @@ def _lsa_string(text: str) -> LSA_UNICODE_STRING:
     return LSA_UNICODE_STRING(len(text) * 2, (len(text) + 1) * 2, text)
 
 
+class USER_INFO_1(ctypes.Structure):
+    _fields_ = [("usri1_name", wintypes.LPWSTR), ("usri1_password", wintypes.LPWSTR),
+                ("usri1_password_age", wintypes.DWORD), ("usri1_priv", wintypes.DWORD),
+                ("usri1_home_dir", wintypes.LPWSTR), ("usri1_comment", wintypes.LPWSTR),
+                ("usri1_flags", wintypes.DWORD), ("usri1_script_path", wintypes.LPWSTR)]
+
+
+UF_SCRIPT, UF_PASSWD_CANT_CHANGE, UF_DONT_EXPIRE_PASSWD = 0x1, 0x40, 0x10000
+USER_PRIV_USER, NERR_UserExists = 1, 2224
+
+
+def add_user(name: str, new: str) -> int:
+    info = USER_INFO_1(name, new, 0, USER_PRIV_USER, None, "Game Central Hub: runs the game servers",
+                       UF_SCRIPT | UF_PASSWD_CANT_CHANGE | UF_DONT_EXPIRE_PASSWD, None)
+    err = wintypes.DWORD()
+    return netapi32.NetUserAdd(None, 1, ctypes.byref(info), ctypes.byref(err))
+
+
 def set_password(name: str, new: str) -> int:
     info = USER_INFO_1003(new)
     return netapi32.NetUserSetInfo(None, name, 1003, ctypes.byref(info), None)
@@ -194,19 +212,15 @@ def main() -> None:
     mock = repo / "tools" / "mock_server.py"
     # The panel's own account management, from SYSTEM: create if missing, fresh password, rights
     import secrets as _secrets
-    exists = subprocess.run(["net", "user", user], capture_output=True).returncode == 0
-    if not exists:
-        created = subprocess.run(["net", "user", user, _secrets.token_urlsafe(24) + "aA1!", "/add",
-                                  "/passwordchg:no", "/expires:never"], capture_output=True, text=True)
-        step("create_account", code=created.returncode, out=(created.stdout + created.stderr)[-300:])
-    subprocess.run(["wmic", "useraccount", "where", f"name='{user}'", "set", "PasswordExpires=false"], capture_output=True)
+    step("create_account", result=add_user(user, _secrets.token_urlsafe(24) + "aA1!"))   # 2224: already there
     password = _secrets.token_urlsafe(24) + "aA1!"
     step("set_password", result=set_password(user, password))
     step("rights", result=add_rights(user, ["SeBatchLogonRight", "SeDenyInteractiveLogonRight",
                                             "SeDenyNetworkLogonRight", "SeDenyRemoteInteractiveLogonRight"]))
     grants = {}
     for folder, right in ((game_dir, "(OI)(CI)M"), (repo, "(OI)(CI)RX"), (Path(sys.executable).parent, "(OI)(CI)RX")):
-        done = subprocess.run(["icacls", str(folder), "/grant", f"{user}:{right}"], capture_output=True, text=True)
+        done = subprocess.run(["icacls", str(folder), "/grant", f"{user}:{right}"], capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=120)
         grants[str(folder)] = done.returncode
     step("folder_grants", **grants)
     try:
