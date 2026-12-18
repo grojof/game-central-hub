@@ -417,7 +417,7 @@ def test_0007_adds_the_game_update_columns_and_keeps_the_servers(tmp_path):
         conn.execute("INSERT INTO server_instances (id, name, driver_name, install_path) VALUES (1, 'E', 'enshrouded', 'C:/e')")
         conn.execute("INSERT INTO server_runtime (server_id, state, updated_at) VALUES (1, 'stopped', '2026-11-29T10:00:00')")
         conn.commit()
-    assert database.migrate(db) == ["0007"]
+    assert database.migrate(db)[0] == "0007"
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         server = dict(conn.execute("SELECT * FROM server_instances").fetchone())
@@ -437,3 +437,27 @@ def test_the_game_update_settings_can_be_stored(db):
                                            game_checked_at="2026-11-30T05:00:00+01:00", game_check_error=None)
     inst = database.get_instance_sync(sid)
     assert inst["auto_update_game"] == 0 and inst["game_build_latest"] == 26430253
+
+
+# --- 0008: the environment a game was started with (change bellwright-driver D2) ----------------
+
+def test_0008_adds_the_run_environment_and_keeps_the_states(tmp_path):
+    scripts = tmp_path / "migrations-0007"
+    shutil.copytree(REPO_MIGRATIONS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for later in (scripts / "versions").glob("*.py"):
+        if later.name[:4] > "0007":
+            later.unlink()
+    db = tmp_path / "hub.db"
+    database.migrate(db, script_location=scripts)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("INSERT INTO server_instances (id, name, driver_name, install_path) VALUES (1, 'B', 'bellwright', 'C:/b')")
+        conn.execute("INSERT INTO server_runtime (server_id, state, pid, updated_at) VALUES (1, 'running', 4242, '2026-12-18T10:00:00')")
+        conn.commit()
+    assert database.migrate(db) == ["0008"]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        run = dict(conn.execute("SELECT * FROM server_runtime").fetchone())
+        server = dict(conn.execute("SELECT * FROM server_instances").fetchone())
+    assert run["state"] == "running" and run["pid"] == 4242 and run["run_env"] is None
+    assert server["name"] == "B"
+    assert (tmp_path / "hub.db.0007.bak").exists()

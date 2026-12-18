@@ -71,12 +71,15 @@ def _flags(breakaway: bool) -> int:
 
 def launch(spec: dict) -> dict:
     command = [str(part) for part in spec["command"]]
+    # Variables a driver gives its game are added to this process's environment (change
+    # bellwright-driver D2); without them the game inherits it unchanged.
+    env = {**os.environ, **spec["env"]} if spec.get("env") else None
     with open(spec["console_log"], "ab") as console:
         breakaway = True
         while True:
             try:
                 proc = subprocess.Popen(command, cwd=spec["cwd"], stdin=subprocess.DEVNULL, stdout=console,
-                                        stderr=subprocess.STDOUT, creationflags=_flags(breakaway))
+                                        stderr=subprocess.STDOUT, creationflags=_flags(breakaway), env=env)
                 break
             except OSError as exc:
                 if getattr(exc, "winerror", None) == ERROR_ACCESS_DENIED and breakaway:
@@ -102,7 +105,12 @@ def main(argv: list[str]) -> int:
     if "--spec" in argv:
         spec_path = Path(argv[argv.index("--spec") + 1])
         result_path = Path(argv[argv.index("--result") + 1])
-        result = launch(json.loads(spec_path.read_text(encoding="utf-8")))
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        try:
+            spec_path.unlink()   # it may hold the game's secrets (environment): gone before the game starts
+        except OSError:
+            pass
+        result = launch(spec)
         partial = result_path.with_name(result_path.name + ".tmp")
         partial.write_text(json.dumps(result), encoding="utf-8")
         os.replace(partial, result_path)   # the panel only ever reads a complete result

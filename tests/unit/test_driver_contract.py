@@ -8,7 +8,7 @@ import pytest
 
 from core.driver_loader import get_driver, load_drivers
 
-STEAM_DRIVERS = ["enshrouded", "windrose", "conan_exiles_enhanced", "dragonwilds"]
+STEAM_DRIVERS = ["enshrouded", "windrose", "conan_exiles_enhanced", "dragonwilds", "bellwright"]
 # What a driver needs in its saved configuration before it can build a start command.
 START_CONFIG = {"dragonwilds": {"OwnerId": "0123456789abcdef0123456789abcdef"}}
 

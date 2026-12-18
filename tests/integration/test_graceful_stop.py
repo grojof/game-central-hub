@@ -143,3 +143,125 @@ def test_force_kills_at_once(server):
     assert time.monotonic() - started < 10
     wait_until(lambda: _all_gone(procs), timeout=20, message="gone")
     assert "ended by force" in _log(row)
+
+
+# --- The game's own close request (change bellwright-driver D3) ----------------------------------
+
+class CloseDriver(FakeDriver):
+    """A driver with its own close request: ``answer`` is what request_close returns (or raises),
+    after ``delay`` seconds; when it returns True and ``quit_file`` is set, it creates that file,
+    which the QUITTER game waits for."""
+
+    def __init__(self, command, answer=True, delay=0.0, quit_file=None, env=None):
+        super().__init__(command)
+        self.answer, self.delay, self.quit_file, self.env = answer, delay, quit_file, env or {}
+        self.calls: list[tuple[str, dict]] = []
+
+    def get_start_environment(self, install_path, config):
+        return self.env
+
+    def request_close(self, install_path, run_env):
+        self.calls.append((install_path, dict(run_env)))
+        time.sleep(self.delay)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        if self.answer is True and self.quit_file is not None:
+            Path(self.quit_file).write_text("quit", encoding="utf-8")
+        return self.answer
+
+
+def _quitter(quit_file: Path) -> list[str]:
+    # Exits 0 when its quit file appears; Ctrl+Break ends it at once without saving (like Bellwright).
+    return _script("import pathlib, sys, time\n"
+                   f"p = pathlib.Path(r'{quit_file}')\n"
+                   "print('ready', flush=True)\n"
+                   "while not p.exists(): time.sleep(0.1)\n"
+                   "print('World saved by request', flush=True)\n"
+                   "sys.exit(0)\n")
+
+
+@pytest.fixture
+def breaks(monkeypatch):
+    """The pids the panel sent Ctrl+Break to (the real signal is still sent)."""
+    from core import console_signal
+    sent: list[int] = []
+    real = console_signal.send_break
+
+    def record(pid):
+        sent.append(pid)
+        return real(pid)
+
+    monkeypatch.setattr(console_signal, "send_break", record)
+    return sent
+
+
+def _start_with(sid, install, data, driver, ready="ready"):
+    row = game_runs.start(sid, driver, str(install), {}, data)
+    wait_until(lambda: ready in _log(row), timeout=30, message=f"'{ready}' printed")
+    return row
+
+
+def test_a_game_asked_in_its_own_way_gets_no_ctrl_break(server, breaks):
+    # Scenario "Game with its own close request"
+    sid, install, data = server
+    quit_file = install / "quit"
+    driver = CloseDriver(_quitter(quit_file), answer=True, quit_file=quit_file, env={"GAME_SECRET": "abc"})
+    row = _start_with(sid, install, data, driver)
+    game_runs.stop(sid, grace_s=30)
+    final = _wait_state(sid)
+    assert breaks == [] and final["last_exit_code"] == 0
+    assert driver.calls == [(str(install), {"GAME_SECRET": "abc"})], "asked once, with the run's environment"
+    text = _log(row)
+    assert "Asked the game to save and close in its own way" in text
+    assert "World saved by request" in text and "closed by itself" in text and "ended by force" not in text
+
+
+@pytest.mark.parametrize("answer", [False, RuntimeError("connection refused")], ids=["refused", "raising"])
+def test_a_request_that_is_not_accepted_falls_back_to_ctrl_break(server, breaks, answer):
+    # Scenario "Its own close request fails"
+    sid, install, data = server
+    row = _start_with(sid, install, data, CloseDriver(_quitter(install / "quit"), answer=answer))
+    game_runs.stop(sid, grace_s=30)
+    _wait_state(sid)
+    assert breaks == [row["pid"]]
+    text = _log(row)
+    assert "The game's own close request was not accepted; sending Ctrl+Break" in text
+    assert "connection refused" not in text, "nothing the game or the driver said reaches the run log"
+
+
+def test_an_accepted_request_for_a_game_that_stays_ends_in_force(server, breaks):
+    # Scenario "Its own request accepted but the game stays"
+    sid, install, data = server
+    row = _start_with(sid, install, data, CloseDriver(_script(STUBBORN), answer=True))
+    game_runs.stop(sid, grace_s=2)
+    _wait_state(sid)
+    assert breaks == []
+    assert "ended by force" in _log(row)
+
+
+def test_the_grace_period_counts_from_the_start_of_the_stop(server, breaks):
+    # Scenario "The grace period counts from the start of the stop"
+    sid, install, data = server
+    _start_with(sid, install, data, CloseDriver(_script(STUBBORN), answer=True, delay=3))
+    started = time.monotonic()
+    game_runs.stop(sid, grace_s=5)
+    _wait_state(sid)
+    elapsed = time.monotonic() - started
+    assert 5 <= elapsed < 7.5, f"forced {elapsed:.1f} s after the stop began"
+
+
+def test_a_driver_without_its_own_way_gets_ctrl_break(server, breaks):
+    # base class: request_close returns None
+    sid, install, data = server
+    row = _start_with(sid, install, data, CloseDriver([sys.executable, str(MOCK), "--on-break", "save"], answer=None),
+                      ready="starting ===")
+    game_runs.stop(sid, grace_s=30)
+    _wait_state(sid)
+    assert breaks == [row["pid"]]
+    text = _log(row)
+    assert "own way" not in text and "not accepted" not in text and "closed by itself" in text
+
+
+def _wait_state(sid, state="stopped"):
+    wait_until(lambda: _state(sid)["state"] == state, timeout=40, message=state)
+    return _state(sid)

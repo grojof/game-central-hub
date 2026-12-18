@@ -159,3 +159,65 @@ def test_old_logs_are_removed_when_the_panel_starts(env):
 def test_reconciling_an_empty_database_does_nothing(db, tmp_path):
     report = reconcile.reconcile(tmp_path / "data", lambda instance: None)
     assert (report.reattached, report.ended, report.interrupted) == ([], [], [])
+
+
+def test_launch_requests_left_by_a_panel_that_died_are_removed(env):
+    # A WMI launch request may hold a game's secrets (change bellwright-driver D2): one left behind
+    # by a panel that died mid-launch is deleted when the panel starts, whatever its age.
+    sid, install, data, _ = env
+    leftover = data / "runs" / str(sid) / "launch-0123abcd.json"
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_text('{"env": {"GAME_SECRET": "abc123"}}', encoding="utf-8")
+    keep = data / "runs" / str(sid) / "notes.json"
+    keep.write_text("{}", encoding="utf-8")
+    reconcile.reconcile(data, lambda instance: FakeDriver(None))
+    assert not leftover.exists() and keep.exists()
+
+
+# --- The game's own close request after a panel restart (change bellwright-driver D3) ------------
+
+def _ready(row, text="ready", timeout=30):
+    from tests.helpers import wait_until
+    wait_until(lambda: Path(row["run_log"]).exists() and text in Path(row["run_log"]).read_text(encoding="utf-8"),
+               timeout=timeout, message=f"'{text}' printed")
+
+
+def test_a_game_from_before_the_restart_is_asked_with_its_stored_environment(env, monkeypatch):
+    # Scenario "Stopped after a panel restart"
+    from tests.helpers import wait_until
+    from tests.integration.test_graceful_stop import CloseDriver, _quitter
+    sid, install, data, _ = env
+    sent = []
+    monkeypatch.setattr(game_runs.console_signal, "send_break", lambda pid: sent.append(pid) or True)
+    quit_file = install / "quit"
+    driver = CloseDriver(_quitter(quit_file), answer=True, quit_file=quit_file, env={"GAME_SECRET": "abc"})
+    row = game_runs.start(sid, driver, str(install), {}, data)
+    _ready(row)
+    report = _restart_panel(driver, data)
+    assert sid in report.reattached
+    game_runs.stop(sid, grace_s=30)
+    wait_until(lambda: _state(sid)["state"] == "stopped", timeout=40, message="stopped")
+    assert driver.calls == [(str(install), {"GAME_SECRET": "abc"})] and sent == []
+    assert _state(sid)["last_exit_code"] == 0
+
+
+def test_a_stop_cut_by_a_panel_restart_gets_no_ctrl_break(env, monkeypatch):
+    # Scenario "Panel restarted in the middle of a stop": the game may be saving
+    from tests.helpers import wait_until
+    from tests.integration.test_graceful_stop import STUBBORN, CloseDriver
+    from tests.integration.test_game_runs import _script
+    sid, install, data, _ = env
+    sent = []
+    monkeypatch.setattr(game_runs.console_signal, "send_break", lambda pid: sent.append(pid) or True)
+    driver = CloseDriver(_script(STUBBORN), answer=False, env={"GAME_SECRET": "abc"})
+    driver.stop_grace_s = 3
+    row = game_runs.start(sid, driver, str(install), {}, data)
+    _ready(row)
+    game_runs.forget()
+    runtime.transition(sid, State.STOPPING, stop_requested=True)    # the panel went down mid-stop
+    started = time.monotonic()
+    reconcile.reconcile(data, lambda instance: driver)
+    wait_until(lambda: _state(sid)["state"] == "stopped", timeout=40, message="stopped")
+    assert sent == [], "no Ctrl+Break: the game may be saving"
+    assert time.monotonic() - started >= 3, "it got its grace period"
+    assert len(driver.calls) == 1 and "ended by force" in Path(row["run_log"]).read_text(encoding="utf-8")

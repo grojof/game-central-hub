@@ -96,3 +96,66 @@ def test_an_executable_that_does_not_exist_reports_why(tmp_path):
     with pytest.raises(game_process.LaunchError) as excinfo:
         game_process.launch([str(tmp_path / "missing_server.exe")], cwd=tmp_path, console_log=tmp_path / "c.log")
     assert "missing_server.exe" in str(excinfo.value)
+
+
+# -- Environment for the game (change bellwright-driver D2, spec server-lifecycle) --------------
+
+DUMP_ENV = "import json, os, sys; open(sys.argv[1], 'w', encoding='utf-8').write(json.dumps(dict(os.environ)))"
+
+
+def _launched_env(tmp_path, cleanup_pids, **launch_kwargs) -> dict:
+    out = tmp_path / "env.json"
+    info = game_process.launch([sys.executable, "-c", DUMP_ENV, str(out)], cwd=tmp_path,
+                               console_log=tmp_path / "logs" / "c.log", **launch_kwargs)
+    cleanup_pids.append(info.pid)
+    wait_until(lambda: out.exists() and out.stat().st_size > 0, timeout=30)
+    wait_until(lambda: _complete_json(out), timeout=10)
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def _complete_json(path: Path) -> bool:
+    try:
+        json.loads(path.read_text(encoding="utf-8"))
+        return True
+    except ValueError:
+        return False
+
+
+@pytest.mark.parametrize("mode", ["auto", "wmi"])
+def test_variables_a_driver_gives_reach_the_game_on_both_paths(tmp_path, monkeypatch, cleanup_pids, mode):
+    # Scenarios "Variables reach the game", "Launched through Windows (WMI)"
+    monkeypatch.setenv(game_process.MODE_ENV, mode)
+    env = _launched_env(tmp_path, cleanup_pids, env={"GAME_SECRET": "abc123"})
+    upper = {k.upper(): v for k, v in env.items()}
+    assert upper["GAME_SECRET"] == "abc123"
+    assert upper.get("SYSTEMROOT"), "the game keeps the usual Windows environment"
+    assert not list((tmp_path / "logs").glob("launch-*.json")), "the WMI request file is deleted"
+
+
+def test_without_variables_the_game_gets_the_panel_environment(tmp_path, monkeypatch, cleanup_pids):
+    # Scenario "Games without variables"
+    monkeypatch.setenv(game_process.MODE_ENV, "auto")
+    monkeypatch.setenv("GAMEHUB_PROBE_VALUE", "from-the-panel")
+    env = _launched_env(tmp_path, cleanup_pids)
+    assert env.get("GAMEHUB_PROBE_VALUE") == "from-the-panel"
+    assert "GAME_SECRET" not in {k.upper() for k in env}
+
+
+@pytest.mark.parametrize("env", [{"BAD=NAME": "x"}, {"": "x"}, {"NAME": 5}, {"NAME": "a\x00b"}])
+def test_invalid_variables_are_a_launch_error(tmp_path, env):
+    with pytest.raises(game_process.LaunchError):
+        game_process.launch([sys.executable, "-c", "pass"], cwd=tmp_path, console_log=tmp_path / "c.log", env=env)
+
+
+def test_the_launcher_deletes_its_request_file_as_soon_as_it_has_read_it(tmp_path, cleanup_pids):
+    # The WMI path hands the launcher a file that may hold secrets (change bellwright-driver D2).
+    from core import launcher
+
+    out = tmp_path / "env.json"
+    spec = game_process._spec([sys.executable, "-c", DUMP_ENV, str(out)], tmp_path, tmp_path / "c.log",
+                              outside_job=True, env={"GAME_SECRET": "abc123"})
+    spec_path, result_path = tmp_path / "launch-x.json", tmp_path / "launch-x.result.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    assert launcher.main(["--spec", str(spec_path), "--result", str(result_path)]) == 0
+    cleanup_pids.append(json.loads(result_path.read_text(encoding="utf-8"))["pid"])
+    assert not spec_path.exists()

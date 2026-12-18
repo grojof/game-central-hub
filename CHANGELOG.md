@@ -8,6 +8,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ## [Unreleased]
 
+### Added
+
+- **Bellwright** can be added as a game. It is installed and updated from Steam like the others,
+  and appears in the game's server browser. Its **Configuration** tab has the server name, the world,
+  a join password, the player limit and both ports. See
+  [docs/games.md](docs/games.md#bellwright).
+  - **Stop, Restart and the nightly maintenance save the world first.** Bellwright does not save
+    when it is closed the usual way, so the panel asks it through the game's own admin connection.
+    That connection listens on this computer only, with a key the panel picks at every start.
+  - **The join password never appears in a log.** The panel passes it to the game without putting
+    it on the command line.
+
+### Fixed
+
+- An empty number field in a server's configuration is shown empty instead of "None".
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

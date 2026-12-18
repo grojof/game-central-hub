@@ -73,3 +73,20 @@ def cleanup(data_dir: str | Path, days: int = RETENTION_DAYS) -> list[Path]:
             except OSError:
                 continue  # in use or already gone: try again on the next start
     return removed
+
+
+def remove_launch_requests(data_dir: str | Path) -> list[Path]:
+    """Delete WMI launch requests (``runs/<id>/launch-*.json``) left by a panel that died while
+    launching a game: they may hold the game's secrets (change bellwright-driver D2). Called when
+    the panel starts, before any launch, so none of them is in use."""
+    removed: list[Path] = []
+    folder = Path(data_dir) / "runs"
+    if not folder.is_dir():
+        return removed
+    for path in folder.rglob("launch-*.json"):
+        try:
+            path.unlink()
+            removed.append(path)
+        except OSError:
+            pass
+    return removed

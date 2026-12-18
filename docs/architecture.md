@@ -114,13 +114,22 @@ timestamp to `data/runs/<server>/<start>.log`, keeps the last 50 lines and waits
 handle. When the game ends it records `stopped` (the panel asked) or `crashed` with the exit code,
 a plain-language reason (`core/exit_codes.py`, e.g. `-1` = the game's own error) and the last lines.
 
-**Stop** first asks the game to close: `core/console_signal.py` starts a short-lived helper (the
-panel's Python, isolated, with no console of its own) that attaches to the game's console and sends
-Ctrl+Break to its process group. Only if the game is still running after the driver's
-`stop_grace_s` (60 s by default) are it and its descendants ended by force. The run log says which
+**Stop** first asks the game to close. A driver with a way of its own (`request_close`, such as
+Bellwright's admin connection) is asked that way first. Otherwise, or if that request is not
+accepted, `core/console_signal.py` starts a short-lived helper (the panel's Python, isolated, with no
+console of its own) that attaches to the game's console and sends Ctrl+Break to its process group.
+Only if the game is still running `stop_grace_s` seconds after the stop began (60 s by default) are it
+and its descendants ended by force. The run log says which
 happened. Stop answers at once and does this on a thread; deleting a server ends the game without
 waiting. If the panel stops while a game is stopping, the stop is finished when the panel
-re-attaches to it. A process is only re-attached or stopped when pid, creation time and executable
+re-attaches to it, without Ctrl+Break after a refused own request (the game may be saving).
+
+**Environment of a game.** A driver can give environment variables for its game
+(`get_start_environment`), for secrets that must stay off the command line. The launcher adds them
+to its own environment for that process only. The run log lists their names, never their values.
+They are kept with the run in `server_runtime.run_env` (cleared when the run ends) so the game's own
+close request still works after a panel restart. A WMI launch request file is deleted by the
+launcher as soon as it has read it, and any left over is removed when the panel starts. A process is only re-attached or stopped when pid, creation time and executable
 all match what was recorded, so a pid reused by another program after a reboot is never touched.
 
 **Automatic restart.** When a game crashes, the watcher calls `game_runs.on_crash`, which the

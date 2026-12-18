@@ -39,9 +39,28 @@ class LaunchInfo:
     via: str = "direct"         # "direct" or "wmi"
 
 
-def _spec(command, cwd, console_log, outside_job: bool) -> dict:
-    return {"command": [str(c) for c in command], "cwd": str(cwd), "console_log": str(console_log),
+def _spec(command, cwd, console_log, outside_job: bool, env: dict[str, str] | None = None) -> dict:
+    spec = {"command": [str(c) for c in command], "cwd": str(cwd), "console_log": str(console_log),
             "parent_pid": os.getpid(), "outside_job": outside_job}
+    if env:
+        spec["env"] = dict(env)
+    return spec
+
+
+def check_env(env: dict | None) -> dict[str, str]:
+    """The environment variables a driver gives its game (change bellwright-driver D2): string names
+    without "=" or NUL and string values without NUL. Raises LaunchError otherwise. The values are
+    secrets (passwords): never log them, only the names."""
+    if not env:
+        return {}
+    if not isinstance(env, dict):
+        raise LaunchError("the game's environment variables are not a name-to-value mapping")
+    for name, value in env.items():
+        if not isinstance(name, str) or not name or "=" in name or "\x00" in name:
+            raise LaunchError(f"invalid environment variable name {name!r}")
+        if not isinstance(value, str) or "\x00" in value:
+            raise LaunchError(f"the environment variable {name} has an invalid value")
+    return dict(env)
 
 
 def _info(result: dict, via: str) -> LaunchInfo:
@@ -100,16 +119,21 @@ def _via_wmi(spec: dict, work_dir: Path) -> dict:
                 pass
 
 
-def launch(command: list[str], cwd: str | Path, console_log: str | Path) -> LaunchInfo:
+def launch(command: list[str], cwd: str | Path, console_log: str | Path,
+           env: dict[str, str] | None = None) -> LaunchInfo:
+    """Start the game detached from the panel. ``env`` holds variables added to the panel's own
+    environment for this game only (they may be secrets: they go in the launch request, never in
+    the command line)."""
+    env = check_env(env)
     console_log = Path(console_log)
     console_log.parent.mkdir(parents=True, exist_ok=True)
     if os.environ.get(MODE_ENV, "auto") != "wmi":
-        result = _direct(_spec(command, cwd, console_log, outside_job=False))
+        result = _direct(_spec(command, cwd, console_log, outside_job=False, env=env))
         if result.get("code") != "breakaway_denied":
             if "error" in result:
                 raise LaunchError(result["error"])
             return _info(result, "direct")
-    result = _via_wmi(_spec(command, cwd, console_log, outside_job=True), console_log.parent)
+    result = _via_wmi(_spec(command, cwd, console_log, outside_job=True, env=env), console_log.parent)
     if "error" in result:
         raise LaunchError(result["error"])
     return _info(result, "wmi")

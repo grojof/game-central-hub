@@ -98,9 +98,11 @@ changes made while the server is running are lost.
 ## Stopping the server
 
 **Stop** asks the game to close the way Ctrl+Break in its console would, and ends it and every
-process it started if it is still running after `stop_grace_s` seconds (60 by default, a class
-attribute). Lower it for a game known to ignore the request, raise it for one that needs longer to
-save. The run log says "closed by itself" or "ended by force". `get_stop_input()` is not used: the
+process it started if it is still running `stop_grace_s` seconds after the stop began (60 by
+default, a class attribute). Lower it for a game known to ignore the request, raise it for one that
+needs longer to save. A game that does not save on Ctrl+Break but has a way of its own (an admin
+connection) defines `request_close`; the panel asks that way first and sends Ctrl+Break only if the
+request was not accepted. Bellwright is the example. The run log says "closed by itself" or "ended by force". `get_stop_input()` is not used: the
 game's stdin is closed.
 
 `get_log_path()` also gives the panel's console its **Game log** source: it is read from the end and
@@ -118,6 +120,8 @@ the install folder; a path elsewhere is treated as absent.
 | `restore_fallback_path(path, member)` | `None` | Relocate files from a ZIP that don't fit in `get_backup_paths()` |
 | `pre_restore(path, destinations)` / `post_restore(path)` | `None` | Move the current save aside (only if `destinations` touch it) / fix IPs or paths from another machine; they return a catalog message (`message("game.…", ...)`) for the UI |
 | `panel_kept_fields = ("AdminPassword",)` | `()` | Password fields the game deletes from its own file after reading them (RuneScape: Dragonwilds). Saving the form with such a field empty keeps the panel's saved copy; the driver writes it back before each start (in `get_start_command`, the hook that receives the saved configuration). Every other field follows the game's file |
+| `get_start_environment(path, config)` | `{}` | Environment variables for the game's process only. Use them for secrets (passwords, admin keys): never put a secret on the command line, which the run log shows and many games print in their own log. The run log shows only the names |
+| `request_close(path, run_env)` | `None` | Ask the game to save and close its own way, with the environment it was started with. `True`: delivered (also "sent, no answer"); `False`: not delivered, the panel sends Ctrl+Break. Finish within 10 s |
 | `get_connection(path, config)` | unknown | Say how players connect (see below). Its ports are also the ones the panel opens in Windows Firewall for `server_executable` |
 
 Mixins and extras:
@@ -168,6 +172,8 @@ If the driver has `steam_app_id` and `server_executable`, the panel installs, up
 - `drivers/dragonwilds.py` — Unreal `.ini` edited line by line (keeps the game's own lines), a
   required field checked before the start, a password the game deletes kept with `panel_kept_fields`,
   ports passed on the command line, loose `.sav` files on restore
+- `drivers/bellwright.py` — everything on the command line, secrets in the environment
+  (`get_start_environment`), a clean stop through the game's admin connection (`request_close`)
 - `drivers/generic.py` — any executable, minimal configuration
 
 Per-game details for operators: [games.md](games.md). Template and rules for AI

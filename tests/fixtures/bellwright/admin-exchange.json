@@ -1,0 +1,9 @@
+{
+  "hello": "{\"hello\":true,\"protocol\":1,\"build\":\"UE5-CL-0\"}",
+  "replies": {
+    "status": "{\"id\":1,\"ok\":true,\"result\":{\"uptime_s\":27,\"save_file\":\"ProbeWorld\",\"players\":0,\"max_players\":4,\"heartbeat_age_ms\":383,\"memory_mb\":1500,\"avg_tick_ms\":11464.020900428295,\"build\":\"UE5-CL-0\",\"game_version\":6,\"world_ready\":true}}",
+    "saveworld": "{\"id\":1,\"ok\":true,\"result\":{\"saved\":true}}",
+    "shutdown": "{\"id\":1,\"ok\":true,\"result\":{\"save\":\"queued\"}}",
+    "unknown": "{\"id\":1,\"ok\":false,\"error\":\"unknown_command\",\"message\":\"Unknown command 'save'\"}"
+  }
+}
