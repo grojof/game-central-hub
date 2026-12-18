@@ -9,11 +9,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 import database
 from auth_utils import hash_password, init_auth, safe_next, session_user
 from core.config import ConfigError, load_config, resolve_config_path
-from core import game_runs, logsetup, reconcile, scheduler, server_service
+from core import game_runs, logsetup, reconcile, scheduler, security_headers, server_service
+from core.security_headers import SecurityHeadersMiddleware
 from core.driver_loader import get_driver, load_drivers
 from routers import auth as auth_router
 from routers import errors as errors_router
@@ -167,6 +169,11 @@ def _to_login(request: Request) -> Response:
 
 
 app.add_middleware(AuthMiddleware)
+# Starlette runs the last added middleware first. The security headers wrap every answer of the app
+# (the error page adds them itself), and the proxy headers go outermost, so everything after them
+# sees the real client and scheme behind a proxy on this machine (change secure-remote-access D1).
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=security_headers.TRUSTED_PROXY)
 errors_router.install(app)
 
 static_dir = BASE_DIR / "static"

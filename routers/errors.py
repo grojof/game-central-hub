@@ -13,7 +13,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 
-from core import game_runs, messages
+from core import game_runs, messages, security_headers
 from core.server_service import Refused
 from core.web import request_language, templates
 
@@ -56,7 +56,10 @@ async def _unexpected(request: Request, exc: Exception) -> HTMLResponse:
     # Runs in Starlette's ServerErrorMiddleware, which re-raises after the response is sent
     # (checked in Starlette 1.10's middleware/errors.py). The browser never sees the details.
     logger.error("Unexpected error in %s %s", request.method, request.url.path, exc_info=exc)
-    return refusal_response(request, messages.message("error.unexpected"), 500)
+    response = refusal_response(request, messages.message("error.unexpected"), 500)
+    # Answered outside the user middleware: the security headers are added here (secure-remote-access D3)
+    security_headers.add_to(response.headers, request.url.scheme)
+    return response
 
 
 def install(app: FastAPI) -> None:

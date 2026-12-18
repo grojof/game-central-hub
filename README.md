@@ -115,6 +115,7 @@ means adding one file under `drivers/`: [docs/adding-drivers.md](docs/adding-dri
 | [docs/deploy.md](docs/deploy.md) | Install, update and set up games with `deploy.bat` (local or over the network) |
 | [docs/setup-production.md](docs/setup-production.md) | Manual install on the server, installer options, service and paths |
 | [docs/configuration.md](docs/configuration.md) | `config.yaml` reference and security |
+| [docs/remote-access.md](docs/remote-access.md) | Reach the panel from outside your network: VPN, tunnel or HTTPS with Caddy |
 
 **Operate**
 

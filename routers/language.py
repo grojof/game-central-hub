@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 import auth_utils
 import database
 from core import i18n
+from core.security_headers import is_https
 from core.web import LANG_COOKIE, LANG_COOKIE_MAX_AGE, request_language
 
 router = APIRouter()
@@ -25,5 +26,6 @@ async def set_language(request: Request, lang: str = Form(""), next: str = Form(
         response: Response = Response(status_code=204, headers={"HX-Refresh": "true"})
     else:
         response = RedirectResponse(auth_utils.safe_next(next), status_code=303)
-    response.set_cookie(LANG_COOKIE, lang, max_age=LANG_COOKIE_MAX_AGE, httponly=True, samesite="lax")
+    response.set_cookie(LANG_COOKIE, lang, max_age=LANG_COOKIE_MAX_AGE, httponly=True, samesite="lax",
+                        secure=is_https(request))
     return response
