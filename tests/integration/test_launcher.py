@@ -103,14 +103,15 @@ def test_an_executable_that_does_not_exist_reports_why(tmp_path):
 DUMP_ENV = "import json, os, sys; open(sys.argv[1], 'w', encoding='utf-8').write(json.dumps(dict(os.environ)))"
 
 
-def _launched_env(tmp_path, cleanup_pids, **launch_kwargs) -> dict:
+def _launched_env(tmp_path, cleanup_pids, with_via=False, **launch_kwargs):
     out = tmp_path / "env.json"
     info = game_process.launch([sys.executable, "-c", DUMP_ENV, str(out)], cwd=tmp_path,
                                console_log=tmp_path / "logs" / "c.log", **launch_kwargs)
     cleanup_pids.append(info.pid)
     wait_until(lambda: out.exists() and out.stat().st_size > 0, timeout=30)
     wait_until(lambda: _complete_json(out), timeout=10)
-    return json.loads(out.read_text(encoding="utf-8"))
+    env = json.loads(out.read_text(encoding="utf-8"))
+    return (env, info.via) if with_via else env
 
 
 def _complete_json(path: Path) -> bool:
@@ -132,13 +133,24 @@ def test_variables_a_driver_gives_reach_the_game_on_both_paths(tmp_path, monkeyp
     assert not list((tmp_path / "logs").glob("launch-*.json")), "the WMI request file is deleted"
 
 
-def test_without_variables_the_game_gets_the_panel_environment(tmp_path, monkeypatch, cleanup_pids):
-    # Scenario "Games without variables"
+def test_without_variables_the_game_gets_the_launcher_environment(tmp_path, monkeypatch, cleanup_pids):
+    # Scenario "Games without variables": the launcher's environment, unchanged. On the direct path
+    # the launcher is the panel's child, so that is the panel's environment; on the WMI path (the
+    # only one GitHub's runners allow) it is the one Windows' process service gives the launcher.
     monkeypatch.setenv(game_process.MODE_ENV, "auto")
     monkeypatch.setenv("GAMEHUB_PROBE_VALUE", "from-the-panel")
-    env = _launched_env(tmp_path, cleanup_pids)
-    assert env.get("GAMEHUB_PROBE_VALUE") == "from-the-panel"
-    assert "GAME_SECRET" not in {k.upper() for k in env}
+    env, via = _launched_env(tmp_path, cleanup_pids, with_via=True)
+    upper = {k.upper(): v for k, v in env.items()}
+    assert "GAME_SECRET" not in upper and upper.get("SYSTEMROOT")
+    if via == "direct":
+        assert upper.get("GAMEHUB_PROBE_VALUE") == "from-the-panel"
+
+
+def test_without_variables_the_launch_request_carries_no_environment(tmp_path):
+    # The launcher then passes env=None to Popen: the game inherits exactly what the launcher has.
+    spec = game_process._spec(["game.exe"], tmp_path, tmp_path / "c.log", outside_job=True)
+    assert "env" not in spec
+    assert "env" not in game_process._spec(["game.exe"], tmp_path, tmp_path / "c.log", outside_job=True, env={})
 
 
 @pytest.mark.parametrize("env", [{"BAD=NAME": "x"}, {"": "x"}, {"NAME": 5}, {"NAME": "a\x00b"}])
