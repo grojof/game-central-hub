@@ -25,18 +25,15 @@ jobs:
         run: |
           $password = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ }) + '!a1'
           $secure = ConvertTo-SecureString $password -AsPlainText -Force
-          New-LocalUser -Name 'gh-game-probe' -Password $secure -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
-          Add-Content $env:GITHUB_ENV "PROBE_PASSWORD=$password"
+                    Add-Content $env:GITHUB_ENV "PROBE_PASSWORD=$password"
           Write-Host "::add-mask::$password"
           New-Item -ItemType Directory -Force C:\probe\game | Out-Null
-          icacls C:\probe\game /grant 'gh-game-probe:(OI)(CI)M' | Out-Null
-          # test scaffolding only: the test "game" is Python running the repo's mock server
-          icacls $env:GITHUB_WORKSPACE /grant 'gh-game-probe:(OI)(CI)RX' | Out-Null
-          icacls $env:pythonLocation /grant 'gh-game-probe:(OI)(CI)RX' | Out-Null
-          whoami /groups | Select-String 'Mandatory Label'
+                    # test scaffolding only: the test "game" is Python running the repo's mock server
+                              whoami /groups | Select-String 'Mandatory Label'
       - name: Run the probe as SYSTEM (as the panel's service does)
         shell: pwsh
         run: |
+          # the account is created by the probe itself, as SYSTEM; grant folders after the first run creates it
           $python = (Get-Command python).Source
           $args = "`"$env:GITHUB_WORKSPACE\.github\probe\game_account_probe.py`" `"$env:GITHUB_WORKSPACE`" C:\probe\game gh-game-probe $env:PROBE_PASSWORD C:\probe\report.json"
           $action = New-ScheduledTaskAction -Execute $python -Argument $args -WorkingDirectory $env:GITHUB_WORKSPACE

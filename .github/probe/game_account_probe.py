@@ -67,6 +67,53 @@ class PROFILEINFOW(ctypes.Structure):
                 ("hProfile", wintypes.HANDLE)]
 
 
+netapi32 = ctypes.WinDLL("netapi32", use_last_error=True)
+
+
+class USER_INFO_1003(ctypes.Structure):
+    _fields_ = [("usri1003_password", wintypes.LPWSTR)]
+
+
+class LSA_UNICODE_STRING(ctypes.Structure):
+    _fields_ = [("Length", wintypes.USHORT), ("MaximumLength", wintypes.USHORT), ("Buffer", wintypes.LPWSTR)]
+
+
+class LSA_OBJECT_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Length", wintypes.ULONG), ("RootDirectory", wintypes.HANDLE), ("ObjectName", ctypes.c_void_p),
+                ("Attributes", wintypes.ULONG), ("SecurityDescriptor", ctypes.c_void_p),
+                ("SecurityQualityOfService", ctypes.c_void_p)]
+
+
+def _lsa_string(text: str) -> LSA_UNICODE_STRING:
+    return LSA_UNICODE_STRING(len(text) * 2, (len(text) + 1) * 2, text)
+
+
+def set_password(name: str, new: str) -> int:
+    info = USER_INFO_1003(new)
+    return netapi32.NetUserSetInfo(None, name, 1003, ctypes.byref(info), None)
+
+
+def account_sid(name: str) -> ctypes.Array:
+    sid = ctypes.create_string_buffer(256)
+    size, dsize, use = wintypes.DWORD(256), wintypes.DWORD(256), wintypes.DWORD()
+    domain = ctypes.create_unicode_buffer(256)
+    if not advapi32.LookupAccountNameW(None, name, sid, ctypes.byref(size), domain, ctypes.byref(dsize), ctypes.byref(use)):
+        raise OSError(ctypes.get_last_error(), "LookupAccountNameW failed")
+    return sid
+
+
+def add_rights(name: str, rights: list[str]) -> int:
+    policy = wintypes.HANDLE()
+    attrs = LSA_OBJECT_ATTRIBUTES()
+    status = advapi32.LsaOpenPolicy(None, ctypes.byref(attrs), 0x00000800 | 0x00000010, ctypes.byref(policy))
+    if status:
+        return advapi32.LsaNtStatusToWinError(status)
+    strings = (LSA_UNICODE_STRING * len(rights))(*[_lsa_string(r) for r in rights])
+    status = advapi32.LsaAddAccountRights(policy, account_sid(name), strings, len(rights))
+    advapi32.LsaClose(policy)
+    return advapi32.LsaNtStatusToWinError(status) if status else 0
+
+
 def logon(kind: int) -> wintypes.HANDLE:
     token = wintypes.HANDLE()
     ok = advapi32.LogonUserW(user, ".", password, kind, LOGON32_PROVIDER_DEFAULT, ctypes.byref(token))
@@ -142,8 +189,31 @@ def main() -> None:
     from core import console_signal
     from core.processes import kill_tree
 
+    global password
     step("whoami", user=os.environ.get("USERNAME"), python=sys.executable)
     mock = repo / "tools" / "mock_server.py"
+    # The panel's own account management, from SYSTEM: create if missing, fresh password, rights
+    import secrets as _secrets
+    exists = subprocess.run(["net", "user", user], capture_output=True).returncode == 0
+    if not exists:
+        created = subprocess.run(["net", "user", user, _secrets.token_urlsafe(24) + "aA1!", "/add",
+                                  "/passwordchg:no", "/expires:never"], capture_output=True, text=True)
+        step("create_account", code=created.returncode, out=(created.stdout + created.stderr)[-300:])
+    subprocess.run(["wmic", "useraccount", "where", f"name='{user}'", "set", "PasswordExpires=false"], capture_output=True)
+    password = _secrets.token_urlsafe(24) + "aA1!"
+    step("set_password", result=set_password(user, password))
+    step("rights", result=add_rights(user, ["SeBatchLogonRight", "SeDenyInteractiveLogonRight",
+                                            "SeDenyNetworkLogonRight", "SeDenyRemoteInteractiveLogonRight"]))
+    grants = {}
+    for folder, right in ((game_dir, "(OI)(CI)M"), (repo, "(OI)(CI)RX"), (Path(sys.executable).parent, "(OI)(CI)RX")):
+        done = subprocess.run(["icacls", str(folder), "/grant", f"{user}:{right}"], capture_output=True, text=True)
+        grants[str(folder)] = done.returncode
+    step("folder_grants", **grants)
+    try:
+        logon(LOGON32_LOGON_INTERACTIVE)
+        step("interactive_denied", ok=False)
+    except OSError as exc:
+        step("interactive_denied", ok=True, winerror=exc.args[0])
     for kind_name, kind in (("batch", LOGON32_LOGON_BATCH), ("interactive", LOGON32_LOGON_INTERACTIVE)):
         try:
             token = logon(kind)
