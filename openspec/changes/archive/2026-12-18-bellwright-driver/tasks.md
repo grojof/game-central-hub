@@ -151,7 +151,7 @@
   - stop with `request_close` and check "world saved" and exit code 0.
 
   Record it in the pull request, then delete the scratch installation.
-- [ ] 7.2 Run locally the tests of the code changed in groups 1-5, then check that CI passes on the
+- [x] 7.2 Run locally the tests of the code changed in groups 1-5, then check that CI passes on the
   pull request: the full pytest suite with `--cov`, Pester and installer-e2e (if it applies).
   `openspec validate --all --strict` and docs-check pass.
 

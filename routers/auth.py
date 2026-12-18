@@ -14,6 +14,7 @@ import auth_utils
 import database
 from auth_utils import check_new_password, create_session_token, hash_password, verify_password
 from core import i18n, messages
+from core.security_headers import is_https
 from core.server_service import Refused
 from core.web import request_language, templates
 
@@ -48,9 +49,10 @@ def _login_page(request: Request, next_page: str, error: str | None = None, stat
                                       context={"error": error, "next": auth_utils.safe_next(next_page)})
 
 
-def _set_session(response: Response, user_id: int, session_version: int) -> None:
+def _set_session(request: Request, response: Response, user_id: int, session_version: int) -> None:
+    # Secure behind the local HTTPS proxy only, so the panel keeps working over HTTP on the network
     response.set_cookie("session", create_session_token(user_id, session_version), httponly=True,
-                        samesite="lax", max_age=auth_utils.session_max_age())
+                        samesite="lax", max_age=auth_utils.session_max_age(), secure=is_https(request))
 
 
 def _default_password(request: Request) -> str:
@@ -87,14 +89,14 @@ async def login(
         user = {**user, "must_change_password": 1}
     target = PASSWORD_PAGE if user["must_change_password"] else auth_utils.safe_next(next)
     response = RedirectResponse(url=target, status_code=303)
-    _set_session(response, user["id"], user["session_version"])
+    _set_session(request, response, user["id"], user["session_version"])
     return response
 
 
 @router.post("/logout")
-async def logout():
+async def logout(request: Request):
     resp = RedirectResponse(url="/login", status_code=303)
-    resp.delete_cookie("session")
+    resp.delete_cookie("session", httponly=True, samesite="lax", secure=is_https(request))
     return resp
 
 
@@ -143,5 +145,5 @@ async def change_password(
     else:
         response = HTMLResponse(f'<span class="text-emerald-400 text-sm">'
                                 f'{messages.render(messages.message("password.changed"), lang)}</span>')
-    _set_session(response, user["id"], version)
+    _set_session(request, response, user["id"], version)
     return response

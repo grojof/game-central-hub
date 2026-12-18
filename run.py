@@ -45,8 +45,10 @@ def main(argv: list[str] | None = None) -> int:
 
     # Open live pages must not hold a stopping service: after 5 s uvicorn cancels the streams
     # (WinSW kills the service after 15 s; panel-live design D5).
+    # proxy_headers=False: the app trusts forwarded headers itself, from 127.0.0.1 only, so the
+    # machine's FORWARDED_ALLOW_IPS cannot widen it (change secure-remote-access D1).
     uvicorn.run("main:app", host=args.host, port=args.port, reload=args.reload, loop=loop,
-                timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S)
+                timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S, proxy_headers=False)
     return 0
 
 

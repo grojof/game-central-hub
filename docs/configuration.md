@@ -54,7 +54,8 @@ Updates (`setup-server.ps1` / `deploy.bat`) keep the file.
 ```yaml
 app:
   host: "0.0.0.0"
-  # IP the panel listens on. 0.0.0.0 = all interfaces.
+  # IP the panel listens on. 0.0.0.0 = all interfaces. 127.0.0.1 = this machine only, for example
+  # behind an HTTPS proxy such as Caddy (docs/remote-access.md).
 
   port: 9090
   # Web panel port. Read by run.py and the service; running `uvicorn main:app` directly ignores it.

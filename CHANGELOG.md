@@ -10,6 +10,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). How a ver
 
 ### Added
 
+- **A guide to reach the panel from outside your network**, [docs/remote-access.md](docs/remote-access.md),
+  with three options: a VPN (Tailscale, recommended, nothing to open on the router), Cloudflare
+  Tunnel, or HTTPS on your own name with Caddy and a second password. The panel's own port must
+  never be opened to the internet.
+
+### Changed
+
+- **The panel works correctly behind an HTTPS proxy on the same machine.** Its cookies are sent
+  only over HTTPS there, the browser is told to use HTTPS only, and a run of wrong passwords locks
+  the address of whoever typed them instead of the proxy's.
+- **Every page carries security headers** that stop other sites from embedding the panel.
+
+### Added
+
 - **Bellwright** can be added as a game. It is installed and updated from Steam like the others,
   and appears in the game's server browser. Its **Configuration** tab has the server name, the world,
   a join password, the player limit and both ports. See

@@ -40,7 +40,10 @@ Reports about any way to make a panel install something else are especially welc
 ## Deployment assumptions
 
 Game Central Hub manages processes on a Windows server and runs as the `LocalSystem` service
-account. It is designed to be reachable only from a trusted local network or a VPN, behind a
-changed admin password and a random `secret_key`. Exposing the panel or WinRM directly to the
-internet is outside the supported setup. Reports about weaknesses that matter in that supported
-setup are especially welcome.
+account. It is designed to be reachable from a trusted local network or a VPN, behind a changed
+admin password and a random `secret_key`. From the internet, the supported setups are a VPN, a
+tunnel, or HTTPS through a proxy on the same machine with the panel listening on `127.0.0.1`, as
+described in [docs/remote-access.md](docs/remote-access.md). Behind such a proxy the panel trusts
+forwarded addresses only from `127.0.0.1`, marks its cookies `Secure` and sends HSTS. Exposing the
+panel's own port or WinRM directly to the internet is outside the supported setup. Reports about
+weaknesses that matter in the supported setups are especially welcome.

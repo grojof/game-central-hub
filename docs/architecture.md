@@ -397,6 +397,15 @@ buttons it disabled (the server's state then decides which are allowed).
   routes: `/login`, `/logout`, `/language`, `/static/*`. Live streams answer 401 without a session
   (an `EventSource` cannot follow a redirect) and end when the session does. Changing the password
   (panel or `manage.py secure`) increments the version, which ends every other session.
+- **Behind a proxy on the same machine** (`core/security_headers.py`, change secure-remote-access):
+  Uvicorn's `ProxyHeadersMiddleware` runs inside the app, outermost, and takes the client address
+  and scheme from `X-Forwarded-For` / `X-Forwarded-Proto` only for requests from `127.0.0.1`
+  (`run.py` turns the server's own handling off, so `FORWARDED_ALLOW_IPS` cannot widen it). The
+  login lock then sees the real client, and the session and language cookies get `Secure` when the
+  scheme is HTTPS. A pure ASGI middleware adds `nosniff`, `Referrer-Policy`, `X-Frame-Options`,
+  `frame-ancestors 'none'` and, over HTTPS, HSTS to every answer without buffering the live
+  streams; the unexpected-error page, answered outside the user middleware, adds them itself.
+  Order (outermost first): proxy headers, security headers, `AuthMiddleware`.
 - **Without a session:** a full page gets a 302 to `/login?next=<page>`; a background request gets
   401 with `HX-Redirect`, so the whole page goes to the login instead of a badge showing the login
   form. `safe_next()` keeps every return address inside the panel.
