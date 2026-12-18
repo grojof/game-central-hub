@@ -1,0 +1,57 @@
+# Throwaway probe (branch probe/game-account only, never merged): can the LocalSystem service launch
+# a game under a limited local account? See .github/probe/game_account_probe.py.
+name: probe-game-account
+
+on:
+  push:
+    branches: [probe/game-account]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install the panel's dependencies
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Create the limited account and the game folder
+        shell: pwsh
+        run: |
+          $password = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ }) + '!a1'
+          $secure = ConvertTo-SecureString $password -AsPlainText -Force
+          New-LocalUser -Name 'gh-game-probe' -Password $secure -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
+          Add-Content $env:GITHUB_ENV "PROBE_PASSWORD=$password"
+          Write-Host "::add-mask::$password"
+          New-Item -ItemType Directory -Force C:\probe\game | Out-Null
+          icacls C:\probe\game /grant 'gh-game-probe:(OI)(CI)M' | Out-Null
+          # test scaffolding only: the test "game" is Python running the repo's mock server
+          icacls $env:GITHUB_WORKSPACE /grant 'gh-game-probe:(OI)(CI)RX' | Out-Null
+          icacls $env:pythonLocation /grant 'gh-game-probe:(OI)(CI)RX' | Out-Null
+          whoami /groups | Select-String 'Mandatory Label'
+      - name: Run the probe as SYSTEM (as the panel's service does)
+        shell: pwsh
+        run: |
+          $python = (Get-Command python).Source
+          $args = "`"$env:GITHUB_WORKSPACE\.github\probe\game_account_probe.py`" `"$env:GITHUB_WORKSPACE`" C:\probe\game gh-game-probe $env:PROBE_PASSWORD C:\probe\report.json"
+          $action = New-ScheduledTaskAction -Execute $python -Argument $args -WorkingDirectory $env:GITHUB_WORKSPACE
+          Register-ScheduledTask -TaskName 'gh-game-probe' -Action $action -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+          Start-ScheduledTask -TaskName 'gh-game-probe'
+          $deadline = (Get-Date).AddMinutes(6)
+          while ((Get-Date) -lt $deadline) {
+            if ((Test-Path C:\probe\report.json) -and ((Get-Content C:\probe\report.json -Raw) -match '"done"')) { break }
+            Start-Sleep -Seconds 3
+          }
+          Get-Content C:\probe\report.json -Raw
+          Get-ChildItem C:\probe\game
+      - name: Remove the account
+        if: always()
+        shell: pwsh
+        run: |
+          Unregister-ScheduledTask -TaskName 'gh-game-probe' -Confirm:$false -ErrorAction SilentlyContinue
+          Remove-LocalUser -Name 'gh-game-probe' -ErrorAction SilentlyContinue
