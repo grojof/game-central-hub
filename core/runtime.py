@@ -87,6 +87,9 @@ def _encode(fields: dict[str, Any]) -> dict[str, Any]:
     if "last_lines" in encoded:
         lines = encoded["last_lines"]
         encoded["last_lines"] = None if lines is None else json.dumps(list(lines), ensure_ascii=False)
+    if "run_env" in encoded:                                    # may hold secrets: never logged
+        env = encoded["run_env"]
+        encoded["run_env"] = json.dumps(env) if env else None
     if "stop_requested" in encoded:
         encoded["stop_requested"] = 1 if encoded["stop_requested"] else 0
     return encoded
@@ -99,6 +102,7 @@ def _decode(row) -> dict[str, Any]:
     data["restart_note"] = messages.loads(data.get("restart_note"))
     data["last_lines"] = json.loads(data["last_lines"]) if data.get("last_lines") else []
     data["stop_requested"] = bool(data.get("stop_requested"))
+    data["run_env"] = json.loads(data["run_env"]) if data.get("run_env") else None
     return data
 
 
@@ -117,6 +121,8 @@ def get_runtime(server_id: int, *, initial: State) -> dict[str, Any]:
 def transition(server_id: int, target: State, **fields: Any) -> dict[str, Any]:
     """Move a server to ``target`` and store ``fields``; raises InvalidTransition if not allowed now."""
     origins = [origin.value for origin, to in TRANSITIONS if to is target]
+    if target in (State.STOPPED, State.CRASHED, State.STARTING):
+        fields.setdefault("run_env", None)    # a run's environment (secrets) lives only as long as the run
     values = {**_encode(fields), "state": target.value, "updated_at": _now()}
     with get_engine().begin() as conn:
         changed = conn.execute(update(server_runtime)

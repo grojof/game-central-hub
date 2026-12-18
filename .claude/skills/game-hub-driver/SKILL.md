@@ -48,11 +48,17 @@ metadata:
    A password the game deletes from its own file after reading it (Dragonwilds' `AdminPassword`)
    goes in `panel_kept_fields`: the router then keeps the saved copy, and the driver writes it back
    in `get_start_command` (the only hook that receives the saved configuration).
-9. **Stop asks the game to close with Ctrl+Break** and ends it by force after `stop_grace_s`
-   seconds (60 by default, a class attribute). Lower it for a game known to ignore the request, and
-   raise it for one that needs longer to save; the run log says "closed by itself" or "ended by
-   force". The nightly maintenance stops the game the same way before its backup. (`get_stop_input`
-   is not used: the game's stdin is closed.)
+9. **Stop asks the game to close with Ctrl+Break** and ends it by force `stop_grace_s` seconds
+   after the stop began (60 by default, a class attribute). Lower it for a game known to ignore
+   the request, and raise it for one that needs longer to save; the run log says "closed by
+   itself" or "ended by force". A game that does not save on Ctrl+Break but has its own way (an
+   admin connection) defines `request_close(install_path, run_env)`: the panel asks that way first
+   and sends Ctrl+Break only if it returns False. Test it against the real server: Bellwright looks
+   like it closes on Ctrl+Break but exits without saving. The nightly maintenance stops the game
+   the same way before its backup. (`get_stop_input` is not used: the game's stdin is closed.)
+9b. **Never put a secret on the command line** (the run log shows it, and Unreal games print it in
+   their own log): return it from `get_start_environment(install_path, config)`. The run log shows
+   only the variable names, and the run keeps them for `request_close`.
 10. Write tests for the driver's config read/write and restore hooks with synthetic files in a
     temporary folder (never real user saves).
 11. **Never change the firewall**: declare the ports players use in `get_connection`. The panel
@@ -70,6 +76,8 @@ Optional hooks:
 |------|---------|------------|
 | `read_config_file(path)` / `write_config_file(path, config)` | `{}` / no-op | Map the game's config file to the form fields |
 | `get_log_path(path)` | `None` | File the console tails |
+| `get_start_environment(path, config)` | `{}` | Environment variables for the game's process only: passwords and admin secrets (rule 9b) |
+| `request_close(path, run_env)` | `None` | The game's own close request, with the run's environment: `True` delivered (also "sent, no answer"), `False` not delivered (Ctrl+Break follows). Within 10 s (rule 9) |
 | `get_connection(path, config)` | `Connection()` (unknown) | How players connect: `Connection(ports=(Port("UDP", n, "game"), ...), known=True)` with numbers read from the game's file (`valid_port(value, default)`), or `Connection(invite_code=code or None, known=True)`. Feeds the *How to connect* block, the step guide, `get_ports()` and the firewall rules the panel keeps. Never guess: an unknown game keeps the default |
 | `pre_start(path)` / `pre_update(path)` | no-op / `pre_start` | Lock cleanup, `steam_appid.txt`, Steamworks DLLs (never the firewall: see rule 11) |
 | `restore_fallback_path(path, member)` | `None` | Place ZIP entries that don't match `get_backup_paths()` (e.g. loose save files) |
@@ -118,6 +126,8 @@ Mixins and extras: `UE5DriverMixin` removes RocksDB `LOCK` files left by a hard 
 - `drivers/dragonwilds.py`: Unreal INI edited line by line, a required Owner ID refused at start
   (`MessageError` from `get_start_command`), `panel_kept_fields`, ports on the command line read by
   `get_connection` from `config`, loose `.sav` files on restore.
+- `drivers/bellwright.py`: everything on the command line, secrets in `get_start_environment`, a clean
+  stop through the game's admin connection in `request_close`, tested against a replayed real exchange.
 - `drivers/generic.py`: any executable; its ports come from a `ports` field.
 - Template: [assets/driver_template.py](assets/driver_template.py). User docs: `docs/adding-drivers.md`.
 

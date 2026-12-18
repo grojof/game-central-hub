@@ -2,7 +2,7 @@
 type: reference
 title: "Supported games"
 description: "Per-driver reference — SteamCMD App IDs, ports, configuration files, backup paths and known issues on Windows Server."
-tags: [drivers, enshrouded, windrose, conan-exiles, dragonwilds, steamcmd, ports]
+tags: [drivers, enshrouded, windrose, conan-exiles, dragonwilds, bellwright, steamcmd, ports]
 audience: operator
 related: [adding-drivers.md, backups.md, setup-production.md]
 ---
@@ -15,6 +15,7 @@ related: [adding-drivers.md, backups.md, setup-production.md]
 | `windrose` | Windrose | 4129620 | P2P (no fixed port) | `R5/ServerDescription.json` |
 | `conan_exiles_enhanced` | Conan Exiles Enhanced | 443030 | 7777 UDP game, 27015 UDP query | `ConanSandbox/Saved/Config/WindowsServer/*.ini` |
 | `dragonwilds` | RuneScape: Dragonwilds | 4019830 | 7777 UDP game, 8888 UDP world settings | `RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini` |
+| `bellwright` | Bellwright | 4664430 | 7777 UDP game, 27265 UDP ping | None: the panel's own fields |
 | `generic` | Any executable | — | The game's own | `.exe` path and arguments |
 
 All Steam drivers are installed and updated with **Install / Update** (anonymous SteamCMD).
@@ -49,6 +50,7 @@ Each address comes joined with the game's port and has a **Copy** button that co
 | Conan Exiles Enhanced | `address:Port` with *Direct connect* | `Port` UDP (game) and `QueryPort` UDP |
 | Windrose | The invite code, shown after the first start | None (peer to peer) |
 | RuneScape: Dragonwilds | The server's name in the game's server list | **Game port** UDP and **World settings port** UDP. The server shows in the list without them, but players cannot join |
+| Bellwright | The server's name in the game's server browser | **Game port** UDP and **Ping port** UDP (without the ping port the browser shows no ping) |
 | Generic | Whatever the game uses | The ones you enter in its **Ports** field (e.g. `UDP 7777, TCP 27015`); without them the panel does not know them |
 
 A new server also shows a step guide: install, configure, open the ports, start. The panel cannot
@@ -271,6 +273,66 @@ plus 1 GB per player.
   at that moment; it saves as it plays and saves each player when they leave. After your first real
   session, check that the world kept its progress after a Stop, and tell the panel's maintainer if
   it did not.
+- **Windows Server Core:** like Windrose, it needs App Compatibility (`OPENGL32.dll`), Media
+  Foundation and `dsound.dll`. **System → Prerequisites for games** lists what is missing.
+
+## Bellwright
+
+Donkey Crew's free dedicated server (Steam app 4664430, about 5.8 GB, Windows only). It appears in
+the game's own server browser (crossplay).
+
+**Adding it:**
+
+1. On the dashboard, **Add server**. Choose **Bellwright** as the **Server type**, give it a name and
+   keep the install folder the panel suggests.
+2. On its page, press **Install / Update** and wait for the download to finish.
+3. In the **Configuration** tab, set at least the **Server name** and, if you want one, a **Join
+   password**. Save.
+4. On the router, forward the **Game port** and the **Ping port** (UDP 7777 and 27265 by default) to
+   this machine. The panel opens them in Windows Firewall by itself.
+5. Press **Start**. The first start creates the world named in **World name** (`World` if empty).
+   Players find the server by its name in the game's server browser.
+
+**Details:**
+
+- **Configuration:** server name, world name, join password, max players (empty keeps the game's
+  limit, 45), game port and ping port. The game has no settings file: the panel passes everything
+  when it starts the server, so changes take effect at the next start.
+  - The join password, once set, cannot be removed from the form: an empty field keeps the current
+    one, as for every game's passwords.
+  - The world's rules (raids, hunger, damage and so on) are not in the panel yet.
+- **Stop saves the world through the game's admin connection.** The server does **not** save when
+  it is closed like the other games (Ctrl+Break): it is ended at once and loses what happened since
+  its last save. So the panel asks it through its own admin connection, which saves the world and
+  exits; Stop, Restart and the nightly maintenance all do this. That connection listens on this
+  computer only (`127.0.0.1`), on a port and with a key the panel chooses anew at every start; it is
+  never opened in the firewall. If it does not answer, the panel falls back to Ctrl+Break and the
+  run log says so. The server gets up to 120 seconds to save.
+- **The server also saves by itself** when the last player leaves (it then pauses the empty world)
+  and as players play.
+- **Executable:** `Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe`, never Steam's
+  `BellwrightServer.exe`, which only starts that program as a second process. The join password and
+  the admin key reach the server through its environment, so they never appear in the run log or in
+  the game's own log.
+- **Server code:** the game gives each server a code that players keep in their favourites. It is
+  in the console: search for `Server code:`. It is kept in `Bellwright/Saved/SaveGames/ServerIdentity.sav`,
+  which the backups include, so restoring a backup keeps the same code.
+- **Logs:** `Bellwright/Saved/Logs/Bellwright.log`.
+- **Backup:** `Bellwright/Saved/SaveGames`: the world (`<World name>_auto.sav`), its previous copy
+  (`_auto.sav_backup0`) and `ServerIdentity.sav`.
+- **Bringing a world from single-player:**
+  1. Stop the server.
+  2. On your PC, take the world's `.sav` from `%LOCALAPPDATA%\Bellwright\Saved\SaveGames\`.
+  3. Rename it to `<World name>_auto.sav` (for example `World_auto.sav`), put it in a ZIP and
+     restore it on the server's **Backups** tab. A ZIP of loose `.sav` files is placed in the saves
+     folder.
+  4. Start the server.
+- **After your first real session**, check that:
+  - players are asked for the join password;
+  - the world kept its progress after a Stop;
+  - the server shows its ping in the browser.
+
+  Tell the panel's maintainer if one of them does not.
 - **Windows Server Core:** like Windrose, it needs App Compatibility (`OPENGL32.dll`), Media
   Foundation and `dsound.dll`. **System → Prerequisites for games** lists what is missing.
 

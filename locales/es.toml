@@ -453,6 +453,37 @@ stop_first = "Detén el servidor antes de restaurar una copia."
 nothing_recognised = "El ZIP no tiene ningún archivo que este juego reconozca (mira «Formato del archivo de copia»)."
 failed = "La restauración falló: {reason}"
 
+[driver.bellwright]
+name = "Bellwright"
+description = "Supervivencia medieval y construcción de aldeas - Unreal Engine 5. Aparece en el buscador de servidores del juego."
+
+[driver.bellwright.field.servername]
+label = "Nombre del servidor"
+placeholder = "Mi servidor de Bellwright"
+help = "El nombre que ven los jugadores en el buscador de servidores del juego."
+
+[driver.bellwright.field.savefile]
+label = "Nombre del mundo"
+placeholder = "World"
+help = "La partida del mundo: <nombre>_auto.sav en Bellwright/Saved/SaveGames. Se crea en el primer arranque. Vacío conserva el nombre del juego, World."
+
+[driver.bellwright.field.serverpassword]
+label = "Contraseña para entrar"
+help = "Los jugadores la necesitan para entrar. Déjala vacía para conservar la actual; una vez puesta, no se puede quitar desde aquí."
+
+[driver.bellwright.field.maxplayers]
+label = "Jugadores máximos"
+placeholder = "45"
+help = "Un número entero. Vacío conserva el límite propio del juego, 45."
+
+[driver.bellwright.field.port]
+label = "Puerto del juego"
+help = "Puerto UDP al que se conectan los jugadores. Se aplica en el siguiente arranque."
+
+[driver.bellwright.field.pingport]
+label = "Puerto de ping"
+help = "Puerto UDP que usa el buscador de servidores para mostrar el ping de este servidor."
+
 [driver.conan_exiles_enhanced]
 name = "Conan Exiles Enhanced"
 description = "Conan Exiles - remasterización en Unreal Engine 5 (mayo de 2026). Solo Steam. Sin RCON nativo."

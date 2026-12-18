@@ -232,3 +232,51 @@ def test_an_executable_that_cannot_be_launched_leaves_the_server_crashed_with_th
     assert row["state"] == "crashed"
     assert row["last_reason"]["key"] == "exit.launch_failed"
     assert "fake_server.exe" in messages.render(row["last_reason"])
+
+
+# --- Environment a driver gives its game (change bellwright-driver D2) ----------------------
+
+class EnvDriver(FakeDriver):
+    def __init__(self, command, env):
+        super().__init__(command)
+        self.env = env
+
+    def get_start_environment(self, install_path, config):
+        return self.env
+
+
+def test_the_driver_environment_reaches_the_game_and_only_its_names_are_logged(server):
+    # Scenarios "Variables reach the game", "Values are never logged"
+    sid, install, data = server
+    seen = install / "seen.txt"
+    body = f"import os, pathlib, time; pathlib.Path(r'{seen}').write_text(os.environ['GAME_SECRET']); time.sleep(60)"
+    row = game_runs.start(sid, EnvDriver(_script(body), {"GAME_SECRET": "abc123"}), str(install), {}, data)
+    assert row["state"] == "running"
+    wait_until(lambda: seen.exists() and seen.read_text() == "abc123", timeout=20)
+    run_log = Path(_state(sid)["run_log"]).read_text(encoding="utf-8")
+    assert "GAME_SECRET" in run_log and "abc123" not in run_log
+
+
+def test_an_invalid_driver_environment_is_a_launch_failure(server):
+    sid, install, data = server
+    row = game_runs.start(sid, EnvDriver(_script("pass"), {"BAD=NAME": "x"}), str(install), {}, data)
+    assert row["state"] == "crashed" and row["last_reason"]["key"] == "exit.launch_failed"
+
+
+def test_the_run_environment_is_kept_while_it_runs_and_cleared_when_it_ends(server):
+    # Requirement "Environment variables a driver gives reach the game": kept with the run, so the
+    # game can be asked to close after a panel restart, and not kept after it.
+    sid, install, data = server
+    row = game_runs.start(sid, EnvDriver(_script("import time; time.sleep(60)"), {"GAME_SECRET": "abc123"}),
+                          str(install), {}, data)
+    assert row["state"] == "running"
+    assert game_runs.run_env(_state(sid)) == {"GAME_SECRET": "abc123"}
+    game_runs.stop(sid, grace_s=1)
+    assert game_runs.run_env(_wait_state(sid, "stopped")) == {} and _state(sid)["run_env"] is None
+
+
+def test_a_crashed_run_does_not_keep_its_environment(server):
+    sid, install, data = server
+    game_runs.start(sid, EnvDriver(_script("import sys, time; time.sleep(0.5); sys.exit(3)"), {"GAME_SECRET": "x"}),
+                    str(install), {}, data)
+    assert _wait_state(sid, "crashed")["run_env"] is None

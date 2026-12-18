@@ -167,8 +167,11 @@
           <input id="field-{{ field.key }}" type="password" name="{{ field.key }}" value="" autocomplete="new-password"
                  placeholder="{{ t('server.config.password_keep') if config.get(field.key) else field.placeholder }}" class="gh-field">
             {% else %}
+          {#- An empty value saved as None shows empty, not "None" (change bellwright-driver D5) #}
+          {%- set shown = config.get(field.key) %}
+          {%- if shown is none %}{% set shown = field.default if field.default is not none else '' %}{% endif %}
           <input id="field-{{ field.key }}" type="{{ 'text' if field.type == 'ports' else field.type }}" name="{{ field.key }}"
-                 value="{{ config.get(field.key, field.default or '') }}" placeholder="{{ field.placeholder }}"
+                 value="{{ shown }}" placeholder="{{ field.placeholder }}"
                  {% if field.type == 'ports' %}translate="no" spellcheck="false" autocomplete="off"{% endif %}
                  {% if field.required %}required{% endif %} class="gh-field">
             {% endif %}

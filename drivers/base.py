@@ -83,8 +83,9 @@ class GameDriver(ABC):
     # What the game needs from Windows: ids of "game_prerequisites" in prerequisites.json. The
     # System page and the installer summary list the games that need a missing one.
     prerequisites: tuple[str, ...] = ()
-    # Seconds a game gets to save and exit after the panel asks it to close (Ctrl+Break) before
-    # it is ended by force (spec server-lifecycle "Stopping a server").
+    # Seconds a game gets, from the start of the stop, to save and exit after the panel asks it to
+    # close (request_close, or Ctrl+Break) before it is ended by force (spec server-lifecycle
+    # "Stopping a server").
     stop_grace_s: int = 60
     # Password fields the game removes from its own file once it has read them (Dragonwilds'
     # AdminPassword). Saving the form with such a field empty keeps the panel's saved copy, and the
@@ -125,6 +126,19 @@ class GameDriver(ABC):
     def get_log_path(self, install_path: str) -> str | None:
         """Return a server log file path to tail. None if not applicable."""
         return None
+
+    def request_close(self, install_path: str, run_env: dict[str, str]) -> bool | None:
+        """Ask the running game to save and close in its own way, with the environment it was
+        started with (change bellwright-driver D3). True: the request reached the game (including
+        "sent, but no answer"); False: it could not be delivered, and the panel sends Ctrl+Break.
+        Must finish within 10 s. Default None: no way of its own, the panel sends Ctrl+Break."""
+        return None
+
+    def get_start_environment(self, install_path: str, config: dict) -> dict[str, str]:
+        """Environment variables for the game's process only, added to the panel's own (change
+        bellwright-driver D2). Use them for secrets such as passwords: unlike the command line, the
+        run log shows only their names. Default: none."""
+        return {}
 
     def pre_start(self, install_path: str) -> None:
         """Called before launching the process. Override for cleanup tasks (e.g. stale locks)."""

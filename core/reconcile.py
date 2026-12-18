@@ -105,4 +105,5 @@ def reconcile(data_dir: str | Path, driver_for: Callable[[dict], Any]) -> Report
             report.ended.append(server_id)
 
     report.logs_removed = logfiles.cleanup(data_dir)
+    logfiles.remove_launch_requests(data_dir)
     return report

@@ -12,6 +12,7 @@ from __future__ import annotations
 import collections
 import logging
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -51,6 +52,8 @@ class _Run:
         self.abandon = threading.Event()   # set by forget(): stop watching, record nothing
         self.forced: str | None = None     # why a stop had to end the game by force
         self.quiet = False                 # set by reset(): a crash calls no hook
+        # The driver's own way to ask this game to close (change bellwright-driver D3), or None.
+        self.close_request: Callable[[], bool | None] | None = None
         self.thread = threading.Thread(target=self._watch, name=f"game-run-{server_id}", daemon=True)
 
     def _pump(self, final: bool = False) -> None:
@@ -173,16 +176,21 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
         try:
             driver.pre_start(install_path)
             command = driver.get_start_command(install_path, config)
+            # Variables for the game's process only, such as secrets (change bellwright-driver D2)
+            env = game_process.check_env(driver.get_start_environment(install_path, config)
+                                         if hasattr(driver, "get_start_environment") else None)
         except Exception as exc:
             return _crash_at_launch(server_id, log, exc)
         _open_firewall(server_id, driver, install_path, config, command, log, firewall_enabled)
         log.write("Starting: " + " ".join(str(part) for part in command))
+        if env:   # the names only: the values may be passwords
+            log.write("Environment: " + ", ".join(sorted(env)))
         game_log = driver.get_log_path(install_path) if hasattr(driver, "get_log_path") else None
         tails = [("console", _follow(console, from_start=True))]
         if game_log:
             tails.append(("game-log", _follow(Path(game_log), from_start=False)))
         try:
-            info = game_process.launch(command, cwd=install_path, console_log=console)
+            info = game_process.launch(command, cwd=install_path, console_log=console, env=env)
         except game_process.LaunchError as exc:
             return _crash_at_launch(server_id, log, exc)
 
@@ -190,7 +198,7 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
         handle = ProcessHandle(info.handle, info.pid) if info.handle else process_watch.open_verified(identity)
         runtime.update_fields(server_id, pid=info.pid, pid_create_time=info.create_time, exe=info.exe,
                               console_log=str(console), run_log=str(run_log), started_at=started.astimezone()
-                              .isoformat(timespec="seconds"))
+                              .isoformat(timespec="seconds"), run_env=env or None)
         row = runtime.transition(server_id, State.RUNNING)
         if handle is None:  # gone before anything could watch it, and no handle came back
             log.write("The game ended before the panel could watch it")
@@ -198,10 +206,16 @@ def start(server_id: int, driver: Any, install_path: str, config: dict, data_dir
             return runtime.transition(server_id, State.CRASHED, last_reason=messages.message("exit.ended_while_panel_down"),
                                       last_exit_at=_now(), pid=None)
         run = _Run(server_id, identity, handle, log, tails)
+        run.close_request = _close_request(driver, install_path, env)
         with _registry_lock:
             _runs[server_id] = run
         run.thread.start()
         return row
+
+
+def run_env(row: dict[str, Any] | None) -> dict[str, str]:
+    """The environment the server's current run was started with (change bellwright-driver D2)."""
+    return dict((row or {}).get("run_env") or {})
 
 
 def stop(server_id: int, grace_s: float | None = None, force: bool = False) -> dict[str, Any]:
@@ -237,17 +251,51 @@ def stop(server_id: int, grace_s: float | None = None, force: bool = False) -> d
         return row
 
 
-def _stop_watched(run: _Run, grace: float) -> None:
-    """Ask a watched game to close; end it by force if it is still there after ``grace``. Its
-    watcher records the end (STOPPED, since a stop was requested) and how it ended."""
+def _close_request(driver: Any, install_path: str, env: dict[str, str] | None) -> Callable[[], bool | None] | None:
+    """The driver's own close request for a run, bound to the environment the game got (D3)."""
+    request = getattr(driver, "request_close", None)
+    if not callable(request):
+        return None
+    return lambda: request(install_path, dict(env or {}))
+
+
+def _ask_own_way(run: _Run) -> bool | None:
+    """Ask the game to close in its driver's own way. True: delivered. False: not accepted (the
+    reason stays in the panel log: nothing the game or the driver said reaches the run log). None:
+    the driver has no way of its own."""
+    if run.close_request is None:
+        return None
     try:
-        if console_signal.send_break(run.identity.pid):
-            run.thread.join(grace)
+        answer = run.close_request()
+    except Exception:
+        logger.warning("The close request of server %s failed", run.server_id, exc_info=True)
+        answer = False
+    if answer is None:
+        return None
+    if answer is True:
+        run.log.write("Asked the game to save and close in its own way")
+        return True
+    run.log.write("The game's own close request was not accepted; sending Ctrl+Break")
+    return False
+
+
+def _stop_watched(run: _Run, grace: float, after_restart: bool = False) -> None:
+    """Ask a watched game to close; end it by force if it is still there ``grace`` seconds after
+    the stop began. The driver's own close request comes first, Ctrl+Break otherwise (change
+    bellwright-driver D3); after a panel restart in the middle of a stop, a request that is not
+    accepted is not followed by Ctrl+Break, since the game may be saving. Its watcher records the
+    end (STOPPED, since a stop was requested) and how it ended."""
+    deadline = time.monotonic() + grace
+    try:
+        own = _ask_own_way(run)
+        if own is not True and not (after_restart and own is False):
+            if not console_signal.send_break(run.identity.pid):
+                run.forced = "the close request could not be sent"
+        if run.forced is None:
+            run.thread.join(max(0.0, deadline - time.monotonic()))
             if not run.thread.is_alive():
                 return                       # it closed by itself
             run.forced = f"it did not close within {grace:g} s"
-        else:
-            run.forced = "the close request could not be sent"
         kill_tree(run.identity.pid)
     except Exception:
         logger.exception("Stopping server %s failed", run.server_id)
@@ -324,14 +372,16 @@ def reattach(server_id: int, row: dict[str, Any], driver: Any, install_path: str
     if game_log:
         tails.append(("game-log", _follow(Path(game_log), from_start=False)))
     run = _Run(server_id, identity, handle, log, tails)
+    run.close_request = _close_request(driver, install_path, run_env(row))   # the run's own environment
     with _registry_lock:
         _runs[server_id] = run
     run.thread.start()
     if row.get("state") == State.STOPPING:
         # The panel stopped while it was stopping this game: finish that stop (a game that ignores
-        # the close request would otherwise run on, shown as stopping).
+        # the close request would otherwise run on, shown as stopping). The game may be saving from
+        # the first request, so a refused second one is not followed by Ctrl+Break.
         grace = getattr(driver, "stop_grace_s", None) or DEFAULT_GRACE_S
-        threading.Thread(target=_stop_watched, args=(run, grace), name=f"game-stop-{server_id}",
+        threading.Thread(target=_stop_watched, args=(run, grace, True), name=f"game-stop-{server_id}",
                          daemon=True).start()
     return True
 

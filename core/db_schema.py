@@ -73,6 +73,7 @@ server_runtime = Table(
     Column("last_lines", Text),
     Column("notice", Text),                                     # last start notice (stored message), e.g. firewall
     Column("restart_note", Text),                               # last automatic restart (stored message)
+    Column("run_env", Text),                                    # JSON: the driver environment of the run (0008)
     Column("updated_at", Text, nullable=False),
 )
 
